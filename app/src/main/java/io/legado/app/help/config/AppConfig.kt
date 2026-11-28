@@ -963,10 +963,6 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         appCtx.putPrefInt(PreferKey.videoWideCover, value)
     }
 
-    /** 音频视频横版封面（旧开关，仅保留读写以兼容旧配置） */
-    var mediaWideCover: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.mediaWideCover)
-        set(value) = appCtx.putPrefBoolean(PreferKey.mediaWideCover, value)
 
     /** 书架封面「立体封面」档位：0 无 / 1 光影 / 2 折痕 / 3 书脊；默认 0（保持 1.3.4 的纯封面观感） */
     var bookshelfCoverStyle: Int

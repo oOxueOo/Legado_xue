@@ -988,7 +988,6 @@
     <string name="use_zh_layout">使用自訂中文分行</string>
     <string name="allow_punct_at_line_start">標點允許出現在行首</string>
     <string name="punct_hang_indent">首段符號懸掛</string>
-    <string name="media_wide_cover">音訊影片橫版封面</string>
     <string name="audio_wide_cover">音訊橫版封面</string>
     <string name="video_wide_cover">影片橫版封面</string>
     <string name="wide_cover_off">關</string>

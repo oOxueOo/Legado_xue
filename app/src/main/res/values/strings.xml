@@ -1168,7 +1168,6 @@
     <string name="use_zh_layout">Custom Chinese line feed</string>
     <string name="allow_punct_at_line_start">Allow punctuation at line start</string>
     <string name="punct_hang_indent">Hang first-line quote</string>
-    <string name="media_wide_cover">Wide cover for audio/video</string>
     <string name="audio_wide_cover">Wide cover for audio</string>
     <string name="video_wide_cover">Wide cover for video</string>
     <string name="wide_cover_off">Off</string>
