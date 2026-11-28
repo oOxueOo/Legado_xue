@@ -24,7 +24,7 @@ import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.ui.widget.topBarContentColor
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.BookCover
 import io.legado.app.model.CacheBook
@@ -134,7 +134,7 @@ class AudioPlayActivity :
             AudioPlay.bookSource?.let { !it.loginUrl.isNullOrBlank() || it.isLoginUiV2() } ?: false
         menu.findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
         menu.findItem(R.id.menu_audio_play_cache)?.isChecked = AppConfig.audioPlayCacheEnabled
-        menu.findItem(R.id.menu_audio_cache)?.icon?.setTintMutate(primaryTextColor)
+        menu.findItem(R.id.menu_audio_cache)?.icon?.setTintMutate(binding.titleBar.topBarContentColor())
         return super.onMenuOpened(featureId, menu)
     }
 

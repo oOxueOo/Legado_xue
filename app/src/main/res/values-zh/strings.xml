@@ -1167,6 +1167,12 @@
     <string name="allow_punct_at_line_start">标点允许出现在行首</string>
     <string name="punct_hang_indent">首段符号悬挂</string>
     <string name="media_wide_cover">音频视频横版封面</string>
+    <string name="audio_wide_cover">音频横版封面</string>
+    <string name="video_wide_cover">视频横版封面</string>
+    <string name="wide_cover_off">关</string>
+    <string name="wide_cover_col1">网格一列</string>
+    <string name="wide_cover_col2">网格二列</string>
+    <string name="wide_cover_col3">网格三列</string>
     <string name="image_style">图片样式</string>
     <string name="system_tts">系统 TTS</string>
     <string name="export_type">导出格式</string>

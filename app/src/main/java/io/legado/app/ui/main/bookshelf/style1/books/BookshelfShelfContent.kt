@@ -50,10 +50,15 @@ internal fun BookshelfShelfContent(
     onBookLongClick: (BookshelfBookItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val wideMedia = displayConfig.mediaWideCover &&
-        (groupId == BookGroup.IdAudio || groupId == BookGroup.IdVideo)
+    // 内置「音频」「视频」两组各自读自己的横版列数（0 关 / 1 一列 / 2 二列 / 3 三列）
+    val wideColumns = when (groupId) {
+        BookGroup.IdAudio -> displayConfig.audioWideCover
+        BookGroup.IdVideo -> displayConfig.videoWideCover
+        else -> 0
+    }
+    val wideMedia = wideColumns > 0
     if (wideMedia) {
-        // 音频 / 视频组：两列 16:9 横卡，列数固定 2，不跟随全局布局与列表/紧凑切换
+        // 音频 / 视频组：横卡列数跟随各自取值，不跟随全局布局与列表/紧凑切换
         BookshelfGridContent(
             modifier = modifier,
             shelfItems = shelfItems,
@@ -64,7 +69,7 @@ internal fun BookshelfShelfContent(
             onScrollBackwardChange = onScrollBackwardChange,
             onBookClick = onBookClick,
             onBookLongClick = onBookLongClick,
-            columns = 2,
+            columns = wideColumns,
             wideMediaItems = true,
         )
     } else if (displayConfig.isGrid) {

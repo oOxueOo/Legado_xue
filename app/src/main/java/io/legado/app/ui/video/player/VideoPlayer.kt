@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
+import android.provider.Settings
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -50,6 +51,12 @@ class VideoPlayer : StandardGSYVideoPlayer {
     private var tipView: TextView? = null
     private var isChanging = false
     private var isLongPressSpeed = false
+
+    /** 音量手势上次真正下发到系统的值：值没变就不重复 setStreamVolume（每次都是一次跨进程调用） */
+    private var lastAppliedVolume = -1
+
+    /** 上次显示的滑动提示文本：百分比没变就不刷新气泡，减少滑动时的高频重绘 */
+    private var lastSlideTip: String? = null
 
     private var mParser: BaseDanmakuParser? = null // 解析器对象
     private var mDanmakuView: DanmakuView? = null // 弹幕view
@@ -172,6 +179,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
         // 滑动结束后隐藏亮度/音量提示
         if (mBrightness || mChangeVolume) {
             showOverlayTip()
+            lastSlideTip = null
         }
         super.touchSurfaceUp()
     }
@@ -210,6 +218,10 @@ class VideoPlayer : StandardGSYVideoPlayer {
                     if (isLeftSide) {
                         // 左侧滑动：仅当leftSlideBrightnessEnabled=true时调节亮度
                         if (VideoPlay.leftSlideBrightnessEnabled && noEnd) {
+                            // 窗口亮度为 -1（跟随系统）时 GSY 会把它当成 50% 起跳，
+                            // 先把系统亮度写进窗口，滑动才从当前实际亮度开始
+                            ensureBrightnessBaseline()
+                            lastSlideTip = null
                             mBrightness = true
                         }
                     } else {
@@ -217,6 +229,9 @@ class VideoPlayer : StandardGSYVideoPlayer {
                         if (VideoPlay.rightSlideVolumeEnabled && noEnd) {
                             mChangeVolume = true
                             mGestureDownVolume = mAudioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            // 起手值就是当前音量，避免第一次下发判成重复
+                            lastAppliedVolume = mGestureDownVolume
+                            lastSlideTip = null
                         }
                     }
                     mFirstTouch = false
@@ -227,43 +242,76 @@ class VideoPlayer : StandardGSYVideoPlayer {
     }
 
     /**
-     * 重写滑动进度显示，添加亮度/音量提示
+     * 重写滑动：亮度仍交给 GSY 原生（左滑、1 屏高 = 满量程），
+     * 音量改成本类自己算，同样 1 屏高 = 满量程，两条手感一致；
+     * 提示一律读调节后的真实值，避免数字和实际对不上。
      */
     override fun touchSurfaceMove(deltaX: Float, deltaY: Float, y: Float) {
+        if (mChangeVolume) {
+            // deltaY 是相对按下点的累计位移，配上按下时的音量，滑满一屏高正好满量程
+            val maxVolume = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val screenHeight = CommonUtil.getScreenHeight(context).toFloat()
+            val volume = (mGestureDownVolume + (-deltaY / screenHeight) * maxVolume)
+                .toInt().coerceIn(0, maxVolume)
+            if (volume != lastAppliedVolume) {
+                mAudioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
+                lastAppliedVolume = volume
+            }
+            val percent = if (maxVolume > 0) volume * 100 / maxVolume else 0
+            showSlideTip("音量 $percent%")
+            return
+        }
         super.touchSurfaceMove(deltaX, deltaY, y)
-
-        // 显示亮度/音量调节提示
         if (mBrightness) {
-            val brightnessPercent = getBrightnessPercent(deltaY)
-            showOverlayTip("亮度 $brightnessPercent%")
-        } else if (mChangeVolume) {
-            val volumePercent = getVolumePercent(deltaY)
-            showOverlayTip("音量 $volumePercent%")
+            showSlideTip("亮度 ${currentBrightnessPercent()}%")
         }
     }
 
-    /**
-     * 计算亮度百分比
-     */
-    private fun getBrightnessPercent(deltaY: Float): Int {
-        val screenHeight = CommonUtil.getScreenHeight(context)
-        val slideRatio = -deltaY / screenHeight
-        val brightness = (mBrightnessData + slideRatio * 0.5f).coerceIn(0f, 1f)
-        mBrightnessData = brightness
-        return (brightness * 100).toInt()
+    /** 提示文本没变化就不重设，滑动过程中的高频回调不必每帧都动一次 TextView */
+    private fun showSlideTip(text: String) {
+        if (text == lastSlideTip) return
+        lastSlideTip = text
+        showOverlayTip(text)
     }
 
     /**
-     * 计算音量百分比
+     * 窗口亮度还是「跟随系统」(-1) 时，把系统亮度先写进窗口，
+     * 否则 GSY 的 onBrightnessSlide 会把 -1 当成 50% 作为起点，一滑就跳亮度。
      */
-    private fun getVolumePercent(deltaY: Float): Int {
-        val maxVolume = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val screenHeight = CommonUtil.getScreenHeight(context)
-        val slideRatio = -deltaY / screenHeight
-        val volumeDelta = (slideRatio * maxVolume * 0.5f).toInt()
-        val newVolume = (mGestureDownVolume + volumeDelta).coerceIn(0, maxVolume)
-        mAudioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume, 0)
-        return (newVolume * 100 / maxVolume)
+    private fun ensureBrightnessBaseline() {
+        val activity = getActivityContext() as? Activity ?: return
+        val lp = activity.window.attributes
+        if (lp.screenBrightness >= 0f) return
+        val systemBrightness = Settings.System.getInt(
+            context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128
+        )
+        lp.screenBrightness = (systemBrightness / 255f).coerceIn(0.01f, 1f)
+        activity.window.attributes = lp
+    }
+
+    /**
+     * 亮度 / 音量提示统一由顶部 tip_view 显示，屏蔽 GSY 自带的浮层，
+     * 避免右侧浮层与顶部气泡各算一套数字。
+     */
+    override fun showBrightnessDialog(percent: Float) = Unit
+
+    override fun dismissBrightnessDialog() = Unit
+
+    override fun showVolumeDialog(deltaY: Float, volumePercent: Int) = Unit
+
+    override fun dismissVolumeDialog() = Unit
+
+    /** 窗口亮度百分比：窗口未单独设过亮度时回落到系统亮度 */
+    private fun currentBrightnessPercent(): Int {
+        val windowBrightness = (getActivityContext() as? Activity)
+            ?.window?.attributes?.screenBrightness ?: -1f
+        if (windowBrightness >= 0f) {
+            return (windowBrightness * 100).toInt().coerceIn(0, 100)
+        }
+        val systemBrightness = Settings.System.getInt(
+            context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128
+        )
+        return (systemBrightness * 100 / 255).coerceIn(0, 100)
     }
 
     private fun setVideoSpeed(speed: Float) {

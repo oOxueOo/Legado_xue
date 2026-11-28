@@ -60,12 +60,16 @@ internal fun BookshelfShelfTreeContent(
 ) {
     val groupListStates = remember { hashMapOf<Long, LazyListState>() }
     val groupGridStates = remember { hashMapOf<Long, LazyGridState>() }
-    // 内置「音频」「视频」两组开横版时固定两列 16:9：宫格列数、列表/紧凑列表切换对它们无效。
-    // 自定义分组与混排组仍按全局布局，组内音视频卡跟随该组比例
-    val wideMedia = displayConfig.mediaWideCover &&
-        (groupId == BookGroup.IdAudio || groupId == BookGroup.IdVideo)
+    // 内置「音频」「视频」两组各自读自己的横版列数（0 关 / 1 一列 / 2 二列 / 3 三列）：
+    // 宫格列数、列表/紧凑列表切换对它们无效。自定义分组与混排组仍按全局布局
+    val wideColumns = when (groupId) {
+        BookGroup.IdAudio -> displayConfig.audioWideCover
+        BookGroup.IdVideo -> displayConfig.videoWideCover
+        else -> 0
+    }
+    val wideMedia = wideColumns > 0
     if (wideMedia) {
-        // 音频 / 视频组：两列 16:9 横卡，列数固定 2，不跟随全局布局与树形宫格列数
+        // 音频 / 视频组：横卡列数跟随各自取值，不跟随全局布局与树形宫格列数
         BookshelfGridContent(
             modifier = modifier,
             shelfEntries = shelfEntries,
@@ -79,7 +83,7 @@ internal fun BookshelfShelfTreeContent(
             onScrollBackwardChange = onScrollBackwardChange,
             onEntryClick = onEntryClick,
             onEntryLongClick = onEntryLongClick,
-            columns = 2,
+            columns = wideColumns,
             wideMedia = true,
         )
     } else if (displayConfig.useSpanGrid) {

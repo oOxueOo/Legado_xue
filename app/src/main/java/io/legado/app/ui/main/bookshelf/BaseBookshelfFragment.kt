@@ -195,6 +195,8 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
             val coverStyles = resources.getStringArray(R.array.cover_style)
             val bookNameStyles = resources.getStringArray(R.array.book_name_style)
             val sortStyles = resources.getStringArray(R.array.bookshelf_sort_style)
+            // 音频 / 视频横版封面：关 / 网格一列 / 二列 / 三列
+            val wideCoverStyles = resources.getStringArray(R.array.wide_cover_style)
             // 弹窗显示顺序 → 存储值：书籍视图（列表 / 网格二~六 / 紧凑列表）
             val bookViewValues = intArrayOf(0, 2, 3, 4, 5, 6, 1)
             val folderViewValues = intArrayOf(0, 2, 3, 4, 5, 6)
@@ -242,6 +244,22 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
                         }
                         bindValueRow(llFolderView, tvFolderView, R.string.folder_view, folderViews, folderViewValues, { folderLayout }) { which ->
                             folderLayout = which
+                        }
+                        // 音频 / 视频横版封面：各自独立取列数，选完立刻写回并刷新（不等「确定」）
+                        // 两行常驻，不随分组样式、文件夹模式显隐
+                        bindValueRow(
+                            llAudioWideCover, tvAudioWideCover, R.string.audio_wide_cover,
+                            wideCoverStyles, intArrayOf(0, 1, 2, 3), { AppConfig.audioWideCover }
+                        ) { which ->
+                            AppConfig.audioWideCover = which
+                            postEvent(EventBus.BOOKSHELF_REFRESH, "")
+                        }
+                        bindValueRow(
+                            llVideoWideCover, tvVideoWideCover, R.string.video_wide_cover,
+                            wideCoverStyles, intArrayOf(0, 1, 2, 3), { AppConfig.videoWideCover }
+                        ) { which ->
+                            AppConfig.videoWideCover = which
+                            postEvent(EventBus.BOOKSHELF_REFRESH, "")
                         }
                         bindValueRow(llBookView, tvBookView, R.string.book_view, bookViews, bookViewValues, { bookLayout }) { which ->
                             bookLayout = which
@@ -326,8 +344,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
                             if (bookLayout > 1) View.VISIBLE else View.GONE
                         bookCoverStyleChoice.visibility =
                             if (bookLayout == 1) View.GONE else View.VISIBLE
-                        // 音频视频横版封面（只影响内置音频/视频两组，默认关）
-                        swMediaWideCover.isChecked = AppConfig.mediaWideCover
+                        // 音频视频横版封面已改为上方两行独立取值，这里不再有开关
                         // ---------- 间距 ----------
                         margin.progress = AppConfig.bookshelfMargin
                     }
@@ -352,11 +369,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
                         AppConfig.showBookname = showBookname
                         // 书架列表已 Compose 化，条目读取走 BOOKSHELF_REFRESH 重新加载的显示配置，
                         // 不再需要整页重建
-                        refreshBookshelf = true
-                    }
-                    if (AppConfig.mediaWideCover != swMediaWideCover.isChecked) {
-                        // 只换布局与取图尺寸，不碰封面缓存：切回来不必整库重下
-                        AppConfig.mediaWideCover = swMediaWideCover.isChecked
                         refreshBookshelf = true
                     }
                     if (AppConfig.bookshelfMargin != margin.progress) {

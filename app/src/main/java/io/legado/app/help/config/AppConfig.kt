@@ -938,7 +938,32 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     val bookCoverShadow get() = appCtx.getPrefBoolean(PreferKey.bookCoverShadow, true)
 
-    /** 音频视频横版封面：内置「音频」「视频」两组固定两列 16:9 卡 */
+    /** 音频横版封面：0 关 / 1 网格一列 / 2 二列 / 3 三列，只影响内置「音频」组 */
+    var audioWideCover: Int
+        get() {
+            migrateWideCoverIfNeeded()
+            return appCtx.getPrefInt(PreferKey.audioWideCover, 0).coerceIn(0, 3)
+        }
+        set(value) = appCtx.putPrefInt(PreferKey.audioWideCover, value.coerceIn(0, 3))
+
+    /** 视频横版封面：取值同音频，只影响内置「视频」组 */
+    var videoWideCover: Int
+        get() {
+            migrateWideCoverIfNeeded()
+            return appCtx.getPrefInt(PreferKey.videoWideCover, 0).coerceIn(0, 3)
+        }
+        set(value) = appCtx.putPrefInt(PreferKey.videoWideCover, value.coerceIn(0, 3))
+
+    /** 旧的音频视频共用开关只在升级后迁移一次：开 → 两组各「网格二列」，关 → 两组全关 */
+    private fun migrateWideCoverIfNeeded() {
+        if (appCtx.getPrefInt(PreferKey.audioWideCover, -1) >= 0) return
+        val legacy = appCtx.getPrefBoolean(PreferKey.mediaWideCover, false)
+        val value = if (legacy) 2 else 0
+        appCtx.putPrefInt(PreferKey.audioWideCover, value)
+        appCtx.putPrefInt(PreferKey.videoWideCover, value)
+    }
+
+    /** 音频视频横版封面（旧开关，仅保留读写以兼容旧配置） */
     var mediaWideCover: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.mediaWideCover)
         set(value) = appCtx.putPrefBoolean(PreferKey.mediaWideCover, value)

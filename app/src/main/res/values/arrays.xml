@@ -335,4 +335,12 @@
         <item>@string/layout_grid5</item>
         <item>@string/layout_grid6</item>
     </string-array>
+
+    <!-- 音频 / 视频横版封面取值：关 / 网格一列 / 二列 / 三列，对应存储值 0..3 -->
+    <string-array name="wide_cover_style">
+        <item>@string/wide_cover_off</item>
+        <item>@string/wide_cover_col1</item>
+        <item>@string/wide_cover_col2</item>
+        <item>@string/wide_cover_col3</item>
+    </string-array>
 </resources>

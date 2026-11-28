@@ -53,7 +53,7 @@ import io.legado.app.help.http.text
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.ui.widget.topBarContentColor
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
@@ -644,7 +644,7 @@ class ReadRssActivity :
             starMenuItem?.setIcon(R.drawable.ic_star_border)
             starMenuItem?.setTitle(R.string.out_favorites)
         }
-        starMenuItem?.icon?.setTintMutate(primaryTextColor)
+        starMenuItem?.icon?.setTintMutate(binding.titleBar.topBarContentColor())
     }
 
     private fun upTtsMenu(isPlaying: Boolean) {
@@ -656,7 +656,7 @@ class ReadRssActivity :
                 ttsMenuItem?.setIcon(R.drawable.ic_volume_up)
                 ttsMenuItem?.setTitle(R.string.read_aloud)
             }
-            ttsMenuItem?.icon?.setTintMutate(primaryTextColor)
+            ttsMenuItem?.icon?.setTintMutate(binding.titleBar.topBarContentColor())
         }
     }
 

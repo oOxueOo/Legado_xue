@@ -15,7 +15,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Bookmark
 import io.legado.app.databinding.ActivityAllBookmarkBinding
 import io.legado.app.ui.widget.recycler.applyPanelCard
-import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.ui.widget.topBarContentColor
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.applyTint
@@ -98,7 +98,7 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
         val searchItem = menu.findItem(R.id.menu_search)
         searchView = searchItem?.actionView as? SearchView
         searchView?.apply {
-            applyTint(primaryTextColor)
+            applyTint(binding.titleBar.topBarContentColor())
             queryHint = getString(R.string.search)
             isSubmitButtonEnabled = true
             setOnQueryTextListener(object : SearchView.OnQueryTextListener {
@@ -184,7 +184,7 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
                 item.setIcon(R.drawable.ic_expand_more)
                 item.setTitle(R.string.collapse_all)
             }
-            item.icon?.setTintMutate(primaryTextColor)
+            item.icon?.setTintMutate(binding.titleBar.topBarContentColor())
         }
     }
 

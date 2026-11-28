@@ -989,6 +989,12 @@
     <string name="allow_punct_at_line_start">標點允許出現在行首</string>
     <string name="punct_hang_indent">首段符號懸掛</string>
     <string name="media_wide_cover">音訊影片橫版封面</string>
+    <string name="audio_wide_cover">音訊橫版封面</string>
+    <string name="video_wide_cover">影片橫版封面</string>
+    <string name="wide_cover_off">關</string>
+    <string name="wide_cover_col1">網格一列</string>
+    <string name="wide_cover_col2">網格二列</string>
+    <string name="wide_cover_col3">網格三列</string>
     <string name="image_style">圖片樣式</string>
     <string name="system_tts">系統TTS</string>
     <string name="export_type">導出格式</string>

@@ -1169,6 +1169,12 @@
     <string name="allow_punct_at_line_start">Allow punctuation at line start</string>
     <string name="punct_hang_indent">Hang first-line quote</string>
     <string name="media_wide_cover">Wide cover for audio/video</string>
+    <string name="audio_wide_cover">Wide cover for audio</string>
+    <string name="video_wide_cover">Wide cover for video</string>
+    <string name="wide_cover_off">Off</string>
+    <string name="wide_cover_col1">Grid, 1 column</string>
+    <string name="wide_cover_col2">Grid, 2 columns</string>
+    <string name="wide_cover_col3">Grid, 3 columns</string>
     <string name="image_style">Style of Images</string>
     <string name="system_tts">System tts</string>
     <string name="export_type">Exported file format</string>
