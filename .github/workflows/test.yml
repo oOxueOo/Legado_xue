@@ -65,18 +65,22 @@ jobs:
           prev=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
             | jq -r '.[].tag_name' | sed -E 's/^beta-//' \
-            | grep -E '^[Xx][0-9]+\.[0-9]+$' | sed -E 's/^[Xx]//' | sort -V | tail -n 1 || true)
+            | grep -E '^[Xx][0-9]+(\.[0-9]+)+$' | sed -E 's/^[Xx]//' | sort -V | tail -n 1 || true)
           if [ -z "$prev" ]; then
             version="X1.0"
             echo "已确定版本号 $version（首个代号版本）"
           else
-            major=${prev%%.*}
-            minor=${prev##*.}
-            # 每次 +0.1，满 10 进 1：X1.9 → X2.0，X2.9 → X3.0
-            if [ "$minor" -ge 9 ]; then
-              version="X$(( major + 1 )).0"
+            # 兼容 X1.4.7 这类三段写法：末段 +1，满 10 依次向前进位；两段写法只在尾段 +1
+            IFS=. read -r p1 p2 p3 <<< "$prev"
+            if [ -n "${p3:-}" ]; then
+              p3=$(( p3 + 1 ))
+              if [ "$p3" -ge 10 ]; then p3=0; p2=$(( p2 + 1 )); fi
+              if [ "$p2" -ge 10 ]; then p2=0; p1=$(( p1 + 1 )); fi
+              version="X$p1.$p2.$p3"
             else
-              version="X${major}.$(( minor + 1 ))"
+              p2=$(( p2 + 1 ))
+              if [ "$p2" -ge 10 ]; then p2=0; p1=$(( p1 + 1 )); fi
+              version="X$p1.$p2"
             fi
             echo "已确定版本号 $version（上一版 X$prev）"
           fi
