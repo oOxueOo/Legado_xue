@@ -75,7 +75,7 @@
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/tv_sub_title"
+        app:layout_constraintBottom_toTopOf="@+id/ll_skip"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@+id/iv_cover"
         app:layout_constraintTop_toTopOf="@+id/iv_bg"
@@ -83,6 +83,42 @@
         app:lrcPadding="16dp"
         tools:visibility="visible"
         tools:lrcLabel="歌词文本区" />
+
+    <LinearLayout
+        android:id="@+id/ll_skip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="56dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="56dp"
+        android:paddingBottom="6dp"
+        app:layout_constraintBottom_toTopOf="@+id/tv_sub_title">
+
+        <TextView
+            android:id="@+id/tv_skip_back"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="start"
+            android:text="@string/skip_back_15"
+            android:textColor="#F3ECDF"
+            android:textSize="22sp" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tv_skip_fwd"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:text="@string/skip_fwd_15"
+            android:textColor="#F3ECDF"
+            android:textSize="22sp" />
+
+    </LinearLayout>
 
     <TextView
         android:id="@+id/tv_sub_title"

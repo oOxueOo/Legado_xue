@@ -275,8 +275,8 @@ class AudioPlayActivity :
         binding.ivSkipPrevious.setOnClickListener {
             AudioPlay.prev()
         }
-        binding.tvSkipBack.setOnClickListener { seekBy(-15_000) }
-        binding.tvSkipFwd.setOnClickListener { seekBy(15_000) }
+        binding.tvSkipBack?.setOnClickListener { seekBy(-15_000) }
+        binding.tvSkipFwd?.setOnClickListener { seekBy(15_000) }
         binding.ivChapter.setOnClickListener {
             AudioPlay.book?.let {
                 tocActivityResult.launch(it.bookUrl)
