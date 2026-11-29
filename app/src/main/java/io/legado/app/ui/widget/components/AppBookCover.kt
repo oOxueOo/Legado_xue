@@ -31,17 +31,26 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
@@ -161,9 +170,11 @@ private fun DrawScope.softCoverShadow(
 }
 
 /** 立体封面的投影：远场 + 近场软影（向右下偏移）+ 只压右侧和下侧的接触影 */
-private fun DrawScope.drawShelfCoverShadow(cornerPx: Float) {
-    val w = size.width
-    val h = size.height
+private fun DrawScope.drawShelfCoverShadow(
+    cornerPx: Float,
+    w: Float = size.width,
+    h: Float = size.height,
+) {
     // 1 个"设计 dp"对应的像素数：封面宽 / 66
     val u = w / AppDimens.SHELF_COVER_STYLE_BASE_WIDTH
     val body = Size(w, h)
@@ -353,6 +364,63 @@ private fun DrawScope.drawShelfCoverDecor(style: Int, cornerPx: Float, spineBase
 }
 
 /**
+ * 立体投影的最大外扩：远场右偏 3u + 模糊 8u → 最远 11u；下偏 4.5u + 8u → 12.5u。
+ * 1u = 封面宽的 1/66，这里取 13u 并加 1px 余量，保证影子不被缓存图边界切掉。
+ */
+private fun shelfShadowPadPx(widthPx: Int): Int =
+    (13f * widthPx / AppDimens.SHELF_COVER_STYLE_BASE_WIDTH).toInt() + 1
+
+/**
+ * 把立体投影画成一张离屏图：四周按 [shelfShadowPadPx] 留出影子外扩的位置，
+ * 绘制时再用负偏移把这张图放回去，所以封面外侧的投影不会少一块。
+ */
+private fun buildShelfShadowBitmap(
+    width: Int,
+    height: Int,
+    cornerPx: Float,
+    density: Density,
+    layoutDirection: LayoutDirection,
+): ImageBitmap {
+    val pad = shelfShadowPadPx(width)
+    val w = width + pad * 2
+    val h = height + pad * 2
+    val image = ImageBitmap(w, h)
+    CanvasDrawScope().draw(
+        density = density,
+        layoutDirection = layoutDirection,
+        canvas = GraphicsCanvas(image),
+        size = Size(w.toFloat(), h.toFloat()),
+    ) {
+        translate(pad.toFloat(), pad.toFloat()) {
+            drawShelfCoverShadow(cornerPx, width.toFloat(), height.toFloat())
+        }
+    }
+    return image
+}
+
+/** 把折面/色带/竹节/压边/内描边画成一张离屏图：尺寸与封面一致，外层的圆角裁剪照旧生效 */
+private fun buildShelfDecorBitmap(
+    width: Int,
+    height: Int,
+    style: Int,
+    cornerPx: Float,
+    spineBase: Color,
+    density: Density,
+    layoutDirection: LayoutDirection,
+): ImageBitmap {
+    val image = ImageBitmap(width, height)
+    CanvasDrawScope().draw(
+        density = density,
+        layoutDirection = layoutDirection,
+        canvas = GraphicsCanvas(image),
+        size = Size(width.toFloat(), height.toFloat()),
+    ) {
+        drawShelfCoverDecor(style, cornerPx, spineBase)
+    }
+    return image
+}
+
+/**
  * 是否近似纯色封面：横版卡遇到纯色图不铺模糊（模糊纯色等于一块灰），直接填主色。
  * 采样 8×8 看通道极差，超过阈值就当作有内容。
  */
@@ -496,6 +564,43 @@ fun AppBookCover(
     var spineColor by remember(realPath, coverStyle) { mutableStateOf<Color?>(null) }
 
     var bounds by remember { mutableStateOf(IntSize.Zero) }
+    // ── 立体封面的绘制缓存 ──
+    // 投影是 14 层圆角矩形叠出来的、装饰是十几次矩形/渐变/圆角描边：这些只跟尺寸、圆角、
+    // 档位、书脊色有关，图本身变了也不影响。以前每帧现画，一屏十几本滚动时一帧上百次
+    // 路径栅格化；这里改成量出尺寸后画一次离屏图，之后每帧只是一次 drawImage。
+    // 尺寸还没量出来的首帧仍走现画路径（见下游两处 Canvas），所以首帧不会更慢。
+    val cacheDensity = LocalDensity.current
+    val cacheLayoutDirection = LocalLayoutDirection.current
+    val cacheCornerPx = with(cacheDensity) { cornerRadius.toPx() }
+    val cacheSpineBase = spineColor ?: fallbackSpine
+    val shadowArt = remember(bounds, cacheCornerPx, cacheDensity.density, styled) {
+        if (!styled || bounds.width <= 0 || bounds.height <= 0) {
+            null
+        } else {
+            buildShelfShadowBitmap(
+                width = bounds.width,
+                height = bounds.height,
+                cornerPx = cacheCornerPx,
+                density = cacheDensity,
+                layoutDirection = cacheLayoutDirection,
+            )
+        }
+    }
+    val decorArt = remember(bounds, coverStyle, cacheSpineBase, cacheCornerPx, cacheDensity.density, styled) {
+        if (!styled || bounds.width <= 0 || bounds.height <= 0) {
+            null
+        } else {
+            buildShelfDecorBitmap(
+                width = bounds.width,
+                height = bounds.height,
+                style = coverStyle,
+                cornerPx = cacheCornerPx,
+                spineBase = cacheSpineBase,
+                density = cacheDensity,
+                layoutDirection = cacheLayoutDirection,
+            )
+        }
+    }
     // 拼请求键：滚动时条目会大量重组，用 remember 挡住每次的 list/字符串分配
     val requestKey = remember(realPath, sourceOrigin, htmlCover, useDefaultCover, name, author) {
         "$realPath|$sourceOrigin|$htmlCover|$useDefaultCover|$name|$author"
@@ -577,8 +682,20 @@ fun AppBookCover(
     ) {
         if (styled) {
             // 定向光影要落到封面外侧，只能画在未被裁剪的外层上
-            Canvas(modifier = Modifier.matchParentSize()) {
-                drawShelfCoverShadow(cornerRadius.toPx())
+            if (shadowArt != null) {
+                val shadowPad = shelfShadowPadPx(bounds.width)
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawImage(
+                        image = shadowArt,
+                        dstOffset = IntOffset(-shadowPad, -shadowPad),
+                        dstSize = IntSize(shadowArt.width, shadowArt.height),
+                    )
+                }
+            } else {
+                // 尺寸还没量出来（首帧）：先现画，量到尺寸后就会换成上面那张缓存图
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawShelfCoverShadow(cornerRadius.toPx())
+                }
             }
         }
         Box(
@@ -663,12 +780,21 @@ fun AppBookCover(
             }
             // 立体封面装饰压在图上：折面、折痕、色带、压边、内描边
             if (styled) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawShelfCoverDecor(
-                        style = coverStyle,
-                        cornerPx = cornerRadius.toPx(),
-                        spineBase = spineColor ?: fallbackSpine,
-                    )
+                if (decorArt != null) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawImage(
+                            image = decorArt,
+                            dstSize = IntSize(decorArt.width, decorArt.height),
+                        )
+                    }
+                } else {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawShelfCoverDecor(
+                            style = coverStyle,
+                            cornerPx = cornerRadius.toPx(),
+                            spineBase = spineColor ?: fallbackSpine,
+                        )
+                    }
                 }
             }
         }

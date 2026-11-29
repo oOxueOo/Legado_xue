@@ -4,6 +4,8 @@ import android.content.Context
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.WindowManager
+import android.view.ViewTreeObserver
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
@@ -31,10 +33,16 @@ class AudioTimerPopup(private val context: Context) :
 
     private val binding = PopupAudioTimerBinding.inflate(LayoutInflater.from(context))
 
+    /** 上次 showBetween 传进来的上下两行，自定义弹窗复用同一套定位算法 */
+    private var lastUpper: View? = null
+    private var lastLower: View? = null
+
     init {
         contentView = binding.root
         isTouchable = true
-        isOutsideTouchable = true
+        // 刚弹出时先不吃「点空白关闭」，否则同一次触摸的抬手会被判成 outside，弹窗一闪就没了。
+        // showBetween 里显示完成后再延迟打开。
+        isOutsideTouchable = false
         isFocusable = true
         binding.tvTimerOff.setOnClickListener { apply(0) }
         binding.tvTimer15.setOnClickListener { apply(15) }
@@ -50,38 +58,65 @@ class AudioTimerPopup(private val context: Context) :
      * [host] 传 Activity 的根视图，用来取可用宽度做一次测量
      */
     fun showBetween(upper: View, lower: View, host: View) {
+        // 已经开着就关掉再重开，避免重复 show 被系统忽略（表现就是「点了没反应」）
+        if (isShowing) dismiss()
+        isOutsideTouchable = false
+        lastUpper = upper
+        lastLower = lower
+        // 播放中界面每秒都在刷新，点击正好落在一次 layout 里时直接 show 会被 WindowManager 吞掉，
+        // 排到下一帧再显示，才能稳定打开。
+        host.post {
+            if (isShowing) return@post
+            if (host.isAttachedToWindow) {
+                showNow(upper, lower, host)
+            } else {
+                // 极少见：页面刚创建、窗口还没挂上，再等一拍
+                host.postDelayed({
+                    if (!isShowing && host.isAttachedToWindow) showNow(upper, lower, host)
+                }, 120)
+            }
+        }
+    }
+
+    /** 真正执行测量、定位、显示 */
+    private fun showNow(upper: View, lower: View, host: View) {
+        refresh()
         val width = if (host.width > 0) host.width else context.resources.displayMetrics.widthPixels
         contentView.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
         val framePaddingTop = contentView.paddingTop
-        val estCardHeight = contentView.measuredHeight - framePaddingTop - contentView.paddingBottom
-        val pos = IntArray(2)
-        upper.getLocationInWindow(pos)
-        val upperLeft = pos[0]
-        val upperViewBottom = pos[1] + upper.height
-        // 「15 秒按钮文字」真实下沿与「曲名文字」真实上沿：直接取 TextView 字形行边界，
-        // 不能拿 View 的 padding 估，TextView 的字形在行高里是垂直居中的，误差能到十几 dp
-        val upperTextBottom = textBottomInWindow(upper)
-        val lowerTextTop = textTopInWindow(lower)
-        val cardTop = (upperTextBottom + lowerTextTop - estCardHeight) / 2
-        refresh()
-        showAsDropDown(upper, -upperLeft, cardTop - framePaddingTop - upperViewBottom)
-        // 显示后按实测高度再校正一次，保证上下两段严格等距
+        val cardHeight = contentView.measuredHeight - framePaddingTop - contentView.paddingBottom
+        val cardTop = centerTop(textBottomInWindow(upper), textTopInWindow(lower), cardHeight)
+        // 不再用 showAsDropDown 锚点偏移：锚点语义随 gravity/宽度变化，实测会整体窜到锚点上方。
+        // 这里直接按窗口坐标绝对定位，坐标和 getLocationInWindow 同体系。
+        runCatching {
+            showAtLocation(host, Gravity.TOP or Gravity.START, 0, cardTop - framePaddingTop)
+        }
+        // 显示稳定后才允许「点空白关闭」
+        contentView.postDelayed({ if (isShowing) isOutsideTouchable = true }, 260)
         contentView.post {
             if (!isShowing || contentView.height <= 0) return@post
-            val cardHeight = contentView.height - contentView.paddingTop - contentView.paddingBottom
-            val p = IntArray(2)
-            upper.getLocationInWindow(p)
-            val top = (textBottomInWindow(upper) + textTopInWindow(lower) - cardHeight) / 2
-            update(
-                -p[0],
-                top - contentView.paddingTop - (p[1] + upper.height),
-                -1,
-                -1
-            )
+            val h = contentView.height - contentView.paddingTop - contentView.paddingBottom
+            val top = centerTop(textBottomInWindow(upper), textTopInWindow(lower), h)
+            val wantedY = top - contentView.paddingTop
+            // 兜底自校正：把「期望的屏幕 y」和「实际显示的屏幕 y」对一下，
+            // 万一弹窗窗口和 Activity 窗口的原点差了状态栏/Insets，这里一次性补回来。
+            val cvLoc = IntArray(2).also { contentView.getLocationOnScreen(it) }
+            val hostLoc = IntArray(2).also { host.getLocationOnScreen(it) }
+            val delta = hostLoc[1] + wantedY - cvLoc[1]
+            val correctedY = if (delta in -2..2) wantedY else wantedY + delta
+            update(0, correctedY, -1, -1)
         }
+    }
+
+    /** 两段空隙等距的卡片顶边，并保证不压到上下两行文字 */
+    private fun centerTop(upperBottom: Int, lowerTop: Int, cardHeight: Int): Int {
+        val gap = lowerTop - upperBottom
+        if (gap <= cardHeight + 16) return upperBottom + 8
+        val top = (gap - cardHeight) / 2 + upperBottom
+        return top.coerceIn(upperBottom + 8, lowerTop - cardHeight - 8)
     }
 
     /** 容器里文字的底边（窗口坐标），拿不到文字时退回视图底边 */
@@ -113,8 +148,11 @@ class AudioTimerPopup(private val context: Context) :
     }
 
     override fun showAsDropDown(anchor: View?, xoff: Int, yoff: Int, gravity: Int) {
+        if (isShowing) dismiss()
+        isOutsideTouchable = false
         refresh()
         super.showAsDropDown(anchor, xoff, yoff, gravity)
+        contentView.postDelayed({ if (isShowing) isOutsideTouchable = true }, 260)
     }
 
     override fun showAtLocation(parent: View?, gravity: Int, x: Int, y: Int) {
@@ -160,10 +198,8 @@ class AudioTimerPopup(private val context: Context) :
         )
         popup.isFocusable = true
         popup.isOutsideTouchable = false
-        // 卡片距顶约 28% 屏高
-        (cb.llCustomCard.layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.topMargin = (context.resources.displayMetrics.heightPixels * 0.28f).toInt()
-        }
+        // 弹键盘时窗口收缩，卡片跟着让到键盘上方，不会被输入法盖住
+        popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         cb.flCustomRoot.setOnClickListener { popup.dismiss() }
         cb.llCustomCard.setOnClickListener { }
         cb.tvCancel.setOnClickListener { popup.dismiss() }
@@ -177,13 +213,55 @@ class AudioTimerPopup(private val context: Context) :
             popup.dismiss()
         }
         cb.etMinute.setText("")
+
+        // 与定时卡片同一位置：落在「15 秒」行与曲名之间空隙的正中，
+        // 空间不够（含键盘弹起后的窗口收缩）时收进可见区域内。
         val anchorView = (context as? android.app.Activity)?.window?.decorView ?: binding.root
+        val lp = cb.llCustomCard.layoutParams as FrameLayout.LayoutParams
+        val pad = (12 * context.resources.displayMetrics.density).toInt()
+        fun placeCard() {
+            val cardH = cb.llCustomCard.height
+            val avail = cb.flCustomRoot.height
+            if (cardH <= 0 || avail <= 0) return
+            // 弹窗窗口原点与宿主窗口原点对齐补偿（正常为 0）
+            val rootLoc = IntArray(2).also { cb.flCustomRoot.getLocationOnScreen(it) }
+            val ancLoc = IntArray(2).also { anchorView.getLocationOnScreen(it) }
+            val off = rootLoc[1] - ancLoc[1]
+            val wanted = (targetCardTop(cardH) ?: (avail * 0.28f).toInt()) - off
+            val top = wanted.coerceIn(pad, maxOf(pad, avail - cardH - pad))
+            if (lp.topMargin != top) {
+                lp.topMargin = top
+                cb.llCustomCard.requestLayout()
+            }
+            if (cb.llCustomCard.visibility != View.VISIBLE) {
+                cb.llCustomCard.visibility = View.VISIBLE
+            }
+        }
+
+        cb.llCustomCard.visibility = View.INVISIBLE
         popup.showAtLocation(anchorView, Gravity.TOP, 0, 0)
+        cb.llCustomCard.post { placeCard() }
+        val vto = cb.flCustomRoot.viewTreeObserver
+        val listener = ViewTreeObserver.OnGlobalLayoutListener {
+            if (popup.isShowing) placeCard()
+        }
+        vto.addOnGlobalLayoutListener(listener)
+        popup.setOnDismissListener {
+            if (vto.isAlive) vto.removeOnGlobalLayoutListener(listener)
+        }
         cb.etMinute.requestFocus()
         cb.etMinute.post {
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showSoftInput(cb.etMinute, InputMethodManager.SHOW_IMPLICIT)
         }
+    }
+
+    /** 定时卡片的目标顶边（窗口坐标），拿不到上下行时返回 null */
+    private fun targetCardTop(cardHeight: Int): Int? {
+        val up = lastUpper ?: return null
+        val low = lastLower ?: return null
+        if (up.height <= 0 || low.height <= 0) return null
+        return centerTop(textBottomInWindow(up), textTopInWindow(low), cardHeight)
     }
 
 }

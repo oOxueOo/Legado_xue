@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
@@ -80,6 +81,7 @@ class AudioPlayActivity :
     private val audioTimerPopup by lazy { AudioTimerPopup(this) }
     private val speedControlPopup by lazy { SliderPopup(this, SPEED) }
     private var adjustProgress = false
+    private var lastTimerClickAt = 0L
     private var lastSeekTime = 0L
     private var lastCoverPath: String? = null
     private var coverInited = false
@@ -256,6 +258,14 @@ class AudioPlayActivity :
         }
 
         binding.ivTimer.setOnClickListener {
+            // 防连点：播放中界面每秒在刷新，连点很容易出现「开一下又关」「点了没反应」
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastTimerClickAt < 300) return@setOnClickListener
+            lastTimerClickAt = now
+            if (audioTimerPopup.isShowing) {
+                audioTimerPopup.dismiss()
+                return@setOnClickListener
+            }
             if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
                 // 竖版：浮在「15 秒按钮」与「曲名」之间的正中
                 audioTimerPopup.showBetween(binding.llSkip, binding.tvSubTitle, binding.root)

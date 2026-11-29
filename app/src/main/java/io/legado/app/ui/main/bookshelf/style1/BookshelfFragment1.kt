@@ -165,6 +165,22 @@ class BookshelfFragment1() :
                 tab.tabMode = TabLayout.MODE_SCROLLABLE
                 tab.setSelectedTabIndicatorColor(requireContext().accentColor)
                 tab.setupWithViewPager(binding.viewPagerBookshelf)
+                // setupWithViewPager 自带的监听点标签时走 setCurrentItem(pos, true)「平滑滚动」，
+                // 跨多个分组时 ViewPager 会把途中的每一页都创建出来再销毁：每页都要读一次
+                // 数据库、首帧组合整屏条目、向一屏封面发一遍请求，这几百毫秒全耗在中间页上。
+                // 这里把自带监听摘掉，改成瞬时跳转（观感与下拉选择模式一致）：
+                // 只创建目标页，中间页一张都不建。
+                tab.clearOnTabSelectedListeners()
+                tab.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                    override fun onTabSelected(tab: TabLayout.Tab) {
+                        if (binding.viewPagerBookshelf.currentItem != tab.position) {
+                            binding.viewPagerBookshelf.setCurrentItem(tab.position, false)
+                        }
+                    }
+
+                    override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+                    override fun onTabReselected(tab: TabLayout.Tab) = Unit
+                })
             }
         }
     }
