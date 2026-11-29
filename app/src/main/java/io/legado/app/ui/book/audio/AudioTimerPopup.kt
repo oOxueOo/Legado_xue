@@ -55,23 +55,61 @@ class AudioTimerPopup(private val context: Context) :
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
-        val cardTopPadding = contentView.paddingTop
-        // 卡片本身高度（扣掉弹窗根布局的上下内边距）
-        val cardHeight = contentView.measuredHeight - cardTopPadding - contentView.paddingBottom
-        val loc = IntArray(2)
-        upper.getLocationInWindow(loc)
-        val upperLeft = loc[0]
-        val upperViewBottom = loc[1] + upper.height
-        // 上界取「15 秒按钮文字」的真实下沿：整行底边再扣掉行内 paddingBottom
-        val upperTextBottom = upperViewBottom - upper.paddingBottom
-        lower.getLocationInWindow(loc)
-        // 下界取「曲名文字」的真实上沿
-        val lowerTextTop = loc[1] + lower.paddingTop
-        // 让「卡片上边 → 按钮文字」与「卡片下边 → 曲名文字」两段间距相等
-        val cardTop = (upperTextBottom + lowerTextTop - cardHeight) / 2
-        // 用「上方视图」做锚点：横向拉到窗口左边缘保证整行铺满、卡片自身居中
+        val framePaddingTop = contentView.paddingTop
+        val estCardHeight = contentView.measuredHeight - framePaddingTop - contentView.paddingBottom
+        val pos = IntArray(2)
+        upper.getLocationInWindow(pos)
+        val upperLeft = pos[0]
+        val upperViewBottom = pos[1] + upper.height
+        // 「15 秒按钮文字」真实下沿与「曲名文字」真实上沿：直接取 TextView 字形行边界，
+        // 不能拿 View 的 padding 估，TextView 的字形在行高里是垂直居中的，误差能到十几 dp
+        val upperTextBottom = textBottomInWindow(upper)
+        val lowerTextTop = textTopInWindow(lower)
+        val cardTop = (upperTextBottom + lowerTextTop - estCardHeight) / 2
         refresh()
-        showAsDropDown(upper, -upperLeft, cardTop - cardTopPadding - upperViewBottom)
+        showAsDropDown(upper, -upperLeft, cardTop - framePaddingTop - upperViewBottom)
+        // 显示后按实测高度再校正一次，保证上下两段严格等距
+        contentView.post {
+            if (!isShowing || contentView.height <= 0) return@post
+            val cardHeight = contentView.height - contentView.paddingTop - contentView.paddingBottom
+            val p = IntArray(2)
+            upper.getLocationInWindow(p)
+            val top = (textBottomInWindow(upper) + textTopInWindow(lower) - cardHeight) / 2
+            update(
+                -p[0],
+                top - contentView.paddingTop - (p[1] + upper.height),
+                -1,
+                -1
+            )
+        }
+    }
+
+    /** 容器里文字的底边（窗口坐标），拿不到文字时退回视图底边 */
+    private fun textBottomInWindow(container: View): Int {
+        val pos = IntArray(2)
+        container.getLocationInWindow(pos)
+        val tv = findTextView(container) ?: return pos[1] + container.height
+        val layout = tv.layout ?: return pos[1] + container.height
+        return pos[1] + tv.top + tv.totalPaddingTop + layout.getLineBottom(layout.lineCount - 1)
+    }
+
+    /** 容器里文字的顶边（窗口坐标） */
+    private fun textTopInWindow(container: View): Int {
+        val pos = IntArray(2)
+        container.getLocationInWindow(pos)
+        val tv = findTextView(container) ?: return pos[1]
+        val layout = tv.layout ?: return pos[1]
+        return pos[1] + tv.top + tv.totalPaddingTop + layout.getLineTop(0)
+    }
+
+    private fun findTextView(v: View): TextView? {
+        if (v is TextView) return v
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) {
+                findTextView(v.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
     }
 
     override fun showAsDropDown(anchor: View?, xoff: Int, yoff: Int, gravity: Int) {
