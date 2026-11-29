@@ -436,6 +436,43 @@ object AudioPlay : CoroutineScope by MainScope() {
     }
 
     /**
+     * 上一集（车机/耳机按键专用）：不受播放模式影响，永远换上一集
+     */
+    fun prevChapter() {
+        Coroutine.async {
+            stopPlay()
+            flushReadTime()
+            if (durChapterIndex > 0) {
+                durChapterIndex -= 1
+                durChapterPos = 0
+                durPlayUrl = ""
+                durLyric = null
+                saveRead()
+                loadPlayUrl()
+            }
+        }
+    }
+
+    /**
+     * 下一集（车机/耳机按键专用）：不受播放模式影响。
+     * 原来的 next() 会跟随播放模式，单集循环时只是把当前集重播，听感像"快退回开头"。
+     */
+    fun nextChapter() {
+        Coroutine.async {
+            stopPlay()
+            flushReadTime()
+            if (durChapterIndex + 1 < simulatedChapterSize) {
+                durChapterIndex += 1
+                durChapterPos = 0
+                durPlayUrl = ""
+                durLyric = null
+                saveRead()
+                loadPlayUrl()
+            }
+        }
+    }
+
+    /**
      * 播放下一章
      */
     fun next() {

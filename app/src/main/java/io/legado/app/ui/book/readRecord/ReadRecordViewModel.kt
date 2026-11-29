@@ -119,6 +119,10 @@ class ReadRecordViewModel : ViewModel() {
     private val _isSelectionMode = MutableStateFlow(false)
     private val _selectedRecords = MutableStateFlow<Set<RecordIdentity>>(emptySet())
 
+    /** 下拉刷新进行中（仅时间线分页需要手动重查，统计与聚合走 Room Flow 自动更新） */
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.asStateFlow()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             if (appCtx.getPrefInt(PreferKey.readRecordRepairVersion) < ReadRecordRepository.CURRENT_REPAIR_VERSION) {
@@ -234,6 +238,30 @@ class ReadRecordViewModel : ViewModel() {
         _timelineLoadingMore.value = false
         // 批量预取章节标题和封面路径
         prefetchMetadata(sessions)
+    }
+
+    /**
+     * 下拉刷新：重查时间线首屏（含统计卡依赖数据）。
+     *
+     * 统计卡与聚合视图走 Room 的 Flow，库里数据一变就会自动推送；
+     * 只有时间线是分页快照（为省内存一次性读 50 条），不手动重查就得退出重进才更新，
+     * 典型表现就是刚听的书记录里还是旧位置。
+     */
+    fun refreshTimeline() {
+        if (_isRefreshing.value) return
+        timelineReloadJob?.cancel()
+        val filter = FilterState(
+            _searchKey.value,
+            _selectedDate.value?.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        )
+        timelineReloadJob = viewModelScope.launch(Dispatchers.IO) {
+            _isRefreshing.value = true
+            try {
+                loadTimelineFirstPage(filter.query, filter.dateStr)
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
     }
 
     fun loadMoreTimelineSessions() {
@@ -385,8 +413,21 @@ class ReadRecordViewModel : ViewModel() {
      */
     private fun buildTimelineMap(sessions: List<ReadRecordSession>): Map<String, List<ReadRecordSession>> = sessions
         .groupBy { dateFormat.format(Date(it.startTime)) }
-        .mapValues { (_, daySessions) -> mergeContinuousSessions(daySessions).reversed() }
+        .mapValues { (_, daySessions) ->
+            // 同一天内同一个文件/同一本书同一种方式，默认合并成一条，只记最后一次
+            // （先按时间倒序，再按 书名+作者+类型 去重，留下的就是最新那条的位置和时长）
+            mergeContinuousSessions(daySessions)
+                .sortedByDescending { it.startTime }
+                .distinctBy { sessionKey(it) }
+        }
         .toSortedMap(compareByDescending { it })
+
+    /**
+     * 时间线去重键：同一本书 + 同一个作者（听书源/笔名）+ 同一种介质 才视为同一条记录。
+     * 文字版和听书版属于同一本书但进度不同，各自保留最后一条。
+     */
+    private fun sessionKey(session: ReadRecordSession): String =
+        "${session.bookName}|${session.bookAuthor}|${session.kind}"
 
     fun setSearchKey(query: String) {
         _searchKey.value = query

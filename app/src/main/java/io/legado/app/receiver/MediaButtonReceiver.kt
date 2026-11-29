@@ -65,7 +65,7 @@ class MediaButtonReceiver : BroadcastReceiver() {
                         KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
                             if (!allowRepeat(keycode)) return true
                             when {
-                                AudioPlayService.isRun -> AudioPlay.prev()
+                                AudioPlayService.isRun -> AudioPlay.prevChapter()
                                 context.getPrefBoolean("mediaButtonPerNext", false) ->
                                     ReadBook.moveToPrevChapter(true)
                                 else -> ReadAloud.prevParagraph(context)
@@ -75,11 +75,25 @@ class MediaButtonReceiver : BroadcastReceiver() {
                         KeyEvent.KEYCODE_MEDIA_NEXT -> {
                             if (!allowRepeat(keycode)) return true
                             when {
-                                AudioPlayService.isRun -> AudioPlay.next()
+                                AudioPlayService.isRun -> AudioPlay.nextChapter()
                                 context.getPrefBoolean("mediaButtonPerNext", false) ->
                                     ReadBook.moveToNextChapter(true)
                                 else -> ReadAloud.nextParagraph(context)
                             }
+                        }
+
+                        // 车载蓝牙/部分车机的"快退"键实际发 REWIND/STEP_BACKWARD，音频播放中统一当上一集
+                        KeyEvent.KEYCODE_MEDIA_REWIND,
+                        KeyEvent.KEYCODE_MEDIA_STEP_BACKWARD -> {
+                            if (!allowRepeat(keycode)) return true
+                            if (AudioPlayService.isRun) AudioPlay.prevChapter()
+                        }
+
+                        // 车机的"快进"键发 FAST_FORWARD/STEP_FORWARD，音频播放中统一当下一集
+                        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+                        KeyEvent.KEYCODE_MEDIA_STEP_FORWARD -> {
+                            if (!allowRepeat(keycode)) return true
+                            if (AudioPlayService.isRun) AudioPlay.nextChapter()
                         }
 
                         else -> readAloud(context)

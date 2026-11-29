@@ -162,32 +162,16 @@ private fun StatItem(
 }
 
 /**
- * 时长格式化：x小时x分钟 / x小时 / x分钟 / x秒。
- * 小时不折算为天，累计阅读时长以总小时数展示（如 104小时30分钟），
- * 让「总时长」与「今日/本月时长」保持同一度量口径。
+ * 时长格式化：统一按「小时」展示，保留一位小数，不再出现分钟。
+ * 如 3.5小时 / 21.1小时 / 1541.4小时；整数小时不带小数（3小时）。
+ * 累计阅读时长同样不折算成天，保持与今日/本月同一口径。
  */
 private fun formatDuration(context: android.content.Context, mss: Long): String {
-    val totalSeconds = mss / 1000
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return when {
-        hours > 0 -> {
-            val hourStr = context.getString(if (hours == 1L) R.string.rr_hour else R.string.rr_hours)
-            if (minutes > 0) {
-                val minStr = context.getString(if (minutes == 1L) R.string.rr_minute else R.string.rr_minutes)
-                "$hours$hourStr$minutes$minStr"
-            } else {
-                "$hours$hourStr"
-            }
-        }
-        minutes > 0 -> {
-            val minStr = context.getString(if (minutes == 1L) R.string.rr_minute else R.string.rr_minutes)
-            "$minutes$minStr"
-        }
-        else -> {
-            val secStr = context.getString(if (seconds == 1L) R.string.rr_second else R.string.rr_seconds)
-            "$seconds$secStr"
-        }
-    }
+    val hourStr = context.getString(R.string.rr_hours)
+    // 取到「十分之一小时」的整数刻度再拼字符串，不依赖 String.format 的 Locale 重载
+    val tenths = kotlin.math.round(mss / 3_600_000.0 * 10.0).toLong()
+    val intPart = tenths / 10
+    val frac = tenths % 10
+    val text = if (frac == 0L) intPart.toString() else "$intPart.$frac"
+    return "$text$hourStr"
 }

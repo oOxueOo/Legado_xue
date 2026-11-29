@@ -277,10 +277,11 @@ class AudioPlayActivity :
             AudioPlay.stop()
         }
         binding.ivSkipNext.setOnClickListener {
-            AudioPlay.next()
+            // 换集按钮：无视播放模式，单集循环下也是"下一集"
+            AudioPlay.nextChapter()
         }
         binding.ivSkipPrevious.setOnClickListener {
-            AudioPlay.prev()
+            AudioPlay.prevChapter()
         }
         binding.tvSkipBack?.setOnClickListener { seekBy(-15_000) }
         binding.tvSkipFwd?.setOnClickListener { seekBy(15_000) }

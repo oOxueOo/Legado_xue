@@ -87,10 +87,11 @@ class AudioPlayService : BaseService(),
         var url: String = ""
             private set
 
+        // 同 MediaHelp：不声明 REWIND/FAST_FORWARD/SEEK_TO，车机才不会发快进快退
         private const val MEDIA_SESSION_ACTIONS = (PlaybackStateCompat.ACTION_PLAY
                 or PlaybackStateCompat.ACTION_PAUSE
                 or PlaybackStateCompat.ACTION_PLAY_PAUSE
-                or PlaybackStateCompat.ACTION_SEEK_TO
+                or PlaybackStateCompat.ACTION_STOP
                 or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
                 or PlaybackStateCompat.ACTION_SKIP_TO_NEXT)
 
@@ -189,8 +190,8 @@ class AudioPlayService : BaseService(),
 
                 IntentAction.pause -> pause()
                 IntentAction.resume -> resume()
-                IntentAction.prev -> AudioPlay.prev()
-                IntentAction.next -> AudioPlay.next()
+                IntentAction.prev -> AudioPlay.prevChapter()
+                IntentAction.next -> AudioPlay.nextChapter()
                 IntentAction.setSpeed -> upSpeed(intent.getFloatExtra("speed", 1f))
                 IntentAction.addTimer -> addTimer()
                 IntentAction.setTimer -> setTimer(intent.getIntExtra("minute", 0))
@@ -620,14 +621,44 @@ class AudioPlayService : BaseService(),
                 }
             }
 
+            /**
+             * 车机/蓝牙的"快退"键（REWIND / seekBackward / stepBackward 三种都可能来）
+             * 一律换上一集，而不是在音频里倒退十几秒
+             */
+            override fun onRewind() {
+                AudioPlay.prevChapter()
+            }
+
+            override fun onSeekBackward() {
+                AudioPlay.prevChapter()
+            }
+
+            override fun onStepBackward() {
+                AudioPlay.prevChapter()
+            }
+
+            /**
+             * 车机/蓝牙的"快进"键（FAST_FORWARD / seekForward / stepForward）
+             * 一律换下一集
+             */
+            override fun onFastForward() {
+                AudioPlay.nextChapter()
+            }
+
+            override fun onSeekForward() {
+                AudioPlay.nextChapter()
+            }
+
+            override fun onStepForward() {
+                AudioPlay.nextChapter()
+            }
+
             override fun onSkipToPrevious() {
-                super.onSkipToPrevious()
-                AudioPlay.prev()
+                AudioPlay.prevChapter()
             }
 
             override fun onSkipToNext() {
-                super.onSkipToNext()
-                AudioPlay.next()
+                AudioPlay.nextChapter()
             }
 
         })
