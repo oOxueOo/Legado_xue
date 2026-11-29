@@ -64,11 +64,48 @@
         android:scaleType="centerCrop"
         app:civ_border_color="@color/accent"
         app:civ_border_width="2dp"
-        app:layout_constraintBottom_toTopOf="@+id/lyricViewX"
+        app:layout_constraintBottom_toTopOf="@+id/ll_skip"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toRightOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/title_bar"
         tools:src="@drawable/image_rss_article" />
+
+    <LinearLayout
+        android:id="@+id/ll_skip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="56dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="56dp"
+        android:paddingBottom="6dp"
+        app:layout_constraintBottom_toTopOf="@+id/lyricViewX"
+        app:layout_constraintTop_toBottomOf="@+id/iv_cover">
+
+        <TextView
+            android:id="@+id/tv_skip_back"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="start"
+            android:text="@string/skip_back_15"
+            android:textColor="#F3ECDF"
+            android:textSize="22sp" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tv_skip_fwd"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:text="@string/skip_fwd_15"
+            android:textColor="#F3ECDF"
+            android:textSize="22sp" />
+
+    </LinearLayout>
 
     <com.dirror.lyricviewx.LyricViewX
         android:id="@+id/lyricViewX"
@@ -76,7 +113,7 @@
         android:layout_height="0dp"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/tv_sub_title"
-        app:layout_constraintTop_toBottomOf="@+id/iv_cover"
+        app:layout_constraintTop_toBottomOf="@+id/ll_skip"
         app:lrcCurrentTextColor="@color/md_white_1000"
         app:lrcPadding="16dp"
         tools:visibility="visible"

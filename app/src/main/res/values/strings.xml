@@ -2813,4 +2813,12 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="auto_task_book_update_title">%1$s updated</string>
     <string name="auto_task_book_update_content">New chapters: %1$d  Latest: %2$s</string>
     <string name="auto_task_book_update_content_count">New chapters: %1$d</string>
+    <string name="skip_back_15">«  15 s</string>
+    <string name="skip_fwd_15">15 s  »</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_custom">Custom</string>
+    <string name="timer_custom_title">Custom timer</string>
+    <string name="minute_unit">min</string>
+    <string name="timer_range_tip">Enter a number between 1 and 180</string>
+    <string name="timer_title">Timer</string>
 </resources>

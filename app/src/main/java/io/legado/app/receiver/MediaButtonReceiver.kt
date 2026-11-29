@@ -36,6 +36,21 @@ class MediaButtonReceiver : BroadcastReceiver() {
 
         private const val TAG = "MediaButtonReceiver"
 
+        /** 上下曲键连按节流：车载/耳机长按会灌进大量重复 ACTION_DOWN */
+        private const val REPEAT_GAP = 250L
+        private var lastSwitchKey = -1
+        private var lastSwitchTime = 0L
+
+        private fun allowRepeat(keyCode: Int): Boolean {
+            val now = System.currentTimeMillis()
+            if (keyCode == lastSwitchKey && now - lastSwitchTime < REPEAT_GAP) {
+                return false
+            }
+            lastSwitchKey = keyCode
+            lastSwitchTime = now
+            return true
+        }
+
         fun handleIntent(context: Context, intent: Intent): Boolean {
             val intentAction = intent.action
             if (Intent.ACTION_MEDIA_BUTTON == intentAction) {
@@ -48,18 +63,22 @@ class MediaButtonReceiver : BroadcastReceiver() {
                     LogUtils.d(TAG, "Receive mediaButton event, keycode:$keycode")
                     when (keycode) {
                         KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                            if (context.getPrefBoolean("mediaButtonPerNext", false)) {
-                                ReadBook.moveToPrevChapter(true)
-                            } else {
-                                ReadAloud.prevParagraph(context)
+                            if (!allowRepeat(keycode)) return true
+                            when {
+                                AudioPlayService.isRun -> AudioPlay.prev()
+                                context.getPrefBoolean("mediaButtonPerNext", false) ->
+                                    ReadBook.moveToPrevChapter(true)
+                                else -> ReadAloud.prevParagraph(context)
                             }
                         }
 
                         KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                            if (context.getPrefBoolean("mediaButtonPerNext", false)) {
-                                ReadBook.moveToNextChapter(true)
-                            } else {
-                                ReadAloud.nextParagraph(context)
+                            if (!allowRepeat(keycode)) return true
+                            when {
+                                AudioPlayService.isRun -> AudioPlay.next()
+                                context.getPrefBoolean("mediaButtonPerNext", false) ->
+                                    ReadBook.moveToNextChapter(true)
+                                else -> ReadAloud.nextParagraph(context)
                             }
                         }
 

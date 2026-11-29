@@ -60,7 +60,6 @@ import io.legado.app.ui.book.audio.config.AudioSkipCredits
 import com.dirror.lyricviewx.OnPlayClickListener
 import io.legado.app.lib.theme.ThemeStore.Companion.accentColor
 import io.legado.app.ui.book.audio.SliderPopup.Companion.SPEED
-import io.legado.app.ui.book.audio.SliderPopup.Companion.TIMER
 import io.legado.app.model.SourceCallBack
 import io.legado.app.model.login.isLoginUiV2
 import io.legado.app.utils.gone
@@ -76,9 +75,12 @@ class AudioPlayActivity :
 
     override val binding by viewBinding(ActivityAudioPlayBinding::inflate)
     override val viewModel by viewModels<AudioPlayViewModel>()
-    private val timerSliderPopup by lazy { SliderPopup(this, TIMER) }
+    private val audioTimerPopup by lazy { AudioTimerPopup(this) }
     private val speedControlPopup by lazy { SliderPopup(this, SPEED) }
     private var adjustProgress = false
+    private var lastSeekTime = 0L
+    private var lastCoverPath: String? = null
+    private var coverInited = false
     private var playMode = AudioPlay.PlayMode.LIST_END_STOP
     private val lyricViewX by lazy { binding.lyricViewX }
     private var lyricOn = false
@@ -252,7 +254,7 @@ class AudioPlayActivity :
         }
 
         binding.ivTimer.setOnClickListener {
-            timerSliderPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
+            audioTimerPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
         }
         binding.llPlayMenu.applyNavigationBarPadding()
     }
@@ -273,6 +275,8 @@ class AudioPlayActivity :
         binding.ivSkipPrevious.setOnClickListener {
             AudioPlay.prev()
         }
+        binding.tvSkipBack.setOnClickListener { seekBy(-15_000) }
+        binding.tvSkipFwd.setOnClickListener { seekBy(15_000) }
         binding.ivChapter.setOnClickListener {
             AudioPlay.book?.let {
                 tocActivityResult.launch(it.bookUrl)
@@ -284,7 +288,30 @@ class AudioPlayActivity :
         binding.ivPlayMode.setImageResource(playMode.iconRes)
     }
 
+    /**
+     * 在原进度上前后跳转指定毫秒，超出范围时贴边
+     * 连点做 120ms 节流，避免反复写库与重复下发 seek
+     */
+    private fun seekBy(offset: Int) {
+        val now = System.currentTimeMillis()
+        if (now - lastSeekTime < 120) return
+        lastSeekTime = now
+        val max = binding.playerProgress.max
+        val target = AudioPlay.durChapterPos + offset
+        val bounded = when {
+            target < 0 -> 0
+            max > 0 && target > max -> max
+            else -> target
+        }
+        if (bounded == AudioPlay.durChapterPos) return
+        AudioPlay.adjustProgress(bounded)
+    }
+
     private fun upCover(path: String?) {
+        // 同一本书切集时封面不变，跳过模糊背景重算，避免每次切集都跑一遍高斯模糊
+        if (coverInited && path == lastCoverPath) return
+        coverInited = true
+        lastCoverPath = path
         BookCover.load(this, path, sourceOrigin = AudioPlay.bookSource?.bookSourceUrl) {
             BookCover.loadBlur(this, path, sourceOrigin = AudioPlay.bookSource?.bookSourceUrl)
                 .into(binding.ivBg)
@@ -394,6 +421,10 @@ class AudioPlayActivity :
 
     override fun onDestroy() {
         super.onDestroy()
+        runCatching {
+            if (audioTimerPopup.isShowing) audioTimerPopup.dismiss()
+            if (speedControlPopup.isShowing) speedControlPopup.dismiss()
+        }
         if (AudioPlay.status != Status.PLAY) {
             AudioPlay.stop()
         }

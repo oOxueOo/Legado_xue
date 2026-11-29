@@ -2797,4 +2797,12 @@
     <string name="auto_task_book_update_title">%1$s 有更新</string>
     <string name="auto_task_book_update_content">新章节：%1$d  最新：%2$s</string>
     <string name="auto_task_book_update_content_count">新章节：%1$d</string>
+    <string name="skip_back_15">«  15 秒</string>
+    <string name="skip_fwd_15">15 秒  »</string>
+    <string name="timer_off">关</string>
+    <string name="timer_custom">自定义</string>
+    <string name="timer_custom_title">自定义定时</string>
+    <string name="minute_unit">分钟</string>
+    <string name="timer_range_tip">请输入 1—180 之间的分钟数</string>
+    <string name="timer_title">定时关闭</string>
 </resources>

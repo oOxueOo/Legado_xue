@@ -457,6 +457,15 @@ class AudioPlayService : BaseService(),
 
     private fun setTimer(minute: Int) {
         timeMinute = minute
+        // 关闭定时（0 分钟）时要真正停掉倒计时协程：
+        // 否则旧协程会每分钟把 timeMinute 递减成负数，永远等不到归零
+        if (minute <= 0) {
+            dsJob?.cancel()
+            dsJob = null
+            postEvent(EventBus.AUDIO_DS, 0)
+            upAudioPlayNotification()
+            return
+        }
         doDs()
     }
 
@@ -466,6 +475,14 @@ class AudioPlayService : BaseService(),
         } else {
             timeMinute += 10
             if (timeMinute > 180) timeMinute = 180
+        }
+        if (timeMinute <= 0) {
+            // 循环到 0 等同于关闭定时，必须停掉倒计时协程
+            dsJob?.cancel()
+            dsJob = null
+            postEvent(EventBus.AUDIO_DS, 0)
+            upAudioPlayNotification()
+            return
         }
         doDs()
     }
