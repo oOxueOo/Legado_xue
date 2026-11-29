@@ -458,205 +458,205 @@ fun ReadRecordScreen(
                             },
                         )
                     }
+                }
             }
-            }
-        }
 
-        // Timeline 模式：滚动接近底部时自动加载更多
-        val shouldLoadMore = remember {
-            derivedStateOf {
-                displayMode == DisplayMode.TIMELINE &&
-                    state.timelineHasMore &&
-                    !state.timelineLoadingMore &&
-                    listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index != null &&
-                    listState.layoutInfo.visibleItemsInfo.lastOrNull()!!.index >=
-                    listState.layoutInfo.totalItemsCount - 5
+            // Timeline 模式：滚动接近底部时自动加载更多
+            val shouldLoadMore = remember {
+                derivedStateOf {
+                    displayMode == DisplayMode.TIMELINE &&
+                        state.timelineHasMore &&
+                        !state.timelineLoadingMore &&
+                        listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index != null &&
+                        listState.layoutInfo.visibleItemsInfo.lastOrNull()!!.index >=
+                        listState.layoutInfo.totalItemsCount - 5
+                }
             }
-        }
-        LaunchedEffect(shouldLoadMore.value) {
-            if (shouldLoadMore.value) {
-                viewModel.loadMoreTimelineSessions()
+            LaunchedEffect(shouldLoadMore.value) {
+                if (shouldLoadMore.value) {
+                    viewModel.loadMoreTimelineSessions()
+                }
             }
         }
     }
-}
 
-if (showCalendar) {
-    HeatmapCalendarBottomSheet(
-        dailyReadCounts = state.dailyReadCounts,
-        dailyReadTimes = state.dailyReadTimes,
-        currentMode = heatmapMode,
-        selectedDate = state.selectedDate,
-        onDateSelected = { viewModel.setSelectedDate(it) },
-        onModeChanged = { heatmapMode = it },
-        onDismiss = { showCalendar = false },
-    )
-}
+    if (showCalendar) {
+        HeatmapCalendarBottomSheet(
+            dailyReadCounts = state.dailyReadCounts,
+            dailyReadTimes = state.dailyReadTimes,
+            currentMode = heatmapMode,
+            selectedDate = state.selectedDate,
+            onDateSelected = { viewModel.setSelectedDate(it) },
+            onModeChanged = { heatmapMode = it },
+            onDismiss = { showCalendar = false },
+        )
+    }
 }
 
 @Composable
 private fun BookCoverImage(
-bookName: String,
-bookAuthor: String,
-viewModel: ReadRecordViewModel,
-modifier: Modifier = Modifier,
+    bookName: String,
+    bookAuthor: String,
+    viewModel: ReadRecordViewModel,
+    modifier: Modifier = Modifier,
 ) {
-val context = LocalContext.current
-val contextProvider = rememberUpdatedState(context)
-val viewModelProvider = rememberUpdatedState(viewModel)
-var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val context = LocalContext.current
+    val contextProvider = rememberUpdatedState(context)
+    val viewModelProvider = rememberUpdatedState(viewModel)
+    var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-LaunchedEffect(bookName, bookAuthor) {
-    val vm = viewModelProvider.value
-    val ctx = contextProvider.value
-    val coverPath = vm.getBookCover(bookName, bookAuthor)
-    coverBitmap = loadReadRecordCoverBitmap(ctx, coverPath)
-        ?: loadReadRecordCoverBitmap(ctx, vm.getConfiguredDefaultCover())
-}
+    LaunchedEffect(bookName, bookAuthor) {
+        val vm = viewModelProvider.value
+        val ctx = contextProvider.value
+        val coverPath = vm.getBookCover(bookName, bookAuthor)
+        coverBitmap = loadReadRecordCoverBitmap(ctx, coverPath)
+            ?: loadReadRecordCoverBitmap(ctx, vm.getConfiguredDefaultCover())
+    }
 
-Surface(
-    shape = RoundedCornerShape(6.dp),
-    color = if (AppConfig.bookCoverShadow) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-    modifier = modifier.then(
-        if (AppConfig.bookCoverShadow) {
-            Modifier.shadow(4.dp, RoundedCornerShape(6.dp))
-        } else {
-            Modifier
-        },
-    ),
-) {
-    if (coverBitmap != null) {
-        androidx.compose.foundation.Image(
-            bitmap = coverBitmap!!.asImageBitmap(),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-        )
-    } else {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Book,
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = if (AppConfig.bookCoverShadow) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+        modifier = modifier.then(
+            if (AppConfig.bookCoverShadow) {
+                Modifier.shadow(4.dp, RoundedCornerShape(6.dp))
+            } else {
+                Modifier
+            },
+        ),
+    ) {
+        if (coverBitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = coverBitmap!!.asImageBitmap(),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
             )
+        } else {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Book,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
-}
 }
 
 private suspend fun loadReadRecordCoverBitmap(context: android.content.Context, coverPath: String?): Bitmap? {
-if (coverPath.isNullOrBlank()) return null
-// 在协程仍存活时（页面未销毁）先取得 RequestManager，取消时复用；
-// 若在 invokeOnCancellation 里调用 Glide.with(context)，页面可能已 destroy，
-// Glide 会抛 "You cannot start a load for a destroyed activity" 导致整个应用崩溃
-val requestManager = com.bumptech.glide.Glide.with(context)
-return suspendCancellableCoroutine<Bitmap?> { cont ->
-    // Glide 不保证回调顺序，onResourceReady 和 onLoadFailed 可能被先后调用
-    // （Activity 从后台恢复时 Glide 会重新调度资源），
-    // 用 AtomicBoolean 保证 resume 只执行一次，避免 "Already resumed" 崩溃
-    val resumed = java.util.concurrent.atomic.AtomicBoolean(false)
-    val target = object : CustomTarget<Bitmap>() {
-        override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-            if (resumed.compareAndSet(false, true) && cont.isActive) {
-                cont.resume(resource)
+    if (coverPath.isNullOrBlank()) return null
+    // 在协程仍存活时（页面未销毁）先取得 RequestManager，取消时复用；
+    // 若在 invokeOnCancellation 里调用 Glide.with(context)，页面可能已 destroy，
+    // Glide 会抛 "You cannot start a load for a destroyed activity" 导致整个应用崩溃
+    val requestManager = com.bumptech.glide.Glide.with(context)
+    return suspendCancellableCoroutine<Bitmap?> { cont ->
+        // Glide 不保证回调顺序，onResourceReady 和 onLoadFailed 可能被先后调用
+        // （Activity 从后台恢复时 Glide 会重新调度资源），
+        // 用 AtomicBoolean 保证 resume 只执行一次，避免 "Already resumed" 崩溃
+        val resumed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val target = object : CustomTarget<Bitmap>() {
+            override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                if (resumed.compareAndSet(false, true) && cont.isActive) {
+                    cont.resume(resource)
+                }
+            }
+
+            override fun onLoadCleared(placeholder: Drawable?) {
+                // 无需清理，Bitmap 由 UI 持有
+            }
+
+            override fun onLoadFailed(errorDrawable: Drawable?) {
+                if (resumed.compareAndSet(false, true) && cont.isActive) {
+                    cont.resume(null)
+                }
             }
         }
-
-        override fun onLoadCleared(placeholder: Drawable?) {
-            // 无需清理，Bitmap 由 UI 持有
+        cont.invokeOnCancellation {
+            // 取消回调可能发生在 Activity 销毁流程中，必须吞掉一切异常，
+            // 否则会以 CompletionHandlerException 的形式击杀进程
+            runCatching { requestManager.clear(target) }
         }
-
-        override fun onLoadFailed(errorDrawable: Drawable?) {
-            if (resumed.compareAndSet(false, true) && cont.isActive) {
-                cont.resume(null)
-            }
-        }
+        ImageLoader.loadBitmap(context, coverPath)
+            .into(target)
     }
-    cont.invokeOnCancellation {
-        // 取消回调可能发生在 Activity 销毁流程中，必须吞掉一切异常，
-        // 否则会以 CompletionHandlerException 的形式击杀进程
-        runCatching { requestManager.clear(target) }
-    }
-    ImageLoader.loadBitmap(context, coverPath)
-        .into(target)
-}
 }
 
 @Suppress("UNUSED_PARAMETER")
 private fun LazyListScope.RecordListContent(
-displayMode: DisplayMode,
-state: ReadRecordUiState,
-viewModel: ReadRecordViewModel,
-onBookClick: (String, String) -> Unit,
-onConfirmDelete: (() -> Unit) -> Unit,
-onMergeClick: (ReadRecord) -> Unit,
+    displayMode: DisplayMode,
+    state: ReadRecordUiState,
+    viewModel: ReadRecordViewModel,
+    onBookClick: (String, String) -> Unit,
+    onConfirmDelete: (() -> Unit) -> Unit,
+    onMergeClick: (ReadRecord) -> Unit,
 ) {
-when (displayMode) {
-    DisplayMode.AGGREGATE -> {
-        state.groupedRecords.toSortedMap(compareByDescending { it }).forEach { (date, details) ->
-            item(key = "header_$date") {
-                DateHeader(date = date, totalDuration = details.sumOf { it.readTime })
-            }
-            items(items = details.sortedByDescending { it.readTime }, key = { detailRecordKey(date, it) }) { detail ->
-                RecordDetailItem(
-                    detail = detail,
-                    viewModel = viewModel,
-                    isSelectionMode = state.isSelectionMode,
-                    isSelected = viewModel.isSelected(detail),
-                    onClick = {
-                        if (state.isSelectionMode) {
-                            viewModel.toggleRecordSelection(detail)
-                        } else {
-                            onBookClick(detail.bookName, detail.bookAuthor)
-                        }
-                    },
-                    onLongClick = {
-                        if (!state.isSelectionMode) {
-                            viewModel.enterSelectionMode(detail)
-                        }
-                    },
-                    onDelete = { onConfirmDelete { viewModel.deleteDetail(detail) } },
-                )
-            }
-        }
-    }
-    DisplayMode.TIMELINE -> {
-        state.timelineRecords.forEach { (date, sessions) ->
-            item(key = "timeline_header_$date") {
-                TimelineDateHeader(
-                    date = date,
-                    totalDuration = state.dailyReadTimes[
-                        LocalDate.parse(date, DateTimeFormatter.ISO_LOCAL_DATE),
-                    ] ?: 0L,
-                    onRefresh = { viewModel.refreshTimeline() },
-                )
-            }
-            sessions.forEachIndexed { index, session ->
-                item(key = "timeline_item_$date|${session.id}") {
-                    TimelineSessionView(
-                        session = session,
-                        isLast = index == sessions.size - 1,
+    when (displayMode) {
+        DisplayMode.AGGREGATE -> {
+            state.groupedRecords.toSortedMap(compareByDescending { it }).forEach { (date, details) ->
+                item(key = "header_$date") {
+                    DateHeader(date = date, totalDuration = details.sumOf { it.readTime })
+                }
+                items(items = details.sortedByDescending { it.readTime }, key = { detailRecordKey(date, it) }) { detail ->
+                    RecordDetailItem(
+                        detail = detail,
                         viewModel = viewModel,
                         isSelectionMode = state.isSelectionMode,
-                        isSelected = viewModel.isSelected(session),
+                        isSelected = viewModel.isSelected(detail),
                         onClick = {
                             if (state.isSelectionMode) {
-                                viewModel.toggleRecordSelection(session)
+                                viewModel.toggleRecordSelection(detail)
                             } else {
-                                onBookClick(session.bookName, session.bookAuthor)
+                                onBookClick(detail.bookName, detail.bookAuthor)
                             }
                         },
                         onLongClick = {
                             if (!state.isSelectionMode) {
-                                viewModel.enterSelectionMode(session)
+                                viewModel.enterSelectionMode(detail)
                             }
                         },
-                        onDelete = { onConfirmDelete { viewModel.deleteSession(session) } },
+                        onDelete = { onConfirmDelete { viewModel.deleteDetail(detail) } },
                     )
+                }
+            }
+        }
+        DisplayMode.TIMELINE -> {
+            state.timelineRecords.forEach { (date, sessions) ->
+                item(key = "timeline_header_$date") {
+                    TimelineDateHeader(
+                        date = date,
+                        totalDuration = state.dailyReadTimes[
+                            LocalDate.parse(date, DateTimeFormatter.ISO_LOCAL_DATE),
+                        ] ?: 0L,
+                        onRefresh = { viewModel.refreshTimeline() },
+                    )
+                }
+                sessions.forEachIndexed { index, session ->
+                    item(key = "timeline_item_$date|${session.id}") {
+                        TimelineSessionView(
+                            session = session,
+                            isLast = index == sessions.size - 1,
+                            viewModel = viewModel,
+                            isSelectionMode = state.isSelectionMode,
+                            isSelected = viewModel.isSelected(session),
+                            onClick = {
+                                if (state.isSelectionMode) {
+                                    viewModel.toggleRecordSelection(session)
+                                } else {
+                                    onBookClick(session.bookName, session.bookAuthor)
+                                }
+                            },
+                            onLongClick = {
+                                if (!state.isSelectionMode) {
+                                    viewModel.enterSelectionMode(session)
+                                }
+                            },
+                            onDelete = { onConfirmDelete { viewModel.deleteSession(session) } },
+                        )
+                    }
                 }
             }
             // 分页加载指示器
@@ -735,6 +735,7 @@ private fun readTimeRecordKey(record: ReadRecord): String = "readtime_${record.d
 
 @Composable
 private fun DateHeader(date: String, totalDuration: Long) {
+    val context = LocalContext.current
     val headerColor = readRecordHeaderContainerColor()
     val secondaryTextColor = readRecordSecondaryTextColor()
     val todayStr = stringResource(R.string.rr_today)
@@ -798,7 +799,7 @@ private fun TimelineDateHeader(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                // 日期旁的刷新入口：重查时间线首屏，看完新记录不用退出重进
+                // 日期旁的刷新入口：重查时间线首屏，刚听完不用退出重进
                 IconButton(
                     onClick = onRefresh,
                     modifier = Modifier
@@ -813,6 +814,11 @@ private fun TimelineDateHeader(
                     )
                 }
             }
+            Text(
+                text = formatReadDuration(context, totalDuration),
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryTextColor,
+            )
         }
     }
 }

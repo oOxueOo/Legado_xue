@@ -622,34 +622,16 @@ class AudioPlayService : BaseService(),
             }
 
             /**
-             * 车机/蓝牙的"快退"键（REWIND / seekBackward / stepBackward 三种都可能来）
-             * 一律换上一集，而不是在音频里倒退十几秒
+             * 车机/蓝牙的快退键：一律换上一集，而不是在音频里倒退十几秒
              */
             override fun onRewind() {
                 AudioPlay.prevChapter()
             }
 
-            override fun onSeekBackward() {
-                AudioPlay.prevChapter()
-            }
-
-            override fun onStepBackward() {
-                AudioPlay.prevChapter()
-            }
-
             /**
-             * 车机/蓝牙的"快进"键（FAST_FORWARD / seekForward / stepForward）
-             * 一律换下一集
+             * 车机/蓝牙的快进键：一律换下一集
              */
             override fun onFastForward() {
-                AudioPlay.nextChapter()
-            }
-
-            override fun onSeekForward() {
-                AudioPlay.nextChapter()
-            }
-
-            override fun onStepForward() {
                 AudioPlay.nextChapter()
             }
 
