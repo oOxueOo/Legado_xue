@@ -2821,4 +2821,10 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="minute_unit">min</string>
     <string name="timer_range_tip">Enter a number between 1 and 180</string>
     <string name="timer_title">Timer</string>
+    <string name="show_read_record">Show read record</string>
+    <string name="read_record_tab">Record</string>
+    <string name="rr_episode_n">Episode %1$d</string>
+    <string name="rr_main_feature">Main feature</string>
+    <string name="rr_chapter_n">Chapter %1$d</string>
+    <string name="rr_page_chapter_n">Chapter %1$d</string>
 </resources>

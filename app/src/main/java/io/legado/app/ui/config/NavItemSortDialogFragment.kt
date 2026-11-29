@@ -30,18 +30,19 @@ class NavItemSortDialogFragment : DialogFragment() {
         val showHomepage = AppConfig.showHomepage
         val showDiscovery = AppConfig.showDiscovery
         val showRss = AppConfig.showRSS
+        val showReadRecord = AppConfig.showReadRecord
 
         // 构建排序项列表，按当前排序顺序
         val items = mutableListOf<NavItemSortAdapter.NavItemConfig>()
         for (key in navOrder) {
-            val config = buildNavItemConfig(context, key, showHomepage, showDiscovery, showRss)
+            val config = buildNavItemConfig(context, key, showHomepage, showDiscovery, showRss, showReadRecord)
             if (config != null) items.add(config)
         }
 
         // 补全可能缺失的项（兼容旧数据）
         for (key in listOf("bookshelf", "homepage", "explore", "rss", "my")) {
             if (items.none { it.key == key }) {
-                val config = buildNavItemConfig(context, key, showHomepage, showDiscovery, showRss)
+                val config = buildNavItemConfig(context, key, showHomepage, showDiscovery, showRss, showReadRecord)
                 if (config != null) items.add(config)
             }
         }
@@ -72,7 +73,8 @@ class NavItemSortDialogFragment : DialogFragment() {
             key: String,
             showHomepage: Boolean,
             showDiscovery: Boolean,
-            showRss: Boolean
+            showRss: Boolean,
+            showReadRecord: Boolean
         ): NavItemSortAdapter.NavItemConfig? {
             return when (key) {
                 "homepage" -> NavItemSortAdapter.NavItemConfig(
@@ -82,6 +84,10 @@ class NavItemSortDialogFragment : DialogFragment() {
                 "bookshelf" -> NavItemSortAdapter.NavItemConfig(
                     "bookshelf", context.getString(R.string.bookshelf),
                     R.drawable.ic_bottom_books, true
+                )
+                "readRecord" -> NavItemSortAdapter.NavItemConfig(
+                    "readRecord", context.getString(R.string.read_record_tab),
+                    R.drawable.ic_bottom_history, showReadRecord
                 )
                 "explore" -> NavItemSortAdapter.NavItemConfig(
                     "explore", context.getString(R.string.discovery),

@@ -39,10 +39,15 @@ object ReadSessionRecorder {
         bookName: String,
         bookAuthor: String,
         chapterTitle: String,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        kind: String = "",
+        durChapterIndex: Int = 0,
+        progressMs: Long = 0,
+        totalEpisode: Int = 0
     ) {
         val open = openSession
         if (open != null && isSameBook(open, deviceId, bookName, bookAuthor)) {
+            openSession = open.withProgress(kind, durChapterIndex, progressMs, totalEpisode)
             return
         }
         if (open != null) {
@@ -54,7 +59,11 @@ object ReadSessionRecorder {
             bookAuthor = bookAuthor,
             startTime = now,
             endTime = now,
-            durChapterTitle = chapterTitle
+            durChapterTitle = chapterTitle,
+            kind = kind,
+            durChapterIndex = durChapterIndex,
+            progressMs = progressMs,
+            totalEpisode = totalEpisode
         )
     }
 
@@ -68,7 +77,11 @@ object ReadSessionRecorder {
         bookName: String,
         bookAuthor: String,
         chapterTitle: String,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        kind: String = "",
+        durChapterIndex: Int = 0,
+        progressMs: Long = 0,
+        totalEpisode: Int = 0
     ) {
         var open = openSession
         if (open == null || !isSameBook(open, deviceId, bookName, bookAuthor)) {
@@ -81,7 +94,11 @@ object ReadSessionRecorder {
                 bookAuthor = bookAuthor,
                 startTime = now,
                 endTime = now,
-                durChapterTitle = chapterTitle
+                durChapterTitle = chapterTitle,
+                kind = kind,
+                durChapterIndex = durChapterIndex,
+                progressMs = progressMs,
+                totalEpisode = totalEpisode
             )
             openSession = open
         }
@@ -93,7 +110,7 @@ object ReadSessionRecorder {
         openSession = open.copy(
             endTime = maxOf(open.endTime, now),
             durChapterTitle = chapterTitle.ifBlank { open.durChapterTitle }
-        )
+        ).withProgress(kind, durChapterIndex, progressMs, totalEpisode)
     }
 
     /** 阅读暂停/退出/换书：落库当前会话。 */
@@ -103,6 +120,19 @@ object ReadSessionRecorder {
         openSession = null
         saveLocked(open)
     }
+
+    /** 位置信息跟在最新的一次 tick 上（同一会话内不断刷新，取最后一次读到的位置） */
+    private fun ReadRecordSession.withProgress(
+        kind: String,
+        durChapterIndex: Int,
+        progressMs: Long,
+        totalEpisode: Int
+    ): ReadRecordSession = copy(
+        kind = kind.ifBlank { this.kind },
+        durChapterIndex = durChapterIndex,
+        progressMs = progressMs,
+        totalEpisode = if (totalEpisode > 0) totalEpisode else this.totalEpisode
+    )
 
     private fun isSameBook(
         session: ReadRecordSession,

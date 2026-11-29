@@ -45,6 +45,35 @@ class AudioTimerPopup(private val context: Context) :
         refresh()
     }
 
+    /**
+     * 显示在 [upper] 与 [lower] 之间的空隙正中（上下居中、左右居中）
+     * [host] 传 Activity 的根视图，用来取可用宽度做一次测量
+     */
+    fun showBetween(upper: View, lower: View, host: View) {
+        val width = if (host.width > 0) host.width else context.resources.displayMetrics.widthPixels
+        contentView.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val cardTopPadding = contentView.paddingTop
+        // 卡片本身高度（扣掉弹窗根布局的上下内边距）
+        val cardHeight = contentView.measuredHeight - cardTopPadding - contentView.paddingBottom
+        val loc = IntArray(2)
+        upper.getLocationInWindow(loc)
+        val upperLeft = loc[0]
+        val upperViewBottom = loc[1] + upper.height
+        // 上界取「15 秒按钮文字」的真实下沿：整行底边再扣掉行内 paddingBottom
+        val upperTextBottom = upperViewBottom - upper.paddingBottom
+        lower.getLocationInWindow(loc)
+        // 下界取「曲名文字」的真实上沿
+        val lowerTextTop = loc[1] + lower.paddingTop
+        // 让「卡片上边 → 按钮文字」与「卡片下边 → 曲名文字」两段间距相等
+        val cardTop = (upperTextBottom + lowerTextTop - cardHeight) / 2
+        // 用「上方视图」做锚点：横向拉到窗口左边缘保证整行铺满、卡片自身居中
+        refresh()
+        showAsDropDown(upper, -upperLeft, cardTop - cardTopPadding - upperViewBottom)
+    }
+
     override fun showAsDropDown(anchor: View?, xoff: Int, yoff: Int, gravity: Int) {
         refresh()
         super.showAsDropDown(anchor, xoff, yoff, gravity)

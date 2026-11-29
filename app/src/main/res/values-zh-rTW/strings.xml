@@ -2342,4 +2342,10 @@
     <string name="timer_custom_title">自訂定時</string>
     <string name="minute_unit">分鐘</string>
     <string name="timer_range_tip">請輸入 1—180 之間的分鐘數</string>
+    <string name="show_read_record">顯示記錄</string>
+    <string name="read_record_tab">記錄</string>
+    <string name="rr_episode_n">第 %1$d 集</string>
+    <string name="rr_main_feature">正片</string>
+    <string name="rr_chapter_n">第 %1$d 章</string>
+    <string name="rr_page_chapter_n">第 %1$d 話</string>
 </resources>

@@ -74,6 +74,7 @@ import io.legado.app.ui.main.bookshelf.style2.BookshelfFragment2
 import io.legado.app.ui.main.explore.ExploreFragment
 import io.legado.app.ui.main.homepage.HomepageFragment
 import io.legado.app.ui.main.my.MyFragment
+import io.legado.app.ui.main.readrecord.ReadRecordFragment
 import io.legado.app.ui.main.rss.RssFragment
 import io.legado.app.ui.widget.components.CoverCacheSignal
 import io.legado.app.ui.widget.StableLiquidGlassView
@@ -130,14 +131,16 @@ class MainActivity :
     private val idRss = 2
     private val idMy = 3
     private val idHomepage = 4
+    private val idReadRecord = 5
     private var exitTime: Long = 0
     private var bookshelfReselected: Long = 0
     private var exploreReselected: Long = 0
     private var pagePosition = 0
     private val fragmentMap = hashMapOf<Int, Fragment>()
-    private var bottomMenuCount = 5
+    private var bottomMenuCount = 6
     private val EXIT_INTERVAL = 2000L
-    private val realPositions = arrayOf(idHomepage, idBookshelf, idExplore, idRss, idMy)
+    private val realPositions =
+        arrayOf(idHomepage, idBookshelf, idExplore, idRss, idMy, idReadRecord)
     private val adapter by lazy {
         TabFragmentPageAdapter(supportFragmentManager)
     }
@@ -178,6 +181,7 @@ class MainActivity :
         idExplore -> R.id.menu_discovery
         idRss -> R.id.menu_rss
         idMy -> R.id.menu_my_config
+        idReadRecord -> R.id.menu_read_record
         else -> R.id.menu_bookshelf
     }
 
@@ -405,6 +409,9 @@ class MainActivity :
 
             R.id.menu_my_config ->
                 viewPagerMain.setCurrentItem(realPositions.indexOf(idMy), false)
+
+            R.id.menu_read_record ->
+                viewPagerMain.setCurrentItem(realPositions.indexOf(idReadRecord), false)
         }
         return false
     }
@@ -852,6 +859,7 @@ class MainActivity :
         val showHomepage = AppConfig.showHomepage
         val showDiscovery = AppConfig.showDiscovery
         val showRss = AppConfig.showRSS
+        val showReadRecord = AppConfig.showReadRecord
         val navOrder = AppConfig.navItemOrder
 
         val menu = binding.bottomNavigationView.menu
@@ -878,6 +886,13 @@ class MainActivity :
                     realPositions[index] = idExplore
                     menu.add(0, R.id.menu_discovery, index, R.string.discovery)
                         .setIcon(R.drawable.ic_bottom_explore)
+                    index++
+                }
+
+                "readRecord" -> if (showReadRecord) {
+                    realPositions[index] = idReadRecord
+                    menu.add(0, R.id.menu_read_record, index, R.string.read_record_tab)
+                        .setIcon(R.drawable.ic_bottom_history)
                     index++
                 }
 
@@ -917,6 +932,7 @@ class MainActivity :
             "explore" -> idExplore
             "rss" -> idRss
             "my" -> idMy
+            "readRecord" -> idReadRecord
             else -> idBookshelf
         }
         val position = realPositions.indexOf(fragmentId)
@@ -961,6 +977,7 @@ class MainActivity :
                 (fragmentId == idHomepage && any is HomepageFragment) ||
                 (fragmentId == idExplore && any is ExploreFragment) ||
                 (fragmentId == idRss && any is RssFragment) ||
+                (fragmentId == idReadRecord && any is ReadRecordFragment) ||
                 (fragmentId == idMy && any is MyFragment)
             ) {
                 return POSITION_UNCHANGED
@@ -974,6 +991,7 @@ class MainActivity :
             idHomepage -> HomepageFragment(position)
             idExplore -> ExploreFragment(position)
             idRss -> RssFragment(position)
+            idReadRecord -> ReadRecordFragment(position)
             else -> MyFragment(position)
         }
 
@@ -1156,11 +1174,26 @@ class MainActivity :
         }
         bottomNavigationGlass.minimumHeight = shellHeight
         bottomNavigationView.minimumHeight = if (floating) 48.dpToPx() else 50.dpToPx()
-        bottomNavigationView.itemIconSize = if (floating) 23.dpToPx() else 22.dpToPx()
+        // 项数自适应：项少时图标略大、两侧留白稍多，免得整条发空；
+        // 项多时图标略收、铺满整宽，保证每格都有足够的点击区域与呼吸感。
+        val itemCount = bottomMenuCount.coerceAtLeast(1)
+        val iconSizeDp = when {
+            itemCount >= 6 -> 20
+            itemCount == 5 -> 21
+            floating -> 23
+            else -> 22
+        }
+        val sidePadDp = when {
+            itemCount <= 3 -> 28
+            itemCount == 4 -> 12
+            else -> 0
+        }
+        val horizontalPadDp = (if (floating) 6 else 0) + sidePadDp
+        bottomNavigationView.itemIconSize = iconSizeDp.dpToPx()
         bottomNavigationView.setPadding(
-            if (floating) 6.dpToPx() else 0,
+            horizontalPadDp.dpToPx(),
             0,
-            if (floating) 6.dpToPx() else 0,
+            horizontalPadDp.dpToPx(),
             if (standard) bottomNavigationInset else 0,
         )
         bottomNavigationView.alpha = 1f
@@ -1566,10 +1599,9 @@ class MainActivity :
     /** 清除选中项的默认背景指示器 */
     private fun applyBottomNavigationSelectedIndicator() = binding.run {
         val menuView = bottomNavigationView.getChildAt(0) as? ViewGroup ?: return@run
-        val visibleItems = NavigationBarConfig.items
-            .filter { bottomNavigationView.menu.findItem(it.menuId)?.isVisible == true }
-        visibleItems.forEachIndexed { index, _ ->
-            val child = menuView.getChildAt(index) ?: return@forEachIndexed
+        // 按菜单实际顺序取子项：导航栏顺序可自定义，不能拿固定的 items 顺序对位
+        for (index in 0 until bottomNavigationView.menu.size()) {
+            val child = menuView.getChildAt(index) ?: continue
             child.background = Color.TRANSPARENT.toDrawable()
             child.setPadding(0, 3.dpToPx(), 0, 3.dpToPx())
         }

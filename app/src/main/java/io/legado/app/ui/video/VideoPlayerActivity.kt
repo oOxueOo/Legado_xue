@@ -101,6 +101,8 @@ import io.noties.markwon.ext.tables.TablePlugin
 import io.noties.markwon.html.HtmlPlugin
 import io.noties.markwon.image.glide.GlideImagesPlugin
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -261,7 +263,6 @@ class VideoPlayerActivity :
             return
         }
         VideoPlay.startPlay(playerView)
-        VideoPlay.saveRead()
     }
 
     private fun initView() {
@@ -967,7 +968,28 @@ class VideoPlayerActivity :
      */
     override fun onPause() {
         super.onPause()
+        progressSaveJob?.cancel()
+        if (!isFinishingDueToReplacement) {
+            runCatching { VideoPlay.saveRead() }
+        }
         VideoPlay.onPause()
+    }
+
+    private var progressSaveJob: Job? = null
+
+    /**
+     * 播放中每 10 秒把进度落库，外加退到后台时保存一次；
+     * 避免只在 onDestroy 保存导致切后台/被系统回收时丢进度
+     */
+    private fun startProgressAutoSave() {
+        progressSaveJob?.cancel()
+        progressSaveJob = lifecycleScope.launch {
+            while (true) {
+                delay(10_000L)
+                if (isFinishing || isFinishingDueToReplacement) break
+                runCatching { VideoPlay.saveRead() }
+            }
+        }
     }
 
     /**
@@ -975,6 +997,7 @@ class VideoPlayerActivity :
      */
     override fun onResume() {
         super.onResume()
+        startProgressAutoSave()
         if (isStartingNew) {
             // 新会话启动时跳过恢复旧视频，新内容加载完成后由 startPlayLogic 自动播放
             isStartingNew = false

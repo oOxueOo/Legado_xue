@@ -2805,4 +2805,10 @@
     <string name="minute_unit">分钟</string>
     <string name="timer_range_tip">请输入 1—180 之间的分钟数</string>
     <string name="timer_title">定时关闭</string>
+    <string name="show_read_record">显示记录</string>
+    <string name="read_record_tab">记录</string>
+    <string name="rr_episode_n">第 %1$d 集</string>
+    <string name="rr_main_feature">正片</string>
+    <string name="rr_chapter_n">第 %1$d 章</string>
+    <string name="rr_page_chapter_n">第 %1$d 话</string>
 </resources>

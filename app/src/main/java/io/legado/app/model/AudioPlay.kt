@@ -108,6 +108,13 @@ object AudioPlay : CoroutineScope by MainScope() {
             durPlayUrl = ""
             durLyric = null
             durAudioSize = 0
+        } else if (!AudioPlayService.isRun
+            && book.durChapterPos > 0
+            && book.durChapterPos != durChapterPos
+        ) {
+            // 进程被杀后重进：章节号相同（例如都停在第 1 章 index=0）时
+            // 也要用库里存的位置恢复，否则会从头播放
+            durChapterPos = book.durChapterPos
         }
         upDurChapter()
     }
@@ -156,7 +163,10 @@ object AudioPlay : CoroutineScope by MainScope() {
             deviceId = AppConst.androidId,
             bookName = book.name,
             bookAuthor = book.author,
-            chapterTitle = book.durChapterTitle.orEmpty()
+            chapterTitle = book.durChapterTitle.orEmpty(),
+            kind = "audio",
+            durChapterIndex = book.durChapterIndex,
+            progressMs = durChapterPos.toLong()
         )
         ReadSessionRecorder.flush()
     }
@@ -170,7 +180,10 @@ object AudioPlay : CoroutineScope by MainScope() {
             deviceId = AppConst.androidId,
             bookName = book.name,
             bookAuthor = book.author,
-            chapterTitle = book.durChapterTitle.orEmpty()
+            chapterTitle = book.durChapterTitle.orEmpty(),
+            kind = "audio",
+            durChapterIndex = book.durChapterIndex,
+            progressMs = durChapterPos.toLong()
         )
     }
 
@@ -541,6 +554,16 @@ object AudioPlay : CoroutineScope by MainScope() {
             chapter.end = audioSize
             chapter.update()
         }
+    }
+
+    /**
+     * 立即把当前位置落库（暂停、停止、退出时用，跳过 15 秒节流）
+     * @param position 播放位置，不传则沿用内存中的位置
+     */
+    fun savePositionNow(position: Int? = null) {
+        position?.let { durChapterPos = it }
+        lastProgressSaveTime = 0L
+        saveRead()
     }
 
     /**

@@ -177,6 +177,7 @@ class AudioPlayService : BaseService(),
 
                 IntentAction.stopPlay -> {
                     AudioPlay.flushReadTime()
+                    AudioPlay.savePositionNow(exoPlayer.currentPosition.toInt())
                     exoPlayer.stop()
                     upPlayProgressJob?.cancel()
                     AudioPlay.status = Status.STOP
@@ -199,6 +200,7 @@ class AudioPlayService : BaseService(),
 
                 IntentAction.stop -> {
                     AudioPlay.flushReadTime()
+                    AudioPlay.savePositionNow(exoPlayer.currentPosition.toInt())
                     pause = true
                     stopSelf()
                 }
@@ -210,6 +212,8 @@ class AudioPlayService : BaseService(),
     override fun onDestroy() {
         if (!pause) {
             AudioPlay.flushReadTime()
+            // 服务被系统回收时也要把当前位置落库，不然重进会从头播
+            runCatching { AudioPlay.savePositionNow(exoPlayer.currentPosition.toInt()) }
         }
         super.onDestroy()
         if (useWakeLock) {
@@ -307,6 +311,7 @@ class AudioPlayService : BaseService(),
             }
             upPlayProgressJob?.cancel()
             position = exoPlayer.currentPosition.toInt()
+            AudioPlay.savePositionNow(position)
             if (exoPlayer.isPlaying) exoPlayer.pause()
             upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PAUSED)
             AudioPlay.status = Status.PAUSE

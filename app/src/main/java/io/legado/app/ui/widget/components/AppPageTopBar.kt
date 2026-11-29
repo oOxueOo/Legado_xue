@@ -49,6 +49,7 @@ import io.legado.app.ui.theme.pageTopBarColors
 fun AppPageTopBar(
     title: String,
     onBackClick: () -> Unit,
+    showBack: Boolean = true,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     backIcon: ImageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -93,12 +94,14 @@ fun AppPageTopBar(
             }
         },
         navigationIcon = {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    backIcon,
-                    contentDescription = backContentDescription
-                        ?: stringResource(R.string.back)
-                )
+            if (showBack) {
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                        backIcon,
+                        contentDescription = backContentDescription
+                            ?: stringResource(R.string.back)
+                    )
+                }
             }
         },
         actions = actions

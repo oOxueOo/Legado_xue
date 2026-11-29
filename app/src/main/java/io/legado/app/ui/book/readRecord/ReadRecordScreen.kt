@@ -3,6 +3,7 @@ package io.legado.app.ui.book.readRecord
 import io.legado.app.lib.theme.eInkGrayscale
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.graphics.drawable.Drawable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -30,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.legado.app.R
@@ -66,6 +69,8 @@ import java.util.Locale
 fun ReadRecordScreen(
     viewModel: ReadRecordViewModel = viewModel(),
     onBackClick: () -> Unit,
+    showBackIcon: Boolean = true,
+    extraBottomPadding: Dp = 0.dp,
     onBookClick: (String, String) -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -253,6 +258,7 @@ fun ReadRecordScreen(
                         DisplayMode.READ_TIME -> stringResource(R.string.rr_read_duration)
                     },
                     onBackClick = onBackClick,
+                    showBack = showBackIcon,
                     scrollBehavior = scrollBehavior,
                     actions = {
                         IconButton(onClick = { showSearch = !showSearch }) {
@@ -411,7 +417,7 @@ fun ReadRecordScreen(
                             start = AppDimens.panelHorizontalPadding,
                             end = AppDimens.panelHorizontalPadding,
                             top = AppDimens.panelTopPadding,
-                            bottom = navigationBarBottomInset
+                            bottom = navigationBarBottomInset + extraBottomPadding
                         )
                 ) {
                     LazyColumn(
@@ -809,10 +815,8 @@ private fun TimelineSessionView(
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
-    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val startTime = timeFormat.format(Date(session.startTime))
-    val timelineAccentColor = readRecordTimelineAccentColor()
     val secondaryTextColor = readRecordSecondaryTextColor()
+    val accentColor = MaterialTheme.colorScheme.primary
 
     val deleteAction = rememberSwipeDeleteAction(onDelete)
     var chapterTitle by remember { mutableStateOf<String?>(null) }
@@ -821,70 +825,39 @@ private fun TimelineSessionView(
         chapterTitle = viewModel.getBookDurChapterTitle(session.bookName, session.bookAuthor)
     }
 
-    if (isSelectionMode) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 0.dp)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
+    // 位置行：电影走「正片 · 时:分:秒」，剧集/听书走「第 N 集 · 时:分:秒」，文字/漫画走「第 N 章」
+    val progress = remember(session.kind, session.durChapterIndex, session.progressMs, session.totalEpisode) {
+        sessionProgressOf(context, session)
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SwipeActionContainer(
+            modifier = Modifier.fillMaxWidth(),
+            startActions = listOf(deleteAction),
         ) {
-            Checkbox(
-                checked = isSelected,
-                onCheckedChange = { onClick() },
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            Box(
-                modifier = Modifier.width(20.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (!isLast) {
-                    Box(
-                        modifier = Modifier
-                            .width(2.dp)
-                            .height(48.dp)
-                            .shadow(2.dp, RoundedCornerShape(1.dp), clip = false)
-                            .background(timelineAccentColor.copy(alpha = 0.7f)),
-                    )
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = timelineAccentColor,
-                    modifier = Modifier
-                        .size(12.dp)
-                        .shadow(3.dp, CircleShape, clip = false),
-                ) {}
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Box(
-                modifier = Modifier.width(48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = startTime,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor,
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
             Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 8.dp),
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BookCoverImage(
+                if (isSelectionMode) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = { onClick() },
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                }
+
+                BannerBookCover(
                     bookName = session.bookName,
                     bookAuthor = session.bookAuthor,
                     viewModel = viewModel,
-                    modifier = Modifier.width(40.dp).height(54.dp),
+                    modifier = Modifier.width(60.dp).height(34.dp),
                 )
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -893,121 +866,167 @@ private fun TimelineSessionView(
                     Text(
                         text = session.bookName,
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = session.bookAuthor.ifBlank { stringResource(R.string.rr_unknown_author) },
+                        text = session.bookAuthor.ifBlank { context.getString(R.string.rr_unknown_author) },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    chapterTitle?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    } else {
-        SwipeActionContainer(
-            modifier = Modifier.fillMaxWidth(),
-            startActions = listOf(deleteAction),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier.width(20.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (!isLast) {
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .height(48.dp)
-                                .shadow(2.dp, RoundedCornerShape(1.dp), clip = false)
-                                .background(timelineAccentColor.copy(alpha = 0.7f)),
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = timelineAccentColor,
-                        modifier = Modifier
-                            .size(12.dp)
-                            .shadow(3.dp, CircleShape, clip = false),
-                    ) {}
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Box(
-                    modifier = Modifier.width(48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = startTime,
-                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = secondaryTextColor,
                     )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .combinedClickable(
-                            onClick = onClick,
-                            onLongClick = onLongClick,
-                        )
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BookCoverImage(
-                        bookName = session.bookName,
-                        bookAuthor = session.bookAuthor,
-                        viewModel = viewModel,
-                        modifier = Modifier.width(40.dp).height(54.dp),
-                    )
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = session.bookName,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = session.bookAuthor.ifBlank { context.getString(R.string.rr_unknown_author) },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        chapterTitle?.let {
+                    when {
+                        progress != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = it,
+                                text = progress.prefix,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Medium,
+                                color = secondaryTextColor,
+                            )
+                            progress.time?.let { time ->
+                                Text(
+                                    text = " · $time",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor,
+                                )
+                            }
+                        }
+
+                        else -> chapterTitle?.let { title ->
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = secondaryTextColor,
                             )
                         }
                     }
                 }
             }
+        }
+        if (!isLast) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                thickness = 0.8.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            )
+        }
+    }
+}
+
+/** 一条记录里的位置信息：前缀（第 N 集 / 正片 / 第 N 章）+ 时间（时:分:秒） */
+private data class SessionProgress(val prefix: String, val time: String?)
+
+private fun sessionProgressOf(context: android.content.Context, session: ReadRecordSession): SessionProgress? {
+    val position = if (session.progressMs > 0) formatPlayPosition(session.progressMs) else null
+    return when (session.kind) {
+        "audio" -> position?.let {
+            SessionProgress(context.getString(R.string.rr_episode_n, session.durChapterIndex + 1), it)
+        }
+
+        "video" -> position?.let {
+            if (session.totalEpisode <= 1) {
+                SessionProgress(context.getString(R.string.rr_main_feature), it)
+            } else {
+                SessionProgress(context.getString(R.string.rr_episode_n, session.durChapterIndex + 1), it)
+            }
+        }
+
+        "text", "manga" -> SessionProgress(
+            context.getString(
+                if (session.kind == "manga") R.string.rr_page_chapter_n else R.string.rr_chapter_n,
+                session.durChapterIndex + 1
+            ),
+            null
+        )
+
+        else -> null
+    }
+}
+
+/** 播放位置：不足 1 小时用「分:秒」，超过则换算成「时:分:秒」 */
+private fun formatPlayPosition(progressMs: Long): String {
+    val totalSeconds = (progressMs / 1000).coerceAtLeast(0)
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
+    }
+}
+
+/** 16:9 横版封面：中部按比例放原封面，两侧用同一张图拉伸模糊填充 */
+@Composable
+private fun BannerBookCover(
+    bookName: String,
+    bookAuthor: String,
+    viewModel: ReadRecordViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val contextProvider = rememberUpdatedState(context)
+    val viewModelProvider = rememberUpdatedState(viewModel)
+    var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(bookName, bookAuthor) {
+        val vm = viewModelProvider.value
+        val ctx = contextProvider.value
+        val coverPath = vm.getBookCover(bookName, bookAuthor)
+        coverBitmap = loadReadRecordCoverBitmap(ctx, coverPath)
+            ?: loadReadRecordCoverBitmap(ctx, vm.getConfiguredDefaultCover())
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bitmap = coverBitmap
+        if (bitmap != null) {
+            val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
+            val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Modifier.blur(16.dp)
+            } else {
+                Modifier
+            }
+            androidx.compose.foundation.Image(
+                bitmap = imageBitmap,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(blurModifier),
+                contentScale = ContentScale.Crop,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.10f)),
+            )
+            androidx.compose.foundation.Image(
+                bitmap = imageBitmap,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(bitmap.width.toFloat() / bitmap.height),
+                contentScale = ContentScale.Fit,
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Default.Book,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
         }
     }
 }

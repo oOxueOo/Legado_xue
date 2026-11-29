@@ -216,7 +216,12 @@ class ReadRecordRepository(
                         endTime = max(current.endTime, last.session.endTime),
                         words = last.session.words + current.words,
                         // 章节名取最新碎片：连续阅读时碎片会不断合并，必须跟随最后读到的章节
-                        durChapterTitle = current.durChapterTitle.ifBlank { last.session.durChapterTitle }
+                        durChapterTitle = current.durChapterTitle.ifBlank { last.session.durChapterTitle },
+                        // 位置同样跟随最新碎片，否则合并后显示的是最早一次的位置
+                        kind = current.kind.ifBlank { last.session.kind },
+                        durChapterIndex = current.durChapterIndex,
+                        progressMs = current.progressMs,
+                        totalEpisode = if (current.totalEpisode > 0) current.totalEpisode else last.session.totalEpisode
                     ),
                     readTime = last.readTime + (current.endTime - current.startTime).coerceAtLeast(0L)
                 )

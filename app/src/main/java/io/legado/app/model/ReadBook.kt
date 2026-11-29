@@ -366,7 +366,9 @@ object ReadBook : CoroutineScope by MainScope() {
             bookName = book.name,
             bookAuthor = book.author,
             chapterTitle = book.durChapterTitle.orEmpty(),
-            now = now
+            now = now,
+            kind = "text",
+            durChapterIndex = book.durChapterIndex
         )
     }
 
@@ -390,7 +392,9 @@ object ReadBook : CoroutineScope by MainScope() {
             bookName = book.name,
             bookAuthor = book.author,
             chapterTitle = book.durChapterTitle.orEmpty(),
-            now = now
+            now = now,
+            kind = "text",
+            durChapterIndex = book.durChapterIndex
         )
     }
 

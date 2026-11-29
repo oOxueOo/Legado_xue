@@ -90,60 +90,43 @@ fun SummaryCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // ===== 累计成就：值均为「x天/x本」短格式，4 列均分 =====
-            Row(modifier = Modifier.fillMaxWidth()) {
-                StatItem(
-                    label = stringResource(R.string.rr_active_days),
-                    value = stringResource(
-                        if (activeDays == 1) R.string.rr_active_days_value_single
-                        else R.string.rr_active_days_value,
-                        activeDays
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-                StatItem(
-                    label = stringResource(R.string.rr_books_read),
-                    value = stringResource(
-                        if (bookCount == 1) R.string.rr_book_count_value_single
-                        else R.string.rr_book_count_value,
-                        bookCount
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-                StatItem(
-                    label = stringResource(R.string.rr_current_streak),
-                    value = stringResource(
-                        if (currentStreak == 1) R.string.rr_streak_value_single
-                        else R.string.rr_streak_value,
-                        currentStreak
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-                StatItem(
-                    label = stringResource(R.string.rr_longest_streak),
-                    value = stringResource(
-                        if (longestStreak == 1) R.string.rr_streak_value_single
-                        else R.string.rr_streak_value,
-                        longestStreak
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // ===== 近期时长：值可能达「xx小时xx分钟」，2 列布局预留宽度防止折行 =====
-            Row(modifier = Modifier.fillMaxWidth()) {
-                StatItem(
-                    label = stringResource(R.string.rr_today_read_time),
-                    value = formatDuration(context, todayReadTime),
-                    modifier = Modifier.weight(1f)
-                )
-                StatItem(
-                    label = stringResource(R.string.rr_month_read_time),
-                    value = formatDuration(context, monthReadTime),
-                    modifier = Modifier.weight(1f)
-                )
+            // ===== 六项指标：3 列 × 2 行等距网格，标签/数值字号统一 =====
+            val stats = listOf(
+                stringResource(R.string.rr_active_days) to stringResource(
+                    if (activeDays == 1) R.string.rr_active_days_value_single
+                    else R.string.rr_active_days_value, activeDays
+                ),
+                stringResource(R.string.rr_books_read) to stringResource(
+                    if (bookCount == 1) R.string.rr_book_count_value_single
+                    else R.string.rr_book_count_value, bookCount
+                ),
+                stringResource(R.string.rr_current_streak) to stringResource(
+                    if (currentStreak == 1) R.string.rr_streak_value_single
+                    else R.string.rr_streak_value, currentStreak
+                ),
+                stringResource(R.string.rr_longest_streak) to stringResource(
+                    if (longestStreak == 1) R.string.rr_streak_value_single
+                    else R.string.rr_streak_value, longestStreak
+                ),
+                stringResource(R.string.rr_today_read_time) to formatDuration(context, todayReadTime),
+                stringResource(R.string.rr_month_read_time) to formatDuration(context, monthReadTime),
+            )
+            stats.chunked(3).forEachIndexed { rowIndex, row ->
+                if (rowIndex > 0) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { (label, value) ->
+                        StatItem(
+                            label = label,
+                            value = value,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(3 - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }

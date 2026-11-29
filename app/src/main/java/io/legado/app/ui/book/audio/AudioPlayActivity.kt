@@ -1,6 +1,8 @@
 package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -254,7 +256,12 @@ class AudioPlayActivity :
         }
 
         binding.ivTimer.setOnClickListener {
-            audioTimerPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
+            if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
+                // 竖版：浮在「15 秒按钮」与「曲名」之间的正中
+                audioTimerPopup.showBetween(binding.llSkip, binding.tvSubTitle, binding.root)
+            } else {
+                audioTimerPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
+            }
         }
         binding.llPlayMenu.applyNavigationBarPadding()
     }
@@ -474,6 +481,10 @@ class AudioPlayActivity :
         observeEventSticky<Int>(EventBus.AUDIO_DS) {
             binding.tvTimer.text = "${it}m"
             binding.tvTimer.visible(it > 0)
+            // 定时开着时闹钟图标转暖金，关掉回到白色
+            binding.ivTimer.imageTintList = ColorStateList.valueOf(
+                if (it > 0) 0xFFDDA96E.toInt() else 0xFFFFFFFF.toInt()
+            )
         }
     }
 

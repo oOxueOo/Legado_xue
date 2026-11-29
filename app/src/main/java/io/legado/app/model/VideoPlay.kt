@@ -255,6 +255,10 @@ object VideoPlay : CoroutineScope by MainScope() {
             bookName = book.name,
             bookAuthor = book.author,
             chapterTitle = book.durChapterTitle.orEmpty(),
+            kind = "video",
+            durChapterIndex = book.durChapterIndex,
+            progressMs = runCatching { videoManager.currentPosition.toLong() }.getOrDefault(0L),
+            totalEpisode = book.totalChapterNum
         )
     }
 
@@ -269,6 +273,10 @@ object VideoPlay : CoroutineScope by MainScope() {
             bookName = book.name,
             bookAuthor = book.author,
             chapterTitle = book.durChapterTitle.orEmpty(),
+            kind = "video",
+            durChapterIndex = book.durChapterIndex,
+            progressMs = runCatching { videoManager.currentPosition.toLong() }.getOrDefault(0L),
+            totalEpisode = book.totalChapterNum
         )
         ReadSessionRecorder.flush()
     }
@@ -720,7 +728,10 @@ object VideoPlay : CoroutineScope by MainScope() {
         val book = book
         val rssStar = rssStar
         val rssRecord = rssRecord
-        val durPos = durPos ?: videoManager.currentPosition.toInt()
+        val pos = durPos ?: videoManager.currentPosition.toInt()
+        // 没传具体位置、且播放器还没起播（位置为 0）时不写库，避免把已存的进度清零
+        if (durPos == null && pos <= 0) return
+        val durPos = pos
         durChapterPos = durPos
         if (book == null && rssStar == null && rssRecord == null) {
             videoUrl?.let { videoUrl ->

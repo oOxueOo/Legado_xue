@@ -143,7 +143,9 @@ object ReadManga : CoroutineScope by MainScope() {
             bookName = book.name,
             bookAuthor = book.author,
             chapterTitle = book.durChapterTitle.orEmpty(),
-            now = now
+            now = now,
+            kind = "manga",
+            durChapterIndex = book.durChapterIndex
         )
     }
 
@@ -167,7 +169,9 @@ object ReadManga : CoroutineScope by MainScope() {
             bookName = book.name,
             bookAuthor = book.author,
             chapterTitle = book.durChapterTitle.orEmpty(),
-            now = now
+            now = now,
+            kind = "manga",
+            durChapterIndex = book.durChapterIndex
         )
     }
 

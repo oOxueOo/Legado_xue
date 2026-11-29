@@ -552,6 +552,10 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     val showDiscovery: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.showDiscovery, true)
 
+    /** 底栏是否显示「记录」页 */
+    val showReadRecord: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.showReadRecord, true)
+
     val showRSS: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.showRss, true)
 
@@ -1026,10 +1030,18 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() {
             val stored = appCtx.getPrefString(PreferKey.navItemOrder)
             if (!stored.isNullOrBlank()) {
-                val parsed = stored.split(",").filter { it.isNotBlank() }
+                val parsed = stored.split(",").filter { it.isNotBlank() }.toMutableList()
+                // 老存档里没有「记录」这一项：补在书架后面，避免升级后底栏看不到它
+                if (parsed.isNotEmpty() && "readRecord" !in parsed) {
+                    val bookshelfIndex = parsed.indexOf("bookshelf")
+                    parsed.add(
+                        if (bookshelfIndex >= 0) bookshelfIndex + 1 else parsed.size,
+                        "readRecord"
+                    )
+                }
                 if (parsed.isNotEmpty()) return parsed
             }
-            return listOf("bookshelf", "homepage", "explore", "rss", "my")
+            return listOf("bookshelf", "readRecord", "homepage", "explore", "rss", "my")
         }
 
     fun setNavItemOrder(order: List<String>) {
