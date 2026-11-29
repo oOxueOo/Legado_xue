@@ -78,6 +78,9 @@ object AudioPlay : CoroutineScope by MainScope() {
     var bookSource: BookSource? = null
     val loadingChapters = arrayListOf<Int>()
     private var lastProgressSaveTime = 0L
+
+    /** 本次聆听的起点（毫秒），用于「暂停/退出」时兜底补一条记录 */
+    private var readSessionStartAt = 0L
     val executor = globalExecutor
 
     /**
@@ -159,16 +162,17 @@ object AudioPlay : CoroutineScope by MainScope() {
             return
         }
         val book = book ?: return
-        ReadSessionRecorder.onReadTick(
+        ReadSessionRecorder.flushSince(
             deviceId = AppConst.androidId,
             bookName = book.name,
             bookAuthor = book.author,
-            chapterTitle = book.durChapterTitle.orEmpty(),
+            chapterTitle = durChapter?.title ?: book.durChapterTitle.orEmpty(),
+            startTime = readSessionStartAt,
             kind = "audio",
-            durChapterIndex = book.durChapterIndex,
+            durChapterIndex = durChapterIndex,
             progressMs = durChapterPos.toLong()
         )
-        ReadSessionRecorder.flush()
+        readSessionStartAt = 0L
     }
 
     fun markReadStart() {
@@ -176,13 +180,14 @@ object AudioPlay : CoroutineScope by MainScope() {
             return
         }
         val book = book ?: return
+        readSessionStartAt = System.currentTimeMillis()
         ReadSessionRecorder.onReadStart(
             deviceId = AppConst.androidId,
             bookName = book.name,
             bookAuthor = book.author,
-            chapterTitle = book.durChapterTitle.orEmpty(),
+            chapterTitle = durChapter?.title ?: book.durChapterTitle.orEmpty(),
             kind = "audio",
-            durChapterIndex = book.durChapterIndex,
+            durChapterIndex = durChapterIndex,
             progressMs = durChapterPos.toLong()
         )
     }

@@ -24,7 +24,6 @@ object ReadSessionRecorder {
      * 2. 会话章节名跟随"最后读到的章节"，限长可让时间线上的章节名保持粒度。
      */
     private const val MAX_SESSION_SPAN = 10 * 60 * 1000L
-
     private val repository by lazy { ReadRecordRepository(appDb.readRecordDao) }
 
     private var openSession: ReadRecordSession? = null
@@ -120,6 +119,56 @@ object ReadSessionRecorder {
         openSession = null
         saveLocked(open)
     }
+    /**
+     * 带兜底的收口：正常情况下落库内存里的会话；
+     * 若内存里没有会话（服务重启过、或开始播放时没开成会话），就用 [startTime] 补一条，
+     * 保证「暂停/退出」一定留下记录，不会出现听了却没记上。
+     */
+    @Synchronized
+    fun flushSince(
+        deviceId: String,
+        bookName: String,
+        bookAuthor: String,
+        chapterTitle: String,
+        startTime: Long,
+        now: Long = System.currentTimeMillis(),
+        kind: String = "",
+        durChapterIndex: Int = 0,
+        progressMs: Long = 0,
+        totalEpisode: Int = 0
+    ) {
+        val open = openSession
+        openSession = null
+        if (open != null && !isSameBook(open, deviceId, bookName, bookAuthor)) {
+            saveLocked(open)
+        }
+        if (open != null && isSameBook(open, deviceId, bookName, bookAuthor)) {
+            saveLocked(
+                open.copy(
+                    endTime = maxOf(open.endTime, now),
+                    durChapterTitle = chapterTitle.ifBlank { open.durChapterTitle }
+                ).withProgress(kind, durChapterIndex, progressMs, totalEpisode)
+            )
+            return
+        }
+        val begin = if (startTime > 0L) startTime else now
+        if (now - begin <= 0L) return
+        saveLocked(
+            ReadRecordSession(
+                deviceId = deviceId,
+                bookName = bookName,
+                bookAuthor = bookAuthor,
+                startTime = begin,
+                endTime = now,
+                durChapterTitle = chapterTitle,
+                kind = kind,
+                durChapterIndex = durChapterIndex,
+                progressMs = progressMs,
+                totalEpisode = totalEpisode
+            )
+        )
+    }
+
 
     /** 位置信息跟在最新的一次 tick 上（同一会话内不断刷新，取最后一次读到的位置） */
     private fun ReadRecordSession.withProgress(

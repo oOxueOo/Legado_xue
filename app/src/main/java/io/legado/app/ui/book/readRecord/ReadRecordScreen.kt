@@ -72,8 +72,17 @@ fun ReadRecordScreen(
     showBackIcon: Boolean = true,
     extraBottomPadding: Dp = 0.dp,
     onBookClick: (String, String) -> Unit,
+    /** 外部每次加一，用来触发一次时间线重查（页面重新可见时用） */
+    refreshToken: Int = 0,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // 时间线是分页快照，不会跟着数据库自动更新；页面重新可见时重查一次首屏
+    LaunchedEffect(refreshToken) {
+        if (refreshToken > 0) {
+            viewModel.refreshTimeline()
+        }
+    }
 
     val state by viewModel.uiState.collectAsState()
     val displayMode by viewModel.displayMode.collectAsState()
@@ -1098,11 +1107,11 @@ private fun RecordDetailItem(
                     onCheckedChange = { onClick() },
                     modifier = Modifier.padding(end = 8.dp),
                 )
-                BookCoverImage(
+                BannerBookCover(
                     bookName = detail.bookName,
                     bookAuthor = detail.bookAuthor,
                     viewModel = viewModel,
-                    modifier = Modifier.width(44.dp).height(60.dp),
+                    modifier = Modifier.width(60.dp).height(34.dp),
                 )
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -1163,11 +1172,11 @@ private fun RecordDetailItem(
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BookCoverImage(
+                    BannerBookCover(
                         bookName = detail.bookName,
                         bookAuthor = detail.bookAuthor,
                         viewModel = viewModel,
-                        modifier = Modifier.width(44.dp).height(60.dp),
+                        modifier = Modifier.width(60.dp).height(34.dp),
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))
@@ -1256,11 +1265,11 @@ private fun LatestRecordItem(
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }
-            BookCoverImage(
+            BannerBookCover(
                 bookName = record.bookName,
                 bookAuthor = record.bookAuthor,
                 viewModel = viewModel,
-                modifier = Modifier.width(44.dp).height(60.dp),
+                modifier = Modifier.width(60.dp).height(34.dp),
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -1394,11 +1403,11 @@ private fun ReadTimeRecordItem(
                     onCheckedChange = { onClick() },
                     modifier = Modifier.padding(end = 8.dp),
                 )
-                BookCoverImage(
+                BannerBookCover(
                     bookName = record.bookName,
                     bookAuthor = record.bookAuthor,
                     viewModel = viewModel,
-                    modifier = Modifier.width(44.dp).height(60.dp),
+                    modifier = Modifier.width(60.dp).height(34.dp),
                 )
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -1460,11 +1469,11 @@ private fun ReadTimeRecordItem(
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BookCoverImage(
+                    BannerBookCover(
                         bookName = record.bookName,
                         bookAuthor = record.bookAuthor,
                         viewModel = viewModel,
-                        modifier = Modifier.width(44.dp).height(60.dp),
+                        modifier = Modifier.width(60.dp).height(34.dp),
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))

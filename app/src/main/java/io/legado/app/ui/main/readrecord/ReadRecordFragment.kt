@@ -47,6 +47,19 @@ class ReadRecordFragment() : BaseFragment(R.layout.fragment_read_record), MainFr
     /** 底栏占用的高度（px），由 MainActivity 下发 */
     private var bottomPaddingPx by mutableIntStateOf(0)
 
+    /** 每次页面重新可见加一，让记录页重查一次时间线，能看到刚记下的新记录 */
+    private var refreshToken by mutableIntStateOf(0)
+    private var firstResume = true
+
+    override fun onResume() {
+        super.onResume()
+        if (firstResume) {
+            firstResume = false
+            return
+        }
+        refreshToken++
+    }
+
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         bottomPaddingPx = (activity as? MainActivity)?.mainContentBottomPadding() ?: 0
         binding.composeReadRecord.setViewCompositionStrategy(
@@ -59,7 +72,8 @@ class ReadRecordFragment() : BaseFragment(R.layout.fragment_read_record), MainFr
                     onBackClick = {},
                     showBackIcon = false,
                     extraBottomPadding = with(density) { bottomPaddingPx.toDp() },
-                    onBookClick = ::openBook
+                    onBookClick = ::openBook,
+                    refreshToken = refreshToken
                 )
             }
         }
