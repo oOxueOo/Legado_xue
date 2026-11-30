@@ -1,6 +1,10 @@
 package io.legado.app.ui.book.audio
 
+import android.app.Dialog
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.Rect
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -123,6 +127,12 @@ class AudioTimerPopup(private val context: Context) :
     private fun textBottomInWindow(container: View): Int {
         val pos = IntArray(2)
         container.getLocationInWindow(pos)
+        // 传进来的本身就是那段文字时，getLocationInWindow 已经给出它在窗口里的位置；
+        // 再加它相对父容器的 top 就会把坐标算成两段之和（曲名在页面底部时能差出半屏）。
+        if (container is TextView) {
+            val layout = container.layout ?: return pos[1] + container.height
+            return pos[1] + container.totalPaddingTop + layout.getLineBottom(layout.lineCount - 1)
+        }
         val tv = findTextView(container) ?: return pos[1] + container.height
         val layout = tv.layout ?: return pos[1] + container.height
         return pos[1] + tv.top + tv.totalPaddingTop + layout.getLineBottom(layout.lineCount - 1)
@@ -132,6 +142,10 @@ class AudioTimerPopup(private val context: Context) :
     private fun textTopInWindow(container: View): Int {
         val pos = IntArray(2)
         container.getLocationInWindow(pos)
+        if (container is TextView) {
+            val layout = container.layout ?: return pos[1]
+            return pos[1] + container.totalPaddingTop + layout.getLineTop(0)
+        }
         val tv = findTextView(container) ?: return pos[1]
         val layout = tv.layout ?: return pos[1]
         return pos[1] + tv.top + tv.totalPaddingTop + layout.getLineTop(0)
@@ -190,19 +204,29 @@ class AudioTimerPopup(private val context: Context) :
 
     private fun showCustom() {
         dismiss()
+        // 页面正在退出时不再挂对话框，避免 WindowManager 抛异常
+        val act = context as? android.app.Activity
+        if (act != null && (act.isFinishing || act.isDestroyed)) return
         val cb = DialogAudioTimerCustomBinding.inflate(LayoutInflater.from(context))
-        val popup = PopupWindow(
+        // 用 Dialog 承载：它是独立窗口，键盘弹起时系统会把窗口收缩到键盘上方，
+        // 卡片跟着在可见区内重新落位，不会被输入法整个盖住（PopupWindow 在部分机型上不收缩）。
+        val dialog = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
+        dialog.setContentView(
             cb.root,
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
-        popup.isFocusable = true
-        popup.isOutsideTouchable = false
-        // 弹键盘时窗口收缩，卡片跟着让到键盘上方，不会被输入法盖住
-        popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        cb.flCustomRoot.setOnClickListener { popup.dismiss() }
+        dialog.window?.let { w ->
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            w.setDimAmount(0f)
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        dialog.setCancelable(true)
+        dialog.setCanceledOnTouchOutside(false)
+        cb.flCustomRoot.setOnClickListener { dialog.dismiss() }
         cb.llCustomCard.setOnClickListener { }
-        cb.tvCancel.setOnClickListener { popup.dismiss() }
+        cb.tvCancel.setOnClickListener { dialog.dismiss() }
         cb.tvOk.setOnClickListener {
             val minute = cb.etMinute.text.toString().trim().toIntOrNull()
             if (minute == null || minute <= 0 || minute > MAX_MINUTE) {
@@ -210,22 +234,26 @@ class AudioTimerPopup(private val context: Context) :
                 return@setOnClickListener
             }
             AudioPlay.setTimer(minute)
-            popup.dismiss()
+            dialog.dismiss()
         }
         cb.etMinute.setText("")
 
-        // 与定时卡片同一位置：落在「15 秒」行与曲名之间空隙的正中，
-        // 空间不够（含键盘弹起后的窗口收缩）时收进可见区域内。
+        // 与定时卡片同一位置：落在「15 秒」行与曲名之间空隙的正中；
+        // 键盘弹起后以「可见区域」为准再夹一次，保证整张卡片都在可见区内。
         val anchorView = (context as? android.app.Activity)?.window?.decorView ?: binding.root
         val lp = cb.llCustomCard.layoutParams as FrameLayout.LayoutParams
         val pad = (12 * context.resources.displayMetrics.density).toInt()
         fun placeCard() {
             val cardH = cb.llCustomCard.height
-            val avail = cb.flCustomRoot.height
-            if (cardH <= 0 || avail <= 0) return
-            // 弹窗窗口原点与宿主窗口原点对齐补偿（正常为 0）
+            val rootH = cb.flCustomRoot.height
+            if (cardH <= 0 || rootH <= 0) return
             val rootLoc = IntArray(2).also { cb.flCustomRoot.getLocationOnScreen(it) }
             val ancLoc = IntArray(2).also { anchorView.getLocationOnScreen(it) }
+            // 可见区（已扣掉输入法、导航栏）在 root 坐标系里的高度
+            val frame = Rect().also { cb.flCustomRoot.getWindowVisibleDisplayFrame(it) }
+            val visibleH = (frame.bottom - rootLoc[1]).coerceIn(0, rootH)
+            val avail = if (visibleH > 0) visibleH else rootH
+            // 弹窗窗口原点与宿主窗口原点对齐补偿（正常为 0）
             val off = rootLoc[1] - ancLoc[1]
             val wanted = (targetCardTop(cardH) ?: (avail * 0.28f).toInt()) - off
             val top = wanted.coerceIn(pad, maxOf(pad, avail - cardH - pad))
@@ -239,14 +267,14 @@ class AudioTimerPopup(private val context: Context) :
         }
 
         cb.llCustomCard.visibility = View.INVISIBLE
-        popup.showAtLocation(anchorView, Gravity.TOP, 0, 0)
+        dialog.show()
         cb.llCustomCard.post { placeCard() }
         val vto = cb.flCustomRoot.viewTreeObserver
         val listener = ViewTreeObserver.OnGlobalLayoutListener {
-            if (popup.isShowing) placeCard()
+            if (dialog.isShowing) placeCard()
         }
         vto.addOnGlobalLayoutListener(listener)
-        popup.setOnDismissListener {
+        dialog.setOnDismissListener {
             if (vto.isAlive) vto.removeOnGlobalLayoutListener(listener)
         }
         cb.etMinute.requestFocus()

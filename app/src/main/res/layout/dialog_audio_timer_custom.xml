@@ -37,7 +37,6 @@
                 android:layout_height="match_parent"
                 android:background="@null"
                 android:gravity="center"
-                android:hint="45"
                 android:importantForAutofill="no"
                 android:inputType="number"
                 android:maxLength="3"
