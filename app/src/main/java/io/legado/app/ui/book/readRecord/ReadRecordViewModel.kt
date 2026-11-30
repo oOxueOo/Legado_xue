@@ -9,6 +9,7 @@ import io.legado.app.data.dao.DailyReadStat
 import io.legado.app.data.entities.readRecord.ReadRecord
 import io.legado.app.data.entities.readRecord.ReadRecordDetail
 import io.legado.app.data.entities.readRecord.ReadRecordSession
+import io.legado.app.data.entities.readRecord.ReadRecordSessionDisplay
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.ReadRecordRepository
 import io.legado.app.help.config.AppConfig
@@ -53,7 +54,7 @@ data class ReadRecordUiState(
     val longestStreak: Int = 0,
     val todayBookCount: Int = 0,
     val groupedRecords: Map<String, List<ReadRecordDetail>> = emptyMap(),
-    val timelineRecords: Map<String, List<ReadRecordSession>> = emptyMap(),
+    val timelineRecords: Map<String, List<ReadRecordSessionDisplay>> = emptyMap(),
     val latestRecords: List<ReadRecord> = emptyList(),
     val readTimeRecords: List<ReadRecord> = emptyList(),
     val selectedDate: LocalDate? = null,
@@ -198,7 +199,8 @@ class ReadRecordViewModel : ViewModel() {
     private val timelinePageSize = 50
 
     /** 当前已加载的 timeline sessions（已合并+分组后的 Map） */
-    private val _timelineSessions = MutableStateFlow<Map<String, List<ReadRecordSession>>>(emptyMap())
+    private val _timelineSessions =
+        MutableStateFlow<Map<String, List<ReadRecordSessionDisplay>>>(emptyMap())
 
     /** 当前已加载的原始 sessions（用于增量追加） */
     private val _timelineRawSessions = MutableStateFlow<List<ReadRecordSession>>(emptyList())
@@ -322,7 +324,7 @@ class ReadRecordViewModel : ViewModel() {
 
     /** Timeline + 选择模式合并状态（用于 combine，避免超过 5 路合流） */
     private data class ExtraState(
-        val timelineRecords: Map<String, List<ReadRecordSession>>,
+        val timelineRecords: Map<String, List<ReadRecordSessionDisplay>>,
         val timelineHasMore: Boolean,
         val timelineLoadingMore: Boolean,
         val isSelectionMode: Boolean,
@@ -411,23 +413,17 @@ class ReadRecordViewModel : ViewModel() {
     /**
      * 构建时间线 Map：按日期分组 + 合并连续会话。
      */
-    private fun buildTimelineMap(sessions: List<ReadRecordSession>): Map<String, List<ReadRecordSession>> = sessions
+    private fun buildTimelineMap(
+        sessions: List<ReadRecordSession>
+    ): Map<String, List<ReadRecordSessionDisplay>> = sessions
         .groupBy { dateFormat.format(Date(it.startTime)) }
         .mapValues { (_, daySessions) ->
-            // 同一天内同一个文件/同一本书同一种方式，默认合并成一条，只记最后一次
-            // （先按时间倒序，再按 书名+作者+类型 去重，留下的就是最新那条的位置和时长）
+            // 一天里按「连续时段」列出：间隔不超过 20 分钟才合并，中间停过就是新的一段。
+            // 不再按书名去重——否则当天听的前几段会整条消失，条目集数/时长必然对不上当天合计。
             mergeContinuousSessions(daySessions)
-                .sortedByDescending { it.startTime }
-                .distinctBy { sessionKey(it) }
+                .sortedByDescending { it.session.startTime }
         }
         .toSortedMap(compareByDescending { it })
-
-    /**
-     * 时间线去重键：同一本书 + 同一个作者（听书源/笔名）+ 同一种介质 才视为同一条记录。
-     * 文字版和听书版属于同一本书但进度不同，各自保留最后一条。
-     */
-    private fun sessionKey(session: ReadRecordSession): String =
-        "${session.bookName}|${session.bookAuthor}|${session.kind}"
 
     fun setSearchKey(query: String) {
         _searchKey.value = query
@@ -466,31 +462,43 @@ class ReadRecordViewModel : ViewModel() {
         }
     }
 
-    private fun mergeContinuousSessions(sessions: List<ReadRecordSession>): List<ReadRecordSession> {
+    private fun mergeContinuousSessions(
+        sessions: List<ReadRecordSession>
+    ): List<ReadRecordSessionDisplay> {
         if (sessions.isEmpty()) return emptyList()
-        val sortedSessions = sessions.sortedBy { it.startTime }
-        val mergedList = mutableListOf<ReadRecordSession>()
-        mergedList.add(sortedSessions.first().copy())
-
         val gapLimit = 20 * 60 * 1000L
-
-        for (i in 1 until sortedSessions.size) {
-            val current = sortedSessions[i]
-            val last = mergedList.last()
-            if (current.bookName == last.bookName &&
-                current.bookAuthor == last.bookAuthor &&
-                (current.startTime - last.endTime) <= gapLimit
-            ) {
-                mergedList[mergedList.lastIndex] = last.copy(
-                    endTime = maxOf(last.endTime, current.endTime),
-                    // 章节名取最新碎片：连续阅读时碎片会不断合并，必须跟随最后读到的章节
-                    durChapterTitle = current.durChapterTitle.ifBlank { last.durChapterTitle },
+        val sorted = sessions.sortedBy { it.startTime }
+        val out = mutableListOf<ReadRecordSessionDisplay>()
+        var acc = sorted.first()
+        var accTime = (acc.endTime - acc.startTime).coerceAtLeast(0L)
+        fun push() {
+            out.add(ReadRecordSessionDisplay(session = acc, readTime = accTime))
+        }
+        for (i in 1 until sorted.size) {
+            val cur = sorted[i]
+            val sameBook = cur.bookName == acc.bookName && cur.bookAuthor == acc.bookAuthor
+            val sameKind = cur.kind == acc.kind
+            // 同一集之内才合并：自动切集、手动跳集都算新的一段，否则「第 N 集」会被并回上一集
+            val sameEpisode = cur.durChapterIndex == acc.durChapterIndex
+            if (sameBook && sameKind && sameEpisode && (cur.startTime - acc.endTime) <= gapLimit) {
+                acc = acc.copy(
+                    endTime = maxOf(acc.endTime, cur.endTime),
+                    durChapterTitle = cur.durChapterTitle.ifBlank { acc.durChapterTitle },
+                    // 位置必须跟随最新碎片：否则合并后显示的集号/播放位置停在最早那一集
+                    kind = cur.kind.ifBlank { acc.kind },
+                    durChapterIndex = cur.durChapterIndex,
+                    progressMs = cur.progressMs,
+                    totalEpisode = if (cur.totalEpisode > 0) cur.totalEpisode else acc.totalEpisode,
                 )
+                accTime += (cur.endTime - cur.startTime).coerceAtLeast(0L)
             } else {
-                mergedList.add(current.copy())
+                push()
+                acc = cur
+                accTime = (cur.endTime - cur.startTime).coerceAtLeast(0L)
             }
         }
-        return mergedList
+        push()
+        return out
     }
 
     suspend fun getChapterTitle(bookName: String, bookAuthor: String, chapterIndexLong: Long): String? = bookRepository.getChapterTitle(bookName, bookAuthor, chapterIndexLong.toInt())
@@ -606,7 +614,7 @@ class ReadRecordViewModel : ViewModel() {
             DisplayMode.TIMELINE -> {
                 allIdentities.addAll(
                     uiState.value.timelineRecords.values.flatten().map {
-                        recordIdentity(it.deviceId, it.bookName, it.bookAuthor)
+                        recordIdentity(it.session.deviceId, it.session.bookName, it.session.bookAuthor)
                     },
                 )
             }

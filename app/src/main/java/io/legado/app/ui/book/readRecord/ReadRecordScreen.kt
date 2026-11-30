@@ -262,9 +262,9 @@ fun ReadRecordScreen(
                     title = stringResource(R.string.read_record),
                     subtitle = when (displayMode) {
                         DisplayMode.AGGREGATE -> stringResource(R.string.rr_aggregate_view)
-                        DisplayMode.TIMELINE -> stringResource(R.string.rr_timeline_view)
-                        DisplayMode.LATEST -> stringResource(R.string.rr_latest_read)
-                        DisplayMode.READ_TIME -> stringResource(R.string.rr_read_duration)
+                        DisplayMode.TIMELINE -> stringResource(R.string.rr_timeline_view_desc)
+                        DisplayMode.LATEST -> stringResource(R.string.rr_latest_read_desc)
+                        DisplayMode.READ_TIME -> stringResource(R.string.rr_read_duration_desc)
                     },
                     onBackClick = onBackClick,
                     showBack = showBackIcon,
@@ -633,7 +633,7 @@ private fun LazyListScope.RecordListContent(
             }
         }
         DisplayMode.TIMELINE -> {
-            state.timelineRecords.forEach { (date, sessions) ->
+            state.timelineRecords.forEach { (date, displays) ->
                 item(key = "timeline_header_$date") {
                     TimelineDateHeader(
                         date = date,
@@ -643,27 +643,30 @@ private fun LazyListScope.RecordListContent(
                         onRefresh = { viewModel.refreshTimeline() },
                     )
                 }
-                sessions.forEachIndexed { index, session ->
-                    item(key = "timeline_item_$date|${session.id}") {
+                displays.forEachIndexed { index, display ->
+                    item(key = "timeline_item_$date|${display.session.id}|${display.session.startTime}") {
                         TimelineSessionView(
-                            session = session,
-                            isLast = index == sessions.size - 1,
+                            session = display.session,
+                            readTime = display.readTime,
+                            isLast = index == displays.size - 1,
                             viewModel = viewModel,
                             isSelectionMode = state.isSelectionMode,
-                            isSelected = viewModel.isSelected(session),
+                            isSelected = viewModel.isSelected(display.session),
                             onClick = {
                                 if (state.isSelectionMode) {
-                                    viewModel.toggleRecordSelection(session)
+                                    viewModel.toggleRecordSelection(display.session)
                                 } else {
-                                    onBookClick(session.bookName, session.bookAuthor)
+                                    onBookClick(display.session.bookName, display.session.bookAuthor)
                                 }
                             },
                             onLongClick = {
                                 if (!state.isSelectionMode) {
-                                    viewModel.enterSelectionMode(session)
+                                    viewModel.enterSelectionMode(display.session)
                                 }
                             },
-                            onDelete = { onConfirmDelete { viewModel.deleteSession(session) } },
+                            onDelete = {
+                                onConfirmDelete { viewModel.deleteSession(display.session) }
+                            },
                         )
                     }
                 }
@@ -836,6 +839,7 @@ private fun TimelineDateHeader(
 @Composable
 private fun TimelineSessionView(
     session: ReadRecordSession,
+    readTime: Long,
     isLast: Boolean,
     viewModel: ReadRecordViewModel,
     isSelectionMode: Boolean,
@@ -920,7 +924,7 @@ private fun TimelineSessionView(
                             )
                             progress.time?.let { time ->
                                 Text(
-                                    text = " · $time",
+                                    text = " · " + stringResource(R.string.rr_heard_at, time),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
                                     color = accentColor,
@@ -939,6 +943,16 @@ private fun TimelineSessionView(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
+                // 该段实际听了多久（不含暂停间隙），与展开位置区分开
+                Text(
+                    text = stringResource(R.string.rr_session_length, formatReadDuration(context, readTime)),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                )
             }
         }
         if (!isLast) {
