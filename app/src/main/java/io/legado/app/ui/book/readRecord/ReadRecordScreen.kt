@@ -907,7 +907,8 @@ private fun TimelineSessionView(
                     Text(
                         text = session.bookName,
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
+                        maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -916,18 +917,22 @@ private fun TimelineSessionView(
                         text = session.bookAuthor.ifBlank { context.getString(R.string.rr_unknown_author) },
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         color = secondaryTextColor,
                     )
                     when {
                         progress != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            // 前缀可收缩省略，但「听到 xx:xx」必须始终完整可见
                             Text(
                                 text = progress.prefix,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.Medium,
                                 color = secondaryTextColor,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             progress.time?.let { time ->
                                 Text(
@@ -935,6 +940,8 @@ private fun TimelineSessionView(
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
                                     color = accentColor,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
@@ -944,6 +951,7 @@ private fun TimelineSessionView(
                                 text = title,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 color = secondaryTextColor,
                             )
@@ -959,6 +967,7 @@ private fun TimelineSessionView(
                     fontWeight = FontWeight.Medium,
                     color = secondaryTextColor,
                     maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
@@ -1148,35 +1157,12 @@ private fun RecordDetailItem(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = detail.bookName,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    RecordTitleLine(bookName = detail.bookName)
+                    RecordMetaLine(
+                        subtitle = recordSubtitle(context, detail.bookAuthor, chapterTitle),
+                        durationText = formatReadDuration(context, detail.readTime),
                     )
-                    Text(
-                        text = detail.bookAuthor.ifBlank { stringResource(R.string.rr_unknown_author) },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor,
-                    )
-                    chapterTitle?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondaryTextColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
-
-                Text(
-                    text = formatReadDuration(context, detail.readTime),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor,
-                )
             }
         }
     } else {
@@ -1213,35 +1199,12 @@ private fun RecordDetailItem(
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = detail.bookName,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        RecordTitleLine(bookName = detail.bookName)
+                        RecordMetaLine(
+                            subtitle = recordSubtitle(context, detail.bookAuthor, chapterTitle),
+                            durationText = formatReadDuration(context, detail.readTime),
                         )
-                        Text(
-                            text = detail.bookAuthor.ifBlank { context.getString(R.string.rr_unknown_author) },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondaryTextColor,
-                        )
-                        chapterTitle?.let {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = secondaryTextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
-
-                    Text(
-                        text = formatReadDuration(context, detail.readTime),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor,
-                    )
                 }
             }
         }
@@ -1306,48 +1269,22 @@ private fun LatestRecordItem(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = record.bookName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                RecordTitleLine(bookName = record.bookName)
+                RecordMetaLine(
+                    subtitle = recordSubtitle(context, record.bookAuthor, chapterTitle),
+                    durationText = formatReadDuration(context, record.readTime),
                 )
                 Text(
-                    text = record.bookAuthor.ifBlank { stringResource(R.string.rr_unknown_author) },
+                    text = stringResource(
+                        R.string.rr_read_on,
+                        friendlyReadTime(context, record.lastRead),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                chapterTitle?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = formatReadDuration(context, record.readTime),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor,
-                    )
-                    Text(
-                        text = "·",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor,
-                    )
-                    Text(
-                        text = formatDateTime(record.lastRead),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor,
-                    )
-                }
             }
             if (!isSelectionMode) {
                 Box {
@@ -1444,36 +1381,12 @@ private fun ReadTimeRecordItem(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = record.bookName,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    RecordTitleLine(bookName = record.bookName)
+                    RecordMetaLine(
+                        subtitle = recordSubtitle(context, record.bookAuthor, chapterTitle),
+                        durationText = formatReadDuration(context, record.readTime),
                     )
-                    Text(
-                        text = record.bookAuthor.ifBlank { context.getString(R.string.rr_unknown_author) },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor,
-                    )
-                    chapterTitle?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondaryTextColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
-
-                Text(
-                    text = formatReadDuration(context, record.readTime),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
             }
         }
     } else {
@@ -1510,36 +1423,12 @@ private fun ReadTimeRecordItem(
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = record.bookName,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        RecordTitleLine(bookName = record.bookName)
+                        RecordMetaLine(
+                            subtitle = recordSubtitle(context, record.bookAuthor, chapterTitle),
+                            durationText = formatReadDuration(context, record.readTime),
                         )
-                        Text(
-                            text = record.bookAuthor.ifBlank { context.getString(R.string.rr_unknown_author) },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondaryTextColor,
-                        )
-                        chapterTitle?.let {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = secondaryTextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
-
-                    Text(
-                        text = formatReadDuration(context, record.readTime),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
                 }
             }
         }
@@ -1599,8 +1488,79 @@ private fun formatFriendlyDateTime(
     }
 }
 
-private fun formatDateTime(timestamp: Long): String {
+/**
+ * 书名行：单独占满整行宽度，最多可显示约 11 个汉字，保证正常书名不被右侧时长挤掉。
+ */
+@Composable
+private fun RecordTitleLine(bookName: String) {
+    Text(
+        text = bookName,
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * 副标题行：「作者 · 章节」占满左侧，时长固定在右端。
+ * 两者同行同基线、都强制单行，时长不再竖在多行文字中间。
+ */
+@Composable
+private fun RecordMetaLine(
+    subtitle: String,
+    durationText: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = readRecordSecondaryTextColor(),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = durationText,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = readRecordSecondaryTextColor(),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** 副标题行：作者 · 章节，单行省略，不再把卡片撑高 */
+private fun recordSubtitle(
+    context: android.content.Context,
+    author: String,
+    chapterTitle: String?,
+): String {
+    val authorText = author.ifBlank { context.getString(R.string.rr_unknown_author) }
+    return if (chapterTitle.isNullOrBlank()) authorText else "$authorText · $chapterTitle"
+}
+
+/** 阅读时间：今天 / 昨天用短前缀，更早用「M月d日」，整体比 yyyy-MM-dd HH:mm 省一半宽度 */
+private fun friendlyReadTime(context: android.content.Context, timestamp: Long): String {
     val date = Date(timestamp)
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-    return dateFormat.format(date)
+    val localDate = date.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    val today = LocalDate.now()
+    val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+    return when {
+        localDate == today -> context.getString(R.string.rr_today) + " " + timeStr
+        localDate == today.minusDays(1) -> context.getString(R.string.rr_yesterday) + " " + timeStr
+        else -> SimpleDateFormat(
+            context.getString(R.string.rr_date_format_md),
+            Locale.getDefault(),
+        ).format(date) + " " + timeStr
+    }
 }

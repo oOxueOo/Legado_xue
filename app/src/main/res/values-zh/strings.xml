@@ -2813,9 +2813,10 @@
     <string name="rr_page_chapter_n">第 %1$d 话</string>
     <string name="rr_heard_at">听到 %1$s</string>
     <string name="rr_session_length">本次 %1$s</string>
-    <string name="rr_timeline_view_desc">时间线视图 · 按每次收听分段</string>
-    <string name="rr_latest_read_desc">最近阅读 · 每本书一条</string>
-    <string name="rr_read_duration_desc">阅读时长 · 按累计排序</string>
+    <string name="rr_read_on">阅读于 %1$s</string>
+    <string name="rr_timeline_view_desc">按每次收听分段</string>
+    <string name="rr_latest_read_desc">每本书一条</string>
+    <string name="rr_read_duration_desc">按累计排序</string>
     <string name="rr_episode_range">第 %1$d–%2$d 集</string>
     <string name="rr_chapter_range">第 %1$d–%2$d 章</string>
     <string name="rr_page_chapter_range">第 %1$d–%2$d 话</string>

@@ -2829,9 +2829,10 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="rr_page_chapter_n">Chapter %1$d</string>
     <string name="rr_heard_at">Heard at %1$s</string>
     <string name="rr_session_length">%1$s this session</string>
-    <string name="rr_timeline_view_desc">Timeline · split per listening session</string>
-    <string name="rr_latest_read_desc">Latest · one row per book</string>
-    <string name="rr_read_duration_desc">Read duration · sorted by total</string>
+    <string name="rr_read_on">Read %1$s</string>
+    <string name="rr_timeline_view_desc">Split per listening session</string>
+    <string name="rr_latest_read_desc">One row per book</string>
+    <string name="rr_read_duration_desc">Sorted by total</string>
     <string name="rr_episode_range">Episodes %1$d–%2$d</string>
     <string name="rr_chapter_range">Chapters %1$d–%2$d</string>
     <string name="rr_page_chapter_range">Chapters %1$d–%2$d</string>
