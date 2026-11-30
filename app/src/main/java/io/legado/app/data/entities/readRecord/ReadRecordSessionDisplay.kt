@@ -9,5 +9,9 @@ package io.legado.app.data.entities.readRecord
  */
 data class ReadRecordSessionDisplay(
     val session: ReadRecordSession,
-    val readTime: Long
+    val readTime: Long,
+    /** 合并段内最早的集/章序号（0 起）；单段时与 session 一致 */
+    val episodeStart: Int = session.durChapterIndex,
+    /** 合并段内最后的集/章序号（0 起）；单段时与 session 一致 */
+    val episodeEnd: Int = session.durChapterIndex
 )

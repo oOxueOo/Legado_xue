@@ -648,6 +648,8 @@ private fun LazyListScope.RecordListContent(
                         TimelineSessionView(
                             session = display.session,
                             readTime = display.readTime,
+                            episodeStart = display.episodeStart,
+                            episodeEnd = display.episodeEnd,
                             isLast = index == displays.size - 1,
                             viewModel = viewModel,
                             isSelectionMode = state.isSelectionMode,
@@ -840,6 +842,8 @@ private fun TimelineDateHeader(
 private fun TimelineSessionView(
     session: ReadRecordSession,
     readTime: Long,
+    episodeStart: Int,
+    episodeEnd: Int,
     isLast: Boolean,
     viewModel: ReadRecordViewModel,
     isSelectionMode: Boolean,
@@ -860,8 +864,11 @@ private fun TimelineSessionView(
     }
 
     // 位置行：电影走「正片 · 时:分:秒」，剧集/听书走「第 N 集 · 时:分:秒」，文字/漫画走「第 N 章」
-    val progress = remember(session.kind, session.durChapterIndex, session.progressMs, session.totalEpisode) {
-        sessionProgressOf(context, session)
+    val progress = remember(
+        session.kind, session.durChapterIndex, session.progressMs,
+        session.totalEpisode, episodeStart, episodeEnd,
+    ) {
+        sessionProgressOf(context, session, episodeStart, episodeEnd)
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -968,26 +975,36 @@ private fun TimelineSessionView(
 /** 一条记录里的位置信息：前缀（第 N 集 / 正片 / 第 N 章）+ 时间（时:分:秒） */
 private data class SessionProgress(val prefix: String, val time: String?)
 
-private fun sessionProgressOf(context: android.content.Context, session: ReadRecordSession): SessionProgress? {
+private fun sessionProgressOf(
+    context: android.content.Context,
+    session: ReadRecordSession,
+    episodeStart: Int,
+    episodeEnd: Int,
+): SessionProgress? {
     val position = if (session.progressMs > 0) formatPlayPosition(session.progressMs) else null
+    // 一次连续收听跨了多集/多章时显示区间，避免与「本次时长」对不上
+    fun label(singleRes: Int, rangeRes: Int): String {
+        val first = episodeStart + 1
+        val last = episodeEnd + 1
+        return if (last > first) context.getString(rangeRes, first, last)
+        else context.getString(singleRes, last)
+    }
     return when (session.kind) {
         "audio" -> position?.let {
-            SessionProgress(context.getString(R.string.rr_episode_n, session.durChapterIndex + 1), it)
+            SessionProgress(label(R.string.rr_episode_n, R.string.rr_episode_range), it)
         }
 
         "video" -> position?.let {
             if (session.totalEpisode <= 1) {
                 SessionProgress(context.getString(R.string.rr_main_feature), it)
             } else {
-                SessionProgress(context.getString(R.string.rr_episode_n, session.durChapterIndex + 1), it)
+                SessionProgress(label(R.string.rr_episode_n, R.string.rr_episode_range), it)
             }
         }
 
         "text", "manga" -> SessionProgress(
-            context.getString(
-                if (session.kind == "manga") R.string.rr_page_chapter_n else R.string.rr_chapter_n,
-                session.durChapterIndex + 1
-            ),
+            if (session.kind == "manga") label(R.string.rr_page_chapter_n, R.string.rr_page_chapter_range)
+            else label(R.string.rr_chapter_n, R.string.rr_chapter_range),
             null
         )
 

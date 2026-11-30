@@ -471,16 +471,28 @@ class ReadRecordViewModel : ViewModel() {
         val out = mutableListOf<ReadRecordSessionDisplay>()
         var acc = sorted.first()
         var accTime = (acc.endTime - acc.startTime).coerceAtLeast(0L)
+        var accEpStart = acc.durChapterIndex
+        var accEpEnd = acc.durChapterIndex
         fun push() {
-            out.add(ReadRecordSessionDisplay(session = acc, readTime = accTime))
+            out.add(
+                ReadRecordSessionDisplay(
+                    session = acc,
+                    readTime = accTime,
+                    episodeStart = accEpStart,
+                    episodeEnd = accEpEnd,
+                )
+            )
         }
         for (i in 1 until sorted.size) {
             val cur = sorted[i]
             val sameBook = cur.bookName == acc.bookName && cur.bookAuthor == acc.bookAuthor
             val sameKind = cur.kind == acc.kind
-            // 同一集之内才合并：自动切集、手动跳集都算新的一段，否则「第 N 集」会被并回上一集
-            val sameEpisode = cur.durChapterIndex == acc.durChapterIndex
-            if (sameBook && sameKind && sameEpisode && (cur.startTime - acc.endTime) <= gapLimit) {
+            // 一次连续收听（间隔 ≤ 20 分钟）算一段：中间自动切集、手动跳集都不拆开，
+            // 否则试听一集几十秒就会冒出一堆「本次 20 秒」的碎行。
+            // 跨集时用一个集号区间表示（第 2–5 集），位置取最后听到的那一集。
+            if (sameBook && sameKind && (cur.startTime - acc.endTime) <= gapLimit) {
+                accEpStart = minOf(accEpStart, cur.durChapterIndex)
+                accEpEnd = maxOf(accEpEnd, cur.durChapterIndex)
                 acc = acc.copy(
                     endTime = maxOf(acc.endTime, cur.endTime),
                     durChapterTitle = cur.durChapterTitle.ifBlank { acc.durChapterTitle },
@@ -495,6 +507,8 @@ class ReadRecordViewModel : ViewModel() {
                 push()
                 acc = cur
                 accTime = (cur.endTime - cur.startTime).coerceAtLeast(0L)
+                accEpStart = cur.durChapterIndex
+                accEpEnd = cur.durChapterIndex
             }
         }
         push()

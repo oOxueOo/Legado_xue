@@ -241,10 +241,11 @@ class AudioTimerPopup(private val context: Context) :
         cb.etMinute.setText("")
 
         // 与定时卡片同一位置：落在「15 秒」行与曲名之间空隙的正中；
-        // 键盘弹起后以「可见区域」为准再夹一次，保证整张卡片都在可见区内。
+        // 键盘弹起后不再贴着曲名，而是整体挪到键盘上方可见区的正中，保证整张卡片都看得见。
         val anchorView = (context as? android.app.Activity)?.window?.decorView ?: binding.root
         val lp = cb.llCustomCard.layoutParams as FrameLayout.LayoutParams
         val pad = (12 * context.resources.displayMetrics.density).toInt()
+        val screenH = context.resources.displayMetrics.heightPixels
         fun placeCard() {
             val cardH = cb.llCustomCard.height
             val rootH = cb.flCustomRoot.height
@@ -253,12 +254,30 @@ class AudioTimerPopup(private val context: Context) :
             val ancLoc = IntArray(2).also { anchorView.getLocationOnScreen(it) }
             // 可见区（已扣掉输入法、导航栏）在 root 坐标系里的高度
             val frame = Rect().also { cb.flCustomRoot.getWindowVisibleDisplayFrame(it) }
-            val visibleH = (frame.bottom - rootLoc[1]).coerceIn(0, rootH)
-            val avail = if (visibleH > 0) visibleH else rootH
-            // 弹窗窗口原点与宿主窗口原点对齐补偿（正常为 0）
-            val off = rootLoc[1] - ancLoc[1]
-            val wanted = (targetCardTop(cardH) ?: (avail * 0.28f).toInt()) - off
-            val top = wanted.coerceIn(pad, maxOf(pad, avail - cardH - pad))
+            val visibleInRoot = (frame.bottom - rootLoc[1]).coerceIn(0, rootH)
+            // 键盘弹起有三种表现：窗口被系统压缩（rootH 变小）、窗口没缩但可见区变矮，
+            // 或者两者都测不出来（个别机型的 getWindowVisibleDisplayFrame 不含输入法）；
+            // 输入框一获得焦点键盘就会出来，所以拿焦点兜底，宁可偏上也别被键盘盖住。
+            val keyboardUp = rootH < screenH * 0.72f ||
+                (visibleInRoot in 1 until (rootH * 0.72f).toInt()) ||
+                cb.etMinute.hasFocus()
+            val avail = when {
+                keyboardUp && rootH < screenH * 0.72f -> rootH          // 窗口已压缩，root 自身就是键盘上方
+                keyboardUp -> visibleInRoot                             // 窗口没缩，按可见区高度算
+                visibleInRoot > 0 -> visibleInRoot
+                else -> rootH
+            }
+            val wanted = if (keyboardUp) {
+                // 固定落在屏幕上部（约 1/6 屏高）：键盘占下半屏，这里一定在键盘上方，
+                // 又不会压到中下部的曲名。
+                (screenH * 0.16f).toInt()
+            } else {
+                // 弹窗窗口原点与宿主窗口原点对齐补偿（正常为 0）
+                val off = rootLoc[1] - ancLoc[1]
+                (targetCardTop(cardH) ?: (avail * 0.28f).toInt()) - off
+            }
+            val limit = if (keyboardUp) minOf(avail, (screenH * 0.52f).toInt()) else avail
+            val top = wanted.coerceIn(pad, maxOf(pad, limit - cardH - pad))
             if (lp.topMargin != top) {
                 lp.topMargin = top
                 cb.llCustomCard.requestLayout()
@@ -271,6 +290,10 @@ class AudioTimerPopup(private val context: Context) :
         cb.llCustomCard.visibility = View.INVISIBLE
         dialog.show()
         cb.llCustomCard.post { placeCard() }
+        // 输入法弹出/收起的动画与窗口压缩不是一帧完成，多补几次落位
+        for (delay in longArrayOf(120, 300, 600, 900)) {
+            cb.llCustomCard.postDelayed({ if (dialog.isShowing) placeCard() }, delay)
+        }
         val vto = cb.flCustomRoot.viewTreeObserver
         val listener = ViewTreeObserver.OnGlobalLayoutListener {
             if (dialog.isShowing) placeCard()
