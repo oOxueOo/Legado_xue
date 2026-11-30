@@ -213,8 +213,10 @@ class AudioTimerPopup(private val context: Context) :
         val dialog = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
         dialog.setContentView(
             cb.root,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
         )
         dialog.window?.let { w ->
             w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
