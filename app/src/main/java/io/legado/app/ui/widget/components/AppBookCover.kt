@@ -518,6 +518,8 @@ internal fun dominantCoverColor(drawable: Drawable?): Color? {
  * @param coverStyle 书架「立体封面」档位（无 / 光影 / 折痕 / 书脊）。只给书架（网格 / 列表）
  *   开启，搜索结果、书籍详情等封面传默认的 0，保持干净的纯图。
  * @param loadOnlyWifi 是否只允许 WiFi 下加载网络封面
+ * @param onIntrinsicAspect 封面解码后的真实宽高比回调（宽 / 高）：错落书架用它撑卡片高度，
+ *   网络封面只有解码后才知道比例，读不到文件的场景全靠这条
  */
 @Composable
 fun AppBookCover(
@@ -533,6 +535,7 @@ fun AppBookCover(
     loadOnlyWifi: Boolean = false,
     /** 音视频横卡填充：整图 contain、空处同帧模糊（纯色封面填主色）；竖卡不走这条 */
     wideFill: Boolean = false,
+    onIntrinsicAspect: ((Float) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // 图集取图是"库查询 + 文件读取"（顺序模式还要回写缓存）：必须按取图身份记忆。
@@ -708,6 +711,19 @@ fun AppBookCover(
                 )
         ) {
             val cover = drawable
+            // 错落书架要按封面真实比例撑高：网络封面读不到文件头，只能等解码完再回报比例
+            if (cover != null && onIntrinsicAspect != null) {
+                val intrinsicAspect = remember(cover) {
+                    if (cover.intrinsicHeight > 0) {
+                        cover.intrinsicWidth.toFloat() / cover.intrinsicHeight
+                    } else {
+                        0f
+                    }
+                }
+                LaunchedEffect(intrinsicAspect) {
+                    if (intrinsicAspect > 0f) onIntrinsicAspect(intrinsicAspect)
+                }
+            }
             val withText = drawName && !htmlCover && (defaultCoverShown || loadFailed)
             if (cover != null) {
                 val painter = remember(cover) { AppDrawablePainter(cover) }

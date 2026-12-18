@@ -31,6 +31,9 @@ object ShelfCoverAspect {
     private const val MIN_ASPECT = 0.45f
     private const val MAX_ASPECT = 2.2f
 
+    /** 夹到可用区间：单本异形封面（超长条、超宽条）不至于把一列拉得过高或过扁 */
+    fun clamp(aspect: Float): Float = aspect.coerceIn(MIN_ASPECT, MAX_ASPECT)
+
     private val cache = ConcurrentHashMap<String, Float>()
 
     /** 已经量过的比例；没量过返回 null，调用方先用默认值占位 */
@@ -55,8 +58,7 @@ object ShelfCoverAspect {
         }
         // inJustDecodeBounds 时 decodeStream 本身就返回 null，成败只看 outWidth/outHeight
         if (options.outWidth <= 0 || options.outHeight <= 0) return null
-        val aspect = options.outWidth.toFloat() / options.outHeight
-        return aspect.coerceIn(MIN_ASPECT, MAX_ASPECT)
+        return clamp(options.outWidth.toFloat() / options.outHeight)
     }
 
     private fun openStream(context: Context, path: String): InputStream? {

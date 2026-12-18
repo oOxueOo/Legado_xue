@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,7 +41,10 @@ fun BookshelfStaggeredMediaItem(
     onLongClick: (BookshelfBookItem) -> Unit,
 ) {
     val coverPath = bookItem.display.getDisplayCover()
-    val coverAspect = rememberShelfCoverAspect(coverPath)
+    // 本地封面先按文件头给初值；网络封面读不到文件，等解码完由 onIntrinsicAspect 校正
+    val fileAspect = rememberShelfCoverAspect(coverPath)
+    var decodedAspect by remember(coverPath) { mutableStateOf<Float?>(null) }
+    val coverAspect = decodedAspect ?: fileAspect
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -56,6 +63,14 @@ fun BookshelfStaggeredMediaItem(
             contentDescription = bookItem.display.name,
             cornerRadius = AppDimens.shelfCoverCornerRadius,
             coverStyle = AppDimens.SHELF_COVER_STYLE_NONE,
+            onIntrinsicAspect = { raw ->
+                val clamped = ShelfCoverAspect.clamp(raw)
+                val current = decodedAspect
+                // 比例只做一次落定：差异小于 3% 不重排，避免解码尺寸微差把卡片来回抖
+                if (current == null || kotlin.math.abs(current - clamped) > 0.03f) {
+                    decodedAspect = clamped
+                }
+            },
         )
         Row(
             modifier = Modifier
