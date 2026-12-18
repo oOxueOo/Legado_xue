@@ -17,12 +17,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.AppBookCover
 
-/** 错落卡书名最多折 3 行；超出直接截断，不加省略号 */
-private const val STAGGERED_NAME_MAX_LINES = 3
+/** 错落卡书名：12sp / 行高 16sp，最多 2 行，超出加省略号（比普通书架小一档） */
+private const val STAGGERED_NAME_MAX_LINES = 2
+private const val STAGGERED_TITLE_TEXT_SIZE = 12
+private const val STAGGERED_TITLE_LINE_HEIGHT = 16
+
+/** 书名与封面的间距：错落卡收到 4dp，卡片更紧凑 */
+private val STAGGERED_NAME_GAP = 4.dp
 
 /**
  * 音频 / 视频的错落书架条目。
@@ -75,7 +81,7 @@ fun BookshelfStaggeredMediaItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = AppDimens.shelfGridNameSpacing),
+                .padding(top = STAGGERED_NAME_GAP),
             verticalAlignment = Alignment.Top,
         ) {
             Text(
@@ -84,11 +90,11 @@ fun BookshelfStaggeredMediaItem(
                     .weight(1f)
                     .padding(start = AppDimens.shelfTitleStartPadding),
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = SHELF_TITLE_TEXT_SIZE.sp,
-                lineHeight = SHELF_TITLE_LINE_HEIGHT.sp,
-                // 书名不省略：按宽度折行，最多 3 行；再长就截断，不加省略号
+                fontSize = STAGGERED_TITLE_TEXT_SIZE.sp,
+                lineHeight = STAGGERED_TITLE_LINE_HEIGHT.sp,
+                // 最多 2 行，超出加省略号：错落卡字号小、行数少，卡片高度才不被书名撑乱
                 maxLines = STAGGERED_NAME_MAX_LINES,
-                overflow = TextOverflow.Clip,
+                overflow = TextOverflow.Ellipsis,
             )
             BookshelfItemStatus(
                 modifier = Modifier.padding(start = AppDimens.shelfBadgeRowSpacing),
