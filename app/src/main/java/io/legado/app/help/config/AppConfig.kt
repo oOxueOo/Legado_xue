@@ -942,30 +942,15 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     val bookCoverShadow get() = appCtx.getPrefBoolean(PreferKey.bookCoverShadow, true)
 
-    /** 音频横版封面：0 关 / 1 网格一列 / 2 二列 / 3 三列，只影响内置「音频」组 */
-    var audioWideCover: Int
-        get() {
-            migrateWideCoverIfNeeded()
-            return appCtx.getPrefInt(PreferKey.audioWideCover, 0).coerceIn(0, 3)
-        }
-        set(value) = appCtx.putPrefInt(PreferKey.audioWideCover, value.coerceIn(0, 3))
+    /** 音频错落书架：开=封面按真实比例、两列高低错落铺满；关=跟随普通书架布局。只影响内置「音频」组 */
+    var audioStagger: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.audioStagger, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.audioStagger, value)
 
-    /** 视频横版封面：取值同音频，只影响内置「视频」组 */
-    var videoWideCover: Int
-        get() {
-            migrateWideCoverIfNeeded()
-            return appCtx.getPrefInt(PreferKey.videoWideCover, 0).coerceIn(0, 3)
-        }
-        set(value) = appCtx.putPrefInt(PreferKey.videoWideCover, value.coerceIn(0, 3))
-
-    /** 旧的音频视频共用开关只在升级后迁移一次：开 → 两组各「网格二列」，关 → 两组全关 */
-    private fun migrateWideCoverIfNeeded() {
-        if (appCtx.getPrefInt(PreferKey.audioWideCover, -1) >= 0) return
-        val legacy = appCtx.getPrefBoolean(PreferKey.mediaWideCover, false)
-        val value = if (legacy) 2 else 0
-        appCtx.putPrefInt(PreferKey.audioWideCover, value)
-        appCtx.putPrefInt(PreferKey.videoWideCover, value)
-    }
+    /** 视频错落书架：取值同音频，只影响内置「视频」组 */
+    var videoStagger: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.videoStagger, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.videoStagger, value)
 
 
     /** 书架封面「立体封面」档位：0 无 / 1 光影 / 2 折痕 / 3 书脊；默认 0（保持 1.3.4 的纯封面观感） */

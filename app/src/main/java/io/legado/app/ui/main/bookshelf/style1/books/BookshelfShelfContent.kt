@@ -9,6 +9,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -25,7 +29,7 @@ import io.legado.app.ui.main.bookshelf.compose.BookshelfBookItem
 import io.legado.app.ui.main.bookshelf.compose.BookshelfDisplayConfig
 import io.legado.app.ui.main.bookshelf.compose.BookshelfGridItem
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItem
-import io.legado.app.ui.main.bookshelf.compose.BookshelfWideMediaItem
+import io.legado.app.ui.main.bookshelf.compose.BookshelfStaggeredMediaItem
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.VerticalScrollbar
@@ -50,16 +54,15 @@ internal fun BookshelfShelfContent(
     onBookLongClick: (BookshelfBookItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 内置「音频」「视频」两组各自读自己的横版列数（0 关 / 1 一列 / 2 二列 / 3 三列）
-    val wideColumns = when (groupId) {
-        BookGroup.IdAudio -> displayConfig.audioWideCover
-        BookGroup.IdVideo -> displayConfig.videoWideCover
-        else -> 0
+    // 内置「音频」「视频」两组各自读自己的错落开关：
+    // 打开后固定两列、封面按真实比例铺满，不跟随全局布局与列表/紧凑切换
+    val staggered = when (groupId) {
+        BookGroup.IdAudio -> displayConfig.audioStagger
+        BookGroup.IdVideo -> displayConfig.videoStagger
+        else -> false
     }
-    val wideMedia = wideColumns > 0
-    if (wideMedia) {
-        // 音频 / 视频组：横卡列数跟随各自取值，不跟随全局布局与列表/紧凑切换
-        BookshelfGridContent(
+    if (staggered) {
+        BookshelfStaggeredContent(
             modifier = modifier,
             shelfItems = shelfItems,
             displayConfig = displayConfig,
@@ -69,8 +72,6 @@ internal fun BookshelfShelfContent(
             onScrollBackwardChange = onScrollBackwardChange,
             onBookClick = onBookClick,
             onBookLongClick = onBookLongClick,
-            columns = wideColumns,
-            wideMediaItems = true,
         )
     } else if (displayConfig.isGrid) {
         BookshelfGridContent(
@@ -89,7 +90,6 @@ internal fun BookshelfShelfContent(
             modifier = modifier,
             shelfItems = shelfItems,
             displayConfig = displayConfig,
-            wideMedia = false,
             bottomPaddingPx = bottomPaddingPx,
             scrollToTopTick = scrollToTopTick,
             immediateScrollToTopTick = immediateScrollToTopTick,
@@ -105,7 +105,6 @@ private fun BookshelfListContent(
     modifier: Modifier,
     shelfItems: List<BookshelfBookItem>,
     displayConfig: BookshelfDisplayConfig,
-    wideMedia: Boolean,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
     immediateScrollToTopTick: Int,
@@ -147,21 +146,12 @@ private fun BookshelfListContent(
             verticalArrangement = Arrangement.spacedBy(spacing.itemSpacing),
         ) {
             items(items = shelfItems, key = { it.key }) { bookItem ->
-                if (wideMedia && (bookItem.display.isAudio || bookItem.display.isVideo)) {
-                    BookshelfWideMediaItem(
-                        bookItem = bookItem,
-                        displayConfig = displayConfig,
-                        onClick = onBookClick,
-                        onLongClick = onBookLongClick,
-                    )
-                } else {
-                    BookshelfListItem(
-                        bookItem = bookItem,
-                        displayConfig = displayConfig,
-                        onClick = onBookClick,
-                        onLongClick = onBookLongClick,
-                    )
-                }
+                BookshelfListItem(
+                    bookItem = bookItem,
+                    displayConfig = displayConfig,
+                    onClick = onBookClick,
+                    onLongClick = onBookLongClick,
+                )
             }
         }
         if (displayConfig.fastScrollerEnabled) {
@@ -185,10 +175,6 @@ private fun BookshelfGridContent(
     onScrollBackwardChange: (Boolean) -> Unit,
     onBookClick: (BookshelfBookItem) -> Unit,
     onBookLongClick: (BookshelfBookItem) -> Unit,
-    /** 强制列数（音频 / 视频组固定两列）；为 null 时跟用户设置的宫格列数 */
-    columns: Int? = null,
-    /** 音视频条目改画横卡，其余条目仍走网格 */
-    wideMediaItems: Boolean = false,
 ) {
     val gridState = rememberLazyGridState()
     val spacing = rememberShelfSpacing(displayConfig.marginPx, bottomPaddingPx)
@@ -214,7 +200,7 @@ private fun BookshelfGridContent(
     }
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(columns ?: displayConfig.bookLayout.coerceAtLeast(2)),
+            columns = GridCells.Fixed(displayConfig.bookLayout.coerceAtLeast(2)),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -227,23 +213,12 @@ private fun BookshelfGridContent(
             verticalArrangement = Arrangement.spacedBy(rowSpacing),
         ) {
             items(items = shelfItems, key = { it.key }) { bookItem ->
-                if (wideMediaItems &&
-                    (bookItem.display.isAudio || bookItem.display.isVideo)
-                ) {
-                    BookshelfWideMediaItem(
-                        bookItem = bookItem,
-                        displayConfig = displayConfig,
-                        onClick = onBookClick,
-                        onLongClick = onBookLongClick,
-                    )
-                } else {
-                    BookshelfGridItem(
-                        bookItem = bookItem,
-                        displayConfig = displayConfig,
-                        onClick = onBookClick,
-                        onLongClick = onBookLongClick,
-                    )
-                }
+                BookshelfGridItem(
+                    bookItem = bookItem,
+                    displayConfig = displayConfig,
+                    onClick = onBookClick,
+                    onLongClick = onBookLongClick,
+                )
             }
         }
         if (displayConfig.fastScrollerEnabled) {
@@ -284,3 +259,77 @@ private data class ShelfSpacing(
     val topPadding: Dp,
     val bottomPadding: Dp,
 )
+
+/**
+ * 音频 / 视频的错落书架：固定两列瀑布流，封面按真实比例撑高。
+ *
+ * 与普通网格分开一份滚动状态：错落模式的行列口径（瀑布流）与宫格不同，
+ * 共用 state 会在切换开关时把位置算歪。快速滚动条用瀑布流自己的重载。
+ */
+@Composable
+private fun BookshelfStaggeredContent(
+    modifier: Modifier,
+    shelfItems: List<BookshelfBookItem>,
+    displayConfig: BookshelfDisplayConfig,
+    bottomPaddingPx: Int,
+    scrollToTopTick: Int,
+    immediateScrollToTopTick: Int,
+    onScrollBackwardChange: (Boolean) -> Unit,
+    onBookClick: (BookshelfBookItem) -> Unit,
+    onBookLongClick: (BookshelfBookItem) -> Unit,
+) {
+    val gridState = rememberLazyStaggeredGridState()
+    val spacing = rememberShelfSpacing(displayConfig.marginPx, bottomPaddingPx)
+    val scrollbarBottomInset = with(LocalDensity.current) { bottomPaddingPx.toDp() }
+    val canScrollBack by remember {
+        derivedStateOf {
+            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
+        }
+    }
+    LaunchedEffect(canScrollBack) {
+        onScrollBackwardChange(canScrollBack)
+    }
+    LaunchedEffect(immediateScrollToTopTick) {
+        if (immediateScrollToTopTick > 0) gridState.scrollToItem(0)
+    }
+    LaunchedEffect(scrollToTopTick) {
+        if (scrollToTopTick > 0) {
+            if (AppConfig.isEInkMode) gridState.scrollToItem(0)
+            else gridState.animateScrollToItem(0)
+        }
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(STAGGERED_COLUMNS),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = AppDimens.shelfContentHorizontalPadding + spacing.itemMargin,
+                top = spacing.topPadding,
+                end = AppDimens.shelfContentHorizontalPadding + spacing.itemMargin,
+                bottom = spacing.bottomPadding,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(spacing.itemSpacing),
+            verticalItemSpacing = spacing.itemSpacing,
+        ) {
+            items(items = shelfItems, key = { it.key }) { bookItem ->
+                BookshelfStaggeredMediaItem(
+                    bookItem = bookItem,
+                    displayConfig = displayConfig,
+                    onClick = onBookClick,
+                    onLongClick = onBookLongClick,
+                )
+            }
+        }
+        if (displayConfig.fastScrollerEnabled) {
+            VerticalScrollbar(
+                state = gridState,
+                bottomInset = scrollbarBottomInset,
+                modifier = Modifier.align(Alignment.CenterEnd)
+            )
+        }
+    }
+}
+
+/** 错落书架固定两列：列数不跟书架宫格设置走 */
+private const val STAGGERED_COLUMNS = 2

@@ -38,10 +38,10 @@ data class BookshelfDisplayConfig(
     val marginPx: Int,
     val fastScrollerEnabled: Boolean,
     val coverStyle: Int,
-    /** 音频横版封面：0 关 / 1 网格一列 / 2 二列 / 3 三列 */
-    val audioWideCover: Int = 0,
-    /** 视频横版封面：取值同音频 */
-    val videoWideCover: Int = 0,
+    /** 音频错落书架：开=封面按真实比例、两列高低错落铺满 */
+    val audioStagger: Boolean = false,
+    /** 视频错落书架：取值同音频 */
+    val videoStagger: Boolean = false,
 ) {
 
     /** 书籍是否网格布局（列数 ≥ 2） */
@@ -90,8 +90,8 @@ data class BookshelfDisplayConfig(
             marginPx = AppConfig.bookshelfMargin,
             fastScrollerEnabled = AppConfig.showBookshelfFastScroller,
             coverStyle = AppConfig.bookshelfCoverStyle,
-            audioWideCover = AppConfig.audioWideCover,
-            videoWideCover = AppConfig.videoWideCover,
+            audioStagger = AppConfig.audioStagger,
+            videoStagger = AppConfig.videoStagger,
         )
     }
 }

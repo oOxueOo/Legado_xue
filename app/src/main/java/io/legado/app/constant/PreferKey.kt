@@ -179,9 +179,8 @@ object PreferKey {
     const val useZhLayout = "useZhLayout"
     const val allowPunctAtLineStart = "allowPunctAtLineStart"
     const val punctHangIndent = "punctHangIndent"
-    const val mediaWideCover = "mediaWideCover" // 旧：音频视频共用开关，仅用于首次迁移
-    const val audioWideCover = "audioWideCover" // 0 关 / 1 网格一列 / 2 二列 / 3 三列
-    const val videoWideCover = "videoWideCover" // 同上，音频与视频各自独立
+    const val audioStagger = "audioStagger" // 音频错落书架：封面按真实比例、两列高低错落
+    const val videoStagger = "videoStagger" // 视频错落书架：取值同音频
     const val brightness = "brightness"
     const val nightBrightness = "nightBrightness"
     const val expandTextMenu = "expandTextMenu"

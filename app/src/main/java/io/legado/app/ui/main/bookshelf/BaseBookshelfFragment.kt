@@ -195,8 +195,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
             val coverStyles = resources.getStringArray(R.array.cover_style)
             val bookNameStyles = resources.getStringArray(R.array.book_name_style)
             val sortStyles = resources.getStringArray(R.array.bookshelf_sort_style)
-            // 音频 / 视频横版封面：关 / 网格一列 / 二列 / 三列
-            val wideCoverStyles = resources.getStringArray(R.array.wide_cover_style)
             // 弹窗显示顺序 → 存储值：书籍视图（列表 / 网格二~六 / 紧凑列表）
             val bookViewValues = intArrayOf(0, 2, 3, 4, 5, 6, 1)
             val folderViewValues = intArrayOf(0, 2, 3, 4, 5, 6)
@@ -245,22 +243,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
                         bindValueRow(llFolderView, tvFolderView, R.string.folder_view, folderViews, folderViewValues, { folderLayout }) { which ->
                             folderLayout = which
                         }
-                        // 音频 / 视频横版封面：各自独立取列数，选完立刻写回并刷新（不等「确定」）
-                        // 两行常驻，不随分组样式、文件夹模式显隐
-                        bindValueRow(
-                            llAudioWideCover, tvAudioWideCover, R.string.audio_wide_cover,
-                            wideCoverStyles, intArrayOf(0, 1, 2, 3), { AppConfig.audioWideCover }
-                        ) { which ->
-                            AppConfig.audioWideCover = which
-                            postEvent(EventBus.BOOKSHELF_REFRESH, "")
-                        }
-                        bindValueRow(
-                            llVideoWideCover, tvVideoWideCover, R.string.video_wide_cover,
-                            wideCoverStyles, intArrayOf(0, 1, 2, 3), { AppConfig.videoWideCover }
-                        ) { which ->
-                            AppConfig.videoWideCover = which
-                            postEvent(EventBus.BOOKSHELF_REFRESH, "")
-                        }
                         bindValueRow(llBookView, tvBookView, R.string.book_view, bookViews, bookViewValues, { bookLayout }) { which ->
                             bookLayout = which
                             // 书名只在网格视图有意义；紧凑列表只有 48dp 封面，立体封面强制「无」
@@ -289,6 +271,9 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
                         swShowWaitUpBooks.isChecked = AppConfig.showWaitUpCount
                         swShowBookshelfFastScroller.isChecked = AppConfig.showBookshelfFastScroller
                         swShowBookshelfTagBar.isChecked = AppConfig.showBookshelfTagBar
+                        // 音频 / 视频错落书架：两态开关，与「显示标签栏」同组
+                        swAudioStagger.isChecked = AppConfig.audioStagger
+                        swVideoStagger.isChecked = AppConfig.videoStagger
                         // 初始化"显示更多信息"相关开关状态
                         llShowMoreInfo.visibility = if (bookLayout == 0) View.VISIBLE else View.GONE
                         swShowMoreInfo.isChecked = AppConfig.showMoreInfoInList
@@ -393,6 +378,15 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
                     }
                     if (AppConfig.showBookshelfTagBar != swShowBookshelfTagBar.isChecked) {
                         AppConfig.showBookshelfTagBar = swShowBookshelfTagBar.isChecked
+                        postEvent(EventBus.BOOKSHELF_REFRESH, "")
+                    }
+                    // 错落开关：开=该组改两列瀑布流，关=回到普通书架布局，改完立刻刷新
+                    if (AppConfig.audioStagger != swAudioStagger.isChecked) {
+                        AppConfig.audioStagger = swAudioStagger.isChecked
+                        postEvent(EventBus.BOOKSHELF_REFRESH, "")
+                    }
+                    if (AppConfig.videoStagger != swVideoStagger.isChecked) {
+                        AppConfig.videoStagger = swVideoStagger.isChecked
                         postEvent(EventBus.BOOKSHELF_REFRESH, "")
                     }
                     // 立体封面档位：只影响封面绘制，不改条目尺寸，刷新一次即可
