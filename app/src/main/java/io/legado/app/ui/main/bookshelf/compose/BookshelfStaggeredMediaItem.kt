@@ -79,7 +79,7 @@ fun BookshelfStaggeredMediaItem(
     var decodedAspect by remember(coverPath) { mutableStateOf<Float?>(null) }
     val coverAspect = decodedAspect ?: fileAspect
     val surface = MaterialTheme.colorScheme.onSurface
-    val panelFill = remember(surface) { surface.copy(alpha = 0.02f) }
+    val panelFill = remember(surface) { surface.copy(alpha = 0.04f) }
     val accent = MaterialTheme.colorScheme.primary
     val accentText = MaterialTheme.colorScheme.onPrimary
     val density = LocalDensity.current
@@ -181,7 +181,7 @@ fun BookshelfStaggeredMediaItem(
                 }
             }
         }
-        // 书名区：随一行 / 两行自适应高度；保留 2% 浅蒙版，无描边；
+        // 书名区：随一行 / 两行自适应高度；保留 4% 浅蒙版，无描边；
         // 上两角直角紧贴封面底部（不向上遮挡封面），下两角 8dp 圆角，宽度随封面动态一致
         Box(
             modifier = Modifier
