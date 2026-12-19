@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
 import android.widget.SeekBar
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.viewModels
@@ -93,7 +94,6 @@ class AudioPlayActivity :
     private var coverInited = false
     private var coverRatio = DEFAULT_COVER_RATIO
     private var playMode = AudioPlay.PlayMode.LIST_END_STOP
-    private var playModeFirst = true
     private var lyricOn = false
     private var oldLyric: String? = null
     private var menuCustomBtn: MenuItem? = null
@@ -134,6 +134,7 @@ class AudioPlayActivity :
             }
             val lyric = AudioPlay.durChapter?.getVariable("lyric")?.takeIf { it.isNotBlank() }
             upLyric(lyric ?: AudioPlay.durLyric)
+            binding.root.post { applyCoverFrame(coverRatio) }
         }
         viewModel.coverData.observe(this) {
             upCover(it)
@@ -147,10 +148,11 @@ class AudioPlayActivity :
         binding.root.post { applyCoverFrame(coverRatio) }
     }
 
-    /** 书名单独一行放在顶栏下方，字号缩 20%（20sp→16sp），跑马灯滚动 */
+    /** 书名单独一行放在顶栏下方，用小一号的 15sp，跑马灯滚动 */
     private fun setupTitleBar() {
+        binding.titleBar.toolbar.popupTheme = R.style.AudioPlayPopupTheme
         binding.tvAudioTitle?.apply {
-            textSize = 16f
+            textSize = 15f
             ellipsize = TextUtils.TruncateAt.MARQUEE
             marqueeRepeatLimit = -1
             isSelected = true
@@ -212,7 +214,7 @@ class AudioPlayActivity :
             }
             R.id.menu_timer -> showTimerDialog()
             R.id.menu_speed -> speedControlDialog.show()
-            R.id.menu_play_mode -> AudioPlay.changePlayMode()
+            R.id.menu_play_mode -> onPlayModeButtonClick()
 
             R.id.menu_login -> AudioPlay.bookSource?.let {
                 startActivity<SourceLoginActivity> {
@@ -293,11 +295,6 @@ class AudioPlayActivity :
         observeEventSticky<AudioPlay.PlayMode>(EventBus.PLAY_MODE_CHANGED) {
             playMode = it
             updatePlayModeIcon()
-            if (playModeFirst) {
-                playModeFirst = false
-            } else {
-                showPlayModeBubble(it)
-            }
         }
         binding.playerProgress.setOnSeekBarChangeListener(object : SeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -328,7 +325,7 @@ class AudioPlayActivity :
 
     private fun initListener() {
         binding.ivPlayMode?.setOnClickListener {
-            AudioPlay.changePlayMode()
+            onPlayModeButtonClick()
         }
         binding.fabPlayStop.setOnClickListener {
             playButton()
@@ -390,6 +387,14 @@ class AudioPlayActivity :
             }
         }
         return binding.ivPlayMode
+    }
+
+    /** 只有用户主动点播放模式按钮才弹一次文字提示，切书/恢复状态不弹 */
+    private fun onPlayModeButtonClick() {
+        AudioPlay.changePlayMode()
+        playMode = AudioPlay.playMode
+        updatePlayModeIcon()
+        showPlayModeBubble(playMode)
     }
 
     /** 播放模式切换后在按钮正下方浮出胶囊提示，约 1.5 秒淡出 */
@@ -473,7 +478,7 @@ class AudioPlayActivity :
         // 横竖屏封面控件类型不同（ShapeableImageView / CircleImageView），
         // ViewBinding 合并后 ivCover 的类型是 View，这里显式按 ImageView 使用
         val coverView = binding.ivCover as ImageView
-        BookCover.load(this, path, sourceOrigin = sourceOrigin) {
+        BookCover.load(this, path, sourceOrigin = sourceOrigin, centerCrop = false) {
             BookCover.loadBlur(this, path, sourceOrigin = sourceOrigin)
                 .into(binding.ivBg)
         }.into(coverView)
@@ -489,44 +494,63 @@ class AudioPlayActivity :
     }
 
     /**
-     * 照听书X：封面框按原图真实高宽比动态伸缩，不裁切、不变形。
-     * 可用宽度内按宽度撑满算高度；超过可用高度就把高度封顶、按比例缩窄宽度，
-     * 并在书名与章节行之间垂直居中偏下摆放。横版图框变扁、竖版图框变长。
+     * 参考听书X：先划一块统一封面边界（最大 300×420dp，居中），
+     * 封面按原图真实高宽比 fit 进边界并水平+垂直居中，不裁切、不变形。
+     * 竖版常见 3:4 约占 300×400dp，横版 16:9 约占 300×169dp，超长竖版触高后缩宽居中。
      */
     private fun applyCoverFrame(ratio: Float) {
+        if (ratio <= 0f) return
         val root = binding.root
         val title = binding.tvAudioTitle ?: return
         val chapterRow = binding.llChapterRow ?: return
-        if (root.width <= 0 || chapterRow.top <= title.bottom) return
-        val cover = binding.ivCover
-        val lp = cover.layoutParams as? ConstraintLayout.LayoutParams ?: return
-        val availW = root.width - lp.marginStart - lp.marginEnd
-        val availH = chapterRow.top - title.bottom - lp.topMargin - lp.bottomMargin
-        if (availW <= 0 || availH <= 0 || ratio <= 0f) return
-        val byWidth = availW * ratio
-        val targetW: Int
-        val targetH: Int
-        if (byWidth <= availH) {
-            targetW = availW
-            targetH = byWidth.toInt()
-        } else {
-            targetH = availH
-            targetW = (availH / ratio).toInt()
+        val box = binding.flCoverBox ?: return
+        val wrap = binding.clCoverWrap ?: return
+        if (root.width <= 0 || title.height <= 0) return
+        val boxLp = box.layoutParams as? ConstraintLayout.LayoutParams ?: return
+        val wrapLp = wrap.layoutParams as? FrameLayout.LayoutParams ?: return
+        val titleLp = title.layoutParams as? ConstraintLayout.LayoutParams
+        val availW = root.width - 60.dpToPx()
+        if (availW <= 0) return
+        val gapTitle = titleLp?.bottomMargin ?: 0
+        val gapChapter = boxLp.bottomMargin
+        val availH = chapterRow.top - binding.titleBar.bottom -
+            title.height - gapTitle - gapChapter
+        if (availH <= 0) return
+        val maxW = 300.dpToPx()
+        val maxH = 420.dpToPx()
+        var boundW = minOf(maxW, availW)
+        var boundH = minOf(maxH, availH, (boundW.toFloat() * maxH / maxW).toInt())
+        boundW = minOf(boundW, (boundH.toFloat() * maxW / maxH).toInt())
+        if (boundW <= 0 || boundH <= 0) return
+        if (boxLp.width != boundW || boxLp.height != boundH) {
+            boxLp.width = boundW
+            boxLp.height = boundH
+            boxLp.horizontalBias = 0.5f
+            box.layoutParams = boxLp
         }
-        if (lp.width == targetW && lp.height == targetH) return
-        lp.width = targetW
-        lp.height = targetH
-        lp.dimensionRatio = null
-        lp.horizontalBias = 0.5f
-        lp.verticalBias = COVER_VERTICAL_BIAS
-        cover.layoutParams = lp
+        val byWidth = boundW * ratio
+        val coverW: Int
+        val coverH: Int
+        if (byWidth <= boundH) {
+            coverW = boundW
+            coverH = byWidth.toInt()
+        } else {
+            coverH = boundH
+            coverW = (boundH / ratio).toInt()
+        }
+        if (coverW <= 0 || coverH <= 0) return
+        if (wrapLp.width != coverW || wrapLp.height != coverH) {
+            wrapLp.width = coverW
+            wrapLp.height = coverH
+            wrapLp.gravity = Gravity.CENTER
+            wrap.layoutParams = wrapLp
+        }
     }
 
     companion object {
         /** 未测到比例前先按竖版 4:3（高/宽）占位，同听书X */
         private const val DEFAULT_COVER_RATIO = 4f / 3f
         private const val RATIO_TOLERANCE = 0.01f
-        private const val COVER_VERTICAL_BIAS = 0.65f
     }
 
     override fun upLyric(lyric: String?) {

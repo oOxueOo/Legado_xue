@@ -3,8 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="28dp"
-    android:paddingEnd="28dp">
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp">
 
     <LinearLayout
         android:id="@+id/ll_speed_card"
@@ -12,10 +12,10 @@
         android:layout_height="wrap_content"
         android:background="@drawable/bg_audio_card"
         android:orientation="vertical"
-        android:paddingStart="20dp"
+        android:paddingStart="18dp"
         android:paddingTop="18dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="18dp">
+        android:paddingEnd="18dp"
+        android:paddingBottom="14dp">
 
         <TextView
             android:id="@+id/tv_speed_title"
@@ -30,16 +30,16 @@
             android:id="@+id/tv_speed_value"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:gravity="center"
             android:textSize="14sp"
             tools:text="播放速度: 1.00 x" />
 
-        <io.legado.app.lib.theme.view.ThemeSeekBar
-            android:id="@+id/seek_bar"
+        <io.legado.app.ui.book.audio.AudioSpeedView
+            android:id="@+id/speed_view"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" />
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp" />
 
     </LinearLayout>
 

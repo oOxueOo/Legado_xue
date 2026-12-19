@@ -19,7 +19,7 @@
 
     <item
         android:id="@+id/menu_timer"
-        android:icon="@drawable/ic_audio_timer"
+        android:icon="@drawable/ic_timer_black_24dp"
         android:title="@string/set_timer"
         app:showAsAction="always" />
 
@@ -41,25 +41,20 @@
         android:title="@string/offline_cache"
         app:showAsAction="always" />
 
+    <!-- 更多菜单按标题文字从短到长排列（同长度保持原顺序） -->
     <item
         android:id="@+id/menu_login"
         android:title="@string/login"
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/menu_copy_audio_url"
-        android:title="@string/copy_play_url"
+        android:id="@+id/menu_log"
+        android:title="@string/log"
         app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_edit_source"
         android:title="@string/edit_book_source"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_wake_lock"
-        android:title="@string/audio_play_wake_lock"
-        android:checkable="true"
         app:showAsAction="never" />
 
     <item
@@ -74,8 +69,14 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/menu_log"
-        android:title="@string/log"
+        android:id="@+id/menu_wake_lock"
+        android:title="@string/audio_play_wake_lock"
+        android:checkable="true"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_copy_audio_url"
+        android:title="@string/copy_play_url"
         app:showAsAction="never" />
 
 </menu>

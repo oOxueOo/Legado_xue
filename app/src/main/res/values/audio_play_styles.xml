@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 播放页顶栏「更多」菜单：与倍速/定时弹窗统一的深棕半透明圆角卡片 -->
+    <style name="AudioPlayPopupTheme" parent="ThemeOverlay.AppCompat.Dark">
+        <item name="android:popupBackground">@drawable/bg_audio_popup_menu</item>
+        <item name="android:popupMenuStyle">@style/AudioPlayPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/AudioPlayPopupMenu</item>
+        <item name="android:itemTextAppearance">@style/AudioPlayMenuItemText</item>
+        <item name="android:textColorPrimary">@color/md_white_1000</item>
+        <item name="android:textColorSecondary">@color/md_white_1000</item>
+        <item name="colorControlNormal">#E6D9C4</item>
+        <item name="colorControlActivated">#DDA96E</item>
+    </style>
+
+    <style name="AudioPlayPopupMenu" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_audio_popup_menu</item>
+    </style>
+
+    <style name="AudioPlayMenuItemText" parent="@android:style/TextAppearance.Widget.IconMenu.Item">
+        <item name="android:textColor">#F7F2E8</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+</resources>

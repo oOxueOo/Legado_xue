@@ -38,79 +38,95 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
-        android:layout_marginTop="14dp"
         android:layout_marginEnd="16dp"
+        android:layout_marginBottom="10dp"
         android:ellipsize="marquee"
         android:marqueeRepeatLimit="marquee_forever"
         android:scrollHorizontally="true"
         android:singleLine="true"
         android:textColor="@color/md_white_1000"
-        android:textSize="16sp"
+        android:textSize="15sp"
+        app:layout_constraintBottom_toTopOf="@id/fl_cover_box"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_bar"
         tools:text="鬼吹灯·牛大声演播·精绝古城" />
 
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/iv_cover"
+    <!-- 封面边界：最大 300×420dp，封面按原图比例放进来并水平垂直居中；书名紧贴边界上方 -->
+    <FrameLayout
+        android:id="@+id/fl_cover_box"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginStart="4dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginEnd="4dp"
-        android:contentDescription="@string/img_cover"
-        android:scaleType="centerCrop"
+        android:layout_marginBottom="16dp"
         app:layout_constraintBottom_toTopOf="@id/ll_chapter_row"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tv_audio_title"
-        app:layout_constraintVertical_bias="0.65"
-        app:shapeAppearanceOverlay="@style/AudioCoverShape"
-        tools:src="@drawable/image_rss_article" />
+        app:layout_constraintStart_toStartOf="parent">
 
-    <TextView
-        android:id="@+id/tv_speed_badge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="16dp"
-        android:background="@drawable/bg_audio_badge"
-        android:paddingStart="8dp"
-        android:paddingTop="3dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="3dp"
-        android:textColor="@color/md_white_1000"
-        android:textSize="12sp"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="@id/iv_cover"
-        app:layout_constraintTop_toTopOf="@id/iv_cover"
-        tools:text="1.2X"
-        tools:visibility="visible" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/cl_cover_wrap"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_gravity="center">
 
-    <TextView
-        android:id="@+id/tv_timer_badge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="16dp"
-        android:background="@drawable/bg_audio_badge"
-        android:paddingStart="8dp"
-        android:paddingTop="3dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="3dp"
-        android:textColor="@color/md_white_1000"
-        android:textSize="12sp"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="@id/iv_cover"
-        app:layout_constraintTop_toTopOf="@id/iv_cover"
-        tools:text="28m"
-        tools:visibility="visible" />
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/iv_cover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/img_cover"
+                android:scaleType="fitCenter"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:shapeAppearanceOverlay="@style/AudioCoverShape"
+                tools:src="@drawable/image_rss_article" />
+
+            <TextView
+                android:id="@+id/tv_speed_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_audio_badge"
+                android:paddingStart="8dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="3dp"
+                android:textColor="@color/md_white_1000"
+                android:textSize="12sp"
+                android:visibility="gone"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                tools:text="1.2X"
+                tools:visibility="visible" />
+
+            <TextView
+                android:id="@+id/tv_timer_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginEnd="16dp"
+                android:background="@drawable/bg_audio_badge"
+                android:paddingStart="8dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="3dp"
+                android:textColor="@color/md_white_1000"
+                android:textSize="12sp"
+                android:visibility="gone"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                tools:text="28m"
+                tools:visibility="visible" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </FrameLayout>
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/ll_chapter_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
+        android:layout_marginBottom="20dp"
         app:layout_constraintBottom_toTopOf="@id/ll_play_menu">
 
         <io.legado.app.ui.widget.image.ImageButton
@@ -143,11 +159,6 @@
             app:layout_constraintEnd_toStartOf="@id/iv_skip_next"
             app:layout_constraintStart_toEndOf="@id/iv_skip_previous"
             app:layout_constraintTop_toTopOf="parent">
-
-            <!-- 左侧占位与右侧 24dp 箭头等宽，让章节名文字本身居中，箭头紧跟字后 -->
-            <Space
-                android:layout_width="28dp"
-                android:layout_height="1dp" />
 
             <TextView
                 android:id="@+id/tv_sub_title"

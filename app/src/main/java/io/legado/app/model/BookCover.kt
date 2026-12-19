@@ -151,11 +151,12 @@ object BookCover {
         path: String?,
         loadOnlyWifi: Boolean = false,
         sourceOrigin: String? = null,
+        centerCrop: Boolean = true,
         onLoadFinish: (() -> Unit)? = null,
     ): RequestBuilder<Drawable> {
         if (AppConfig.useDefaultCover) {
             return ImageLoader.load(context, defaultDrawable)
-                .centerCrop()
+                .let { if (centerCrop) it.centerCrop() else it }
         }
         var options = RequestOptions().set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
         if (sourceOrigin != null) {
@@ -187,9 +188,11 @@ object BookCover {
                 }
             })
         }
-        return builder.placeholder(defaultDrawable)
+        builder = builder.placeholder(defaultDrawable)
             .error(defaultDrawable)
-            .centerCrop()
+        // 播放页封面框与原图同比例，不能再让 Glide 按旧占位尺寸预裁剪，否则二次裁剪会显示不全
+        if (centerCrop) builder = builder.centerCrop()
+        return builder
     }
 
     /**
