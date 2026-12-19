@@ -1,8 +1,11 @@
 package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -18,11 +21,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
 import android.widget.SeekBar
+import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.viewModels
-import androidx.appcompat.widget.PopupMenu
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
@@ -110,6 +115,7 @@ class AudioPlayActivity :
     private var menuCustomBtn: MenuItem? = null
     private var optionsMenu: Menu? = null
     private var playModeBubble: PopupWindow? = null
+    private var moreMenuPopup: PopupWindow? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var bubbleDismissTask: Runnable? = null
     private var lastDurTimeProgress = Int.MIN_VALUE
@@ -180,8 +186,8 @@ class AudioPlayActivity :
 
     /** 竖屏书名 15sp、最多两行居中，不跑马灯；横屏旧布局不变 */
     private fun setupTitleBar() {
-        // 三点更多菜单由 showMoreMenu() 用 AudioPlayPopupTheme 的独立 PopupMenu 弹出，
-        // 不再依赖 Toolbar 运行时改 popupTheme（ActionMenuPresenter 已建立时不会重建）
+        // 三点更多菜单由 showMoreMenu() 自绘深棕 PopupWindow 弹出，
+        // 不再依赖 Toolbar/PopupMenu 的主题弹窗样式（实机中 popupBackground 覆盖不生效）
         setSupportActionBar(binding.titleBar.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.titleBar.refreshTopBarContentColor()
@@ -289,34 +295,120 @@ class AudioPlayActivity :
     private fun shouldShowLoginMenu(): Boolean =
         AudioPlay.bookSource?.let { !it.loginUrl.isNullOrBlank() || it.isLoginUiV2() } ?: false
 
-    /** 用带深棕弹窗主题的上下文直接弹独立 PopupMenu，确保底色/文字/勾选均由我们控制 */
+    /**
+     * 播放页「更多」菜单：自己用 PopupWindow 画深棕圆角卡片，不再依赖 AppCompat PopupMenu 的
+     * popupMenuStyle / popupBackground 主题继承（实机里主题背景没覆盖到系统弹窗，仍是浅灰底）。
+     */
     private fun showMoreMenu() {
         val toolbar = binding.titleBar.toolbar
-        val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: toolbar
-        val popup = PopupMenu(
-            ContextThemeWrapper(this, R.style.AudioPlayPopupTheme),
-            anchor,
-            Gravity.END,
+        val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: return
+        dismissMoreMenu()
+        val rowHeight = 52.dpToPx()
+        val edgePadding = 20.dpToPx()
+        val textColor = 0xFFF7F2E8.toInt()
+        val checkedColor = 0xFFDDA96E.toInt()
+        val uncheckedColor = 0xFFE6D9C4.toInt()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8.dpToPx(), 0, 8.dpToPx())
+            background = ContextCompat.getDrawable(this@AudioPlayActivity, R.drawable.bg_audio_popup_menu)
+        }
+        fun addRow(
+            itemId: Int,
+            titleRes: Int,
+            checkable: Boolean = false,
+            checked: Boolean = false,
+        ) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(edgePadding, 0, edgePadding, 0)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    rowHeight,
+                )
+            }
+            row.addView(TextView(this@AudioPlayActivity).apply {
+                text = getString(titleRes)
+                textSize = 16f
+                setTextColor(textColor)
+                includeFontPadding = false
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f,
+                )
+            })
+            if (checkable) {
+                row.addView(CheckBox(this@AudioPlayActivity).apply {
+                    isChecked = checked
+                    isClickable = false
+                    isFocusable = false
+                    buttonTintList = ColorStateList(
+                        arrayOf(
+                            intArrayOf(android.R.attr.state_checked),
+                            intArrayOf(-android.R.attr.state_checked),
+                        ),
+                        intArrayOf(checkedColor, uncheckedColor),
+                    )
+                    layoutParams = LinearLayout.LayoutParams(22.dpToPx(), 22.dpToPx()).apply {
+                        marginStart = 12.dpToPx()
+                    }
+                })
+            }
+            row.setOnClickListener {
+                dismissMoreMenu()
+                handleMenuAction(itemId)
+            }
+            content.addView(row)
+        }
+        if (shouldShowLoginMenu()) addRow(R.id.menu_login, R.string.login)
+        addRow(R.id.menu_log, R.string.log)
+        addRow(R.id.menu_edit_source, R.string.edit_book_source)
+        addRow(R.id.menu_skip_credits, R.string.skip_book_credits)
+        addRow(R.id.menu_copy_audio_url, R.string.copy_play_url)
+        addRow(
+            R.id.menu_audio_play_cache,
+            R.string.audio_play_cache,
+            checkable = true,
+            checked = AppConfig.audioPlayCacheEnabled,
         )
-        popup.menuInflater.inflate(R.menu.audio_play_more, popup.menu)
-        popup.menu.apply {
-            findItem(R.id.menu_login)?.isVisible = shouldShowLoginMenu()
-            findItem(R.id.menu_audio_play_cache)?.isChecked = AppConfig.audioPlayCacheEnabled
-            findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
+        addRow(
+            R.id.menu_wake_lock,
+            R.string.audio_play_wake_lock,
+            checkable = true,
+            checked = AppConfig.audioPlayUseWakeLock,
+        )
+        val popup = PopupWindow(
+            content,
+            248.dpToPx(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true,
+        ).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            elevation = 8.dpToPx().toFloat()
         }
-        popup.setOnMenuItemClickListener { item ->
-            onCompatOptionsItemSelected(item)
-            true
-        }
-        popup.show()
+        moreMenuPopup = popup
+        popup.showAsDropDown(anchor, 0, 4.dpToPx(), Gravity.END or Gravity.TOP)
+    }
+
+    private fun dismissMoreMenu() {
+        runCatching { moreMenuPopup?.dismiss() }
+        moreMenuPopup = null
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_more -> {
-                showMoreMenu()
-                return true
-            }
+        if (handleMenuAction(item.itemId)) return true
+        return super.onCompatOptionsItemSelected(item)
+    }
+
+    /** 顶栏动作与「更多」菜单共用的动作分发；返回 true 表示已处理 */
+    private fun handleMenuAction(itemId: Int): Boolean {
+        when (itemId) {
+            R.id.menu_more -> showMoreMenu()
             R.id.menu_custom_btn -> {
                 AudioPlay.bookSource?.let { source ->
                     AudioPlay.book?.let { book ->
@@ -377,8 +469,9 @@ class AudioPlayActivity :
             }
 
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
+            else -> return false
         }
-        return super.onCompatOptionsItemSelected(item)
+        return true
     }
 
     private fun showTimerDialog() {
@@ -604,7 +697,13 @@ class AudioPlayActivity :
             return
         }
         val cachedRatio = AudioCoverAspect.get(path)
-        coverRatio = cachedRatio ?: 0f
+        // 先用已知比例/默认 2:3 撑开封面框：wrap 若保持 0x0，Glide 的 ViewTarget 会一直等
+        // 控件完成布局，请求不结束、onResourceReady 永远不回调，封面和模糊背景就都出不来
+        coverRatio = cachedRatio ?: DEFAULT_COVER_RATIO
+        applyCoverFrame(coverRatio)
+        binding.root.post {
+            if (lastCoverPath == path) applyCoverFrame(coverRatio)
+        }
         coverView.animate().cancel()
         // 封面始终可见：Glide 自带默认占位/失败图，绝不再把 alpha 置 0 等布局回调，
         // 否则回调链路一断封面就彻底消失
@@ -867,6 +966,7 @@ class AudioPlayActivity :
         // 先摘掉可能持有弹窗/Activity 引用的延时任务，再分别收尾，避免前一项异常导致后面的泄漏
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { dismissPlayModeBubble() }
+        runCatching { dismissMoreMenu() }
         runCatching { audioTimerDialog.dismiss() }
         runCatching { speedControlDialog.dismiss() }
         if (AudioPlay.status != Status.PLAY) {
