@@ -2344,4 +2344,10 @@
     <string name="rr_page_chapter_n">第 %1$d 話</string>
     <string name="audio_stagger">音訊錯落</string>
     <string name="video_stagger">影片錯落</string>
+    <string name="play_mode_sequential">順序播放</string>
+    <string name="play_mode_single_loop">單曲循環</string>
+    <string name="play_mode_random">隨機播放</string>
+    <string name="play_mode_list_loop">列表循環</string>
+    <string name="timer_minutes">%d 分鐘</string>
+    <string name="audio_speed_title">播放速度</string>
 </resources>

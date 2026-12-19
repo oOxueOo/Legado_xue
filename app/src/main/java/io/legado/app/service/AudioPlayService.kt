@@ -141,7 +141,11 @@ class AudioPlayService : BaseService(),
         initMediaSession()
         initBroadcastReceiver()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
-        doDs()
+        // 上一次停在没开着播时就定好的定时（timeMinute>0）要继续倒计时；
+        // 没开定时（<=0）时绝不能起协程，否则会被每分钟减成负数
+        if (timeMinute > 0) {
+            doDs()
+        }
         execute {
             ImageLoader
                 .loadBitmap(this@AudioPlayService, AudioPlay.book?.let { BookCover.getDisplayCover(it) })
@@ -166,7 +170,7 @@ class AudioPlayService : BaseService(),
                     AudioPlay.markReadStart()
                     position = when (action) {
                         IntentAction.playNew -> 0
-                        else -> AudioPlay.book?.durChapterPos ?: 0
+                        else -> AudioPlay.durChapterPos
                     }
                     url = AudioPlay.durPlayUrl
                     if (playSpeed != 1f) {
@@ -178,7 +182,10 @@ class AudioPlayService : BaseService(),
 
                 IntentAction.stopPlay -> {
                     AudioPlay.flushReadTime()
-                    AudioPlay.savePositionNow(exoPlayer.currentPosition.toInt())
+                    // 切章时的 stop 不落进度：否则会把旧章末尾位置写进新章
+                    if (intent?.getBooleanExtra("savePosition", true) ?: true) {
+                        AudioPlay.savePositionNow(exoPlayer.currentPosition.toInt())
+                    }
                     exoPlayer.stop()
                     upPlayProgressJob?.cancel()
                     AudioPlay.status = Status.STOP
@@ -203,6 +210,7 @@ class AudioPlayService : BaseService(),
                     AudioPlay.flushReadTime()
                     AudioPlay.savePositionNow(exoPlayer.currentPosition.toInt())
                     pause = true
+                    resetTimer()
                     stopSelf()
                 }
             }
@@ -222,6 +230,7 @@ class AudioPlayService : BaseService(),
             wifiLock?.release()
         }
         isRun = false
+        resetTimer()
         abandonFocus()
         exoPlayer.release()
         mediaSessionCompat.release()
@@ -428,9 +437,8 @@ class AudioPlayService : BaseService(),
             }
 
             Player.STATE_ENDED -> {
-                // 结束
+                // 结束：不再把旧章末尾时长写进进度，否则 next() 后会被 stopPlay 回写成新章起点
                 upPlayProgressJob?.cancel()
-                AudioPlay.playPositionChanged(validDurationMs())
                 AudioPlay.next()
             }
         }
@@ -462,10 +470,10 @@ class AudioPlayService : BaseService(),
     }
 
     private fun setTimer(minute: Int) {
-        timeMinute = minute
+        timeMinute = minute.coerceAtLeast(0)
         // 关闭定时（0 分钟）时要真正停掉倒计时协程：
         // 否则旧协程会每分钟把 timeMinute 递减成负数，永远等不到归零
-        if (minute <= 0) {
+        if (timeMinute <= 0) {
             dsJob?.cancel()
             dsJob = null
             postEvent(EventBus.AUDIO_DS, 0)
@@ -476,11 +484,12 @@ class AudioPlayService : BaseService(),
     }
 
     private fun addTimer() {
-        if (timeMinute == 180) {
-            timeMinute = 0
+        // 没开定时时 timeMinute 必须按 0 垫底，不能被历史负数拖成“点了没反应”
+        val base = timeMinute.coerceAtLeast(0)
+        timeMinute = if (base >= 180) {
+            0
         } else {
-            timeMinute += 10
-            if (timeMinute > 180) timeMinute = 180
+            (base + 10).coerceAtMost(180)
         }
         if (timeMinute <= 0) {
             // 循环到 0 等同于关闭定时，必须停掉倒计时协程
@@ -497,6 +506,12 @@ class AudioPlayService : BaseService(),
      * 定时
      */
     private fun doDs() {
+        if (timeMinute <= 0) {
+            dsJob?.cancel()
+            dsJob = null
+            postEvent(EventBus.AUDIO_DS, 0)
+            return
+        }
         postEvent(EventBus.AUDIO_DS, timeMinute)
         upAudioPlayNotification()
         dsJob?.cancel()
@@ -504,18 +519,29 @@ class AudioPlayService : BaseService(),
             while (isActive) {
                 delay(60000)
                 if (!pause) {
-                    if (timeMinute >= 0) {
+                    if (timeMinute > 0) {
                         timeMinute--
                     }
-                    if (timeMinute == 0) {
+                    if (timeMinute <= 0) {
+                        timeMinute = 0
                         AudioPlay.stop()
-                        postEvent(EventBus.AUDIO_DS, timeMinute)
+                        postEvent(EventBus.AUDIO_DS, 0)
                         break
                     }
                 }
                 postEvent(EventBus.AUDIO_DS, timeMinute)
                 upAudioPlayNotification()
             }
+        }
+    }
+
+    /** 取消倒计时并清零（停止播放/服务销毁时避免旧定时残留到下次） */
+    private fun resetTimer() {
+        dsJob?.cancel()
+        dsJob = null
+        if (timeMinute != 0) {
+            timeMinute = 0
+            postEvent(EventBus.AUDIO_DS, 0)
         }
     }
 
@@ -706,7 +732,7 @@ class AudioPlayService : BaseService(),
     private fun createNotification(): NotificationCompat.Builder {
         var nTitle: String = when {
             pause -> getString(R.string.audio_pause)
-            timeMinute in 1..60 -> getString(
+            timeMinute > 0 -> getString(
                 R.string.playing_timer,
                 timeMinute
             )

@@ -18,6 +18,24 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/menu_timer"
+        android:icon="@drawable/ic_timer_black_24dp"
+        android:title="@string/set_timer"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/menu_play_mode"
+        android:icon="@drawable/ic_play_mode_list_end_stop"
+        android:title="@string/play_mode"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/menu_speed"
+        android:icon="@drawable/ic_speed_control"
+        android:title="@string/speed_control"
+        app:showAsAction="always" />
+
+    <item
         android:id="@+id/menu_audio_cache"
         android:icon="@drawable/ic_download"
         android:title="@string/offline_cache"

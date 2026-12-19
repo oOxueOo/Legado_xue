@@ -105,7 +105,7 @@ object AudioPlay : CoroutineScope by MainScope() {
             chapterSize
         }
         if (durChapterIndex != book.durChapterIndex) {
-            stopPlay()
+            stopPlay(savePosition = false)
             durChapterIndex = book.durChapterIndex
             durChapterPos = book.durChapterPos
             durPlayUrl = ""
@@ -411,7 +411,7 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun skipTo(index: Int) {
         Coroutine.async {
-            stopPlay()
+            stopPlay(savePosition = false)
             if (index in 0..<simulatedChapterSize) {
                 durChapterIndex = index
                 durChapterPos = 0
@@ -428,7 +428,7 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun prev() {
         Coroutine.async {
-            stopPlay()
+            stopPlay(savePosition = false)
             if (durChapterIndex > 0) {
                 durChapterIndex -= 1
                 durChapterPos = 0
@@ -445,7 +445,7 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun prevChapter() {
         Coroutine.async {
-            stopPlay()
+            stopPlay(savePosition = false)
             flushReadTime()
             if (durChapterIndex > 0) {
                 durChapterIndex -= 1
@@ -464,7 +464,7 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun nextChapter() {
         Coroutine.async {
-            stopPlay()
+            stopPlay(savePosition = false)
             flushReadTime()
             if (durChapterIndex + 1 < simulatedChapterSize) {
                 durChapterIndex += 1
@@ -481,7 +481,7 @@ object AudioPlay : CoroutineScope by MainScope() {
      * 播放下一章
      */
     fun next() {
-        stopPlay()
+        stopPlay(savePosition = false)
         flushReadTime()
         when (playMode) {
             PlayMode.LIST_END_STOP -> {
@@ -551,10 +551,11 @@ object AudioPlay : CoroutineScope by MainScope() {
     /**
      * 停止播放
      */
-    fun stopPlay() {
+    fun stopPlay(savePosition: Boolean = true) {
         if (AudioPlayService.isRun) {
             context.startService<AudioPlayService> {
                 action = IntentAction.stopPlay
+                putExtra("savePosition", savePosition)
             }
         }
     }
@@ -565,15 +566,18 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun saveRead(first: Boolean = false) {
         val book = book ?: return
+        // 先进协程前先快照，避免异步执行时读到已经切到下一章后的值
+        val chapterIndex = durChapterIndex
+        val chapterPos = durChapterPos
         Coroutine.async {
             book.lastCheckCount = 0
             val durTime = System.currentTimeMillis()
             book.durChapterTime = durTime
-            val chapterChanged = book.durChapterIndex != durChapterIndex
-            book.durChapterIndex = durChapterIndex
-            book.durChapterPos = durChapterPos
+            val chapterChanged = book.durChapterIndex != chapterIndex
+            book.durChapterIndex = chapterIndex
+            book.durChapterPos = chapterPos
             if (first || chapterChanged) {
-                appDb.bookChapterDao.getChapter(book.bookUrl, book.durChapterIndex)?.let {
+                appDb.bookChapterDao.getChapter(book.bookUrl, chapterIndex)?.let {
                     book.durChapterTitle = it.getDisplayTitle(
                         ContentProcessor.get(book.name, book.origin).getTitleReplaceRules(),
                         book.getUseReplaceRule(),

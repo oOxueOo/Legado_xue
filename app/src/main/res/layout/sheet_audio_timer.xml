@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/transparent">
+
+    <LinearLayout
+        android:id="@+id/ll_sheet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_audio_bottom_sheet"
+        android:orientation="vertical"
+        android:paddingStart="22dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="22dp"
+        android:paddingBottom="18dp">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/bg_sheet_handle" />
+
+        <TextView
+            android:id="@+id/tv_timer_sheet_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:text="@string/timer_title"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_timer_sheet_current"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:textSize="13sp"
+            tools:text="当前：30 分钟" />
+
+        <LinearLayout
+            android:id="@+id/ll_timer_options"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_timer_off"
+                style="@style/AudioTimerSheetItem"
+                android:text="@string/timer_off" />
+
+            <TextView
+                android:id="@+id/tv_timer_5"
+                style="@style/AudioTimerSheetItem"
+                tools:text="5 分钟" />
+
+            <TextView
+                android:id="@+id/tv_timer_15"
+                style="@style/AudioTimerSheetItem"
+                tools:text="15 分钟" />
+
+            <TextView
+                android:id="@+id/tv_timer_30"
+                style="@style/AudioTimerSheetItem"
+                tools:text="30 分钟" />
+
+            <TextView
+                android:id="@+id/tv_timer_60"
+                style="@style/AudioTimerSheetItem"
+                tools:text="60 分钟" />
+
+            <TextView
+                android:id="@+id/tv_timer_custom"
+                style="@style/AudioTimerSheetItem"
+                android:text="@string/timer_custom" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</FrameLayout>

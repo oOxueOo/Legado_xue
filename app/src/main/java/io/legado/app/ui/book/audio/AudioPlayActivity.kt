@@ -1,17 +1,24 @@
 package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.widget.PopupWindow
 import android.widget.SeekBar
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
+import com.dirror.lyricviewx.OnPlayClickListener
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.BookType
@@ -27,21 +34,26 @@ import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
-import io.legado.app.ui.widget.topBarContentColor
+import io.legado.app.lib.theme.ThemeStore.Companion.accentColor
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.BookCover
 import io.legado.app.model.CacheBook
+import io.legado.app.model.SourceCallBack
+import io.legado.app.model.login.isLoginUiV2
 import io.legado.app.service.AudioPlayService
 import io.legado.app.ui.about.AppLogDialog
+import io.legado.app.ui.book.audio.config.AudioSkipCredits
 import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.toc.TocActivityResult
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.widget.refreshTopBarContentColor
 import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
+import io.legado.app.ui.widget.topBarContentColor
 import io.legado.app.utils.StartActivityContract
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.dpToPx
+import io.legado.app.utils.gone
 import io.legado.app.utils.invisible
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.observeEventSticky
@@ -57,15 +69,7 @@ import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import splitties.views.onLongClick
 import java.util.Locale
-import io.legado.app.ui.book.audio.config.AudioSkipCredits
-import com.dirror.lyricviewx.OnPlayClickListener
-import io.legado.app.lib.theme.ThemeStore.Companion.accentColor
-import io.legado.app.ui.book.audio.SliderPopup.Companion.SPEED
-import io.legado.app.model.SourceCallBack
-import io.legado.app.model.login.isLoginUiV2
-import io.legado.app.utils.gone
 
 /**
  * 音频播放
@@ -78,18 +82,22 @@ class AudioPlayActivity :
 
     override val binding by viewBinding(ActivityAudioPlayBinding::inflate)
     override val viewModel by viewModels<AudioPlayViewModel>()
-    private val audioTimerPopup by lazy { AudioTimerPopup(this) }
-    private val speedControlPopup by lazy { SliderPopup(this, SPEED) }
+    private val audioTimerDialog by lazy { AudioTimerPopup(this) }
+    private val speedControlDialog by lazy { AudioSpeedDialog(this) }
     private var adjustProgress = false
     private var lastTimerClickAt = 0L
     private var lastSeekTime = 0L
     private var lastCoverPath: String? = null
     private var coverInited = false
     private var playMode = AudioPlay.PlayMode.LIST_END_STOP
-    private val lyricViewX by lazy { binding.lyricViewX }
+    private var playModeFirst = true
     private var lyricOn = false
     private var oldLyric: String? = null
     private var menuCustomBtn: MenuItem? = null
+    private var optionsMenu: Menu? = null
+    private var playModeBubble: PopupWindow? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var bubbleDismissTask: Runnable? = null
 
     private val tocActivityResult = registerForActivityResult(TocActivityResult()) {
         it?.let {
@@ -111,9 +119,16 @@ class AudioPlayActivity :
         binding.titleBar.setBackgroundResource(R.color.transparent)
         // 顶栏改成透明后重算前景色，避免标题沿用"不透明底"时的旧配色而与图标不同色（同书籍详情页）
         binding.titleBar.refreshTopBarContentColor()
+        setupTitleBar()
         AudioPlay.register(this)
         viewModel.titleData.observe(this) { name ->
-            binding.titleBar.title = name
+            val titleView = binding.tvAudioTitle
+            if (titleView != null) {
+                titleView.text = name
+                titleView.isSelected = true
+            } else {
+                binding.titleBar.title = name
+            }
             val lyric = AudioPlay.durChapter?.getVariable("lyric")?.takeIf { it.isNotBlank() }
             upLyric(lyric ?: AudioPlay.durLyric)
         }
@@ -127,11 +142,27 @@ class AudioPlayActivity :
         initView()
     }
 
+    /** 书名单独一行放在顶栏下方，字号缩 20%（20sp→16sp），跑马灯滚动 */
+    private fun setupTitleBar() {
+        binding.tvAudioTitle?.apply {
+            textSize = 16f
+            ellipsize = TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1
+            isSelected = true
+        }
+    }
+
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.audio_play, menu)
+        optionsMenu = menu
         menuCustomBtn = menu.findItem(R.id.menu_custom_btn)?.also {
             it.isVisible = viewModel.customBtnListData.value == true
         }
+        /* 低于安卓6不显示调速按钮 */
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            menu.findItem(R.id.menu_speed)?.isVisible = false
+        }
+        updatePlayModeIcon()
         return super.onCompatCreateOptionsMenu(menu)
     }
 
@@ -140,14 +171,25 @@ class AudioPlayActivity :
             AudioPlay.bookSource?.let { !it.loginUrl.isNullOrBlank() || it.isLoginUiV2() } ?: false
         menu.findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
         menu.findItem(R.id.menu_audio_play_cache)?.isChecked = AppConfig.audioPlayCacheEnabled
-        menu.findItem(R.id.menu_audio_cache)?.icon?.setTintMutate(binding.titleBar.topBarContentColor())
+        val color = binding.titleBar.topBarContentColor()
+        menu.findItem(R.id.menu_play_mode)?.setIcon(playMode.iconRes)
+        listOf(
+            R.id.menu_custom_btn,
+            R.id.menu_change_source,
+            R.id.menu_timer,
+            R.id.menu_play_mode,
+            R.id.menu_speed,
+            R.id.menu_audio_cache
+        ).forEach { id ->
+            menu.findItem(id)?.icon?.setTintMutate(color)
+        }
         return super.onMenuOpened(featureId, menu)
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.menu_custom_btn -> {
-                AudioPlay.bookSource?.let {source ->
+                AudioPlay.bookSource?.let { source ->
                     AudioPlay.book?.let { book ->
                         SourceCallBack.callBackBtn(
                             this,
@@ -163,6 +205,9 @@ class AudioPlayActivity :
             R.id.menu_change_source -> AudioPlay.book?.let {
                 showDialogFragment(ChangeBookSourceDialog(it.name, it.author))
             }
+            R.id.menu_timer -> showTimerDialog()
+            R.id.menu_speed -> speedControlDialog.show()
+            R.id.menu_play_mode -> AudioPlay.changePlayMode()
 
             R.id.menu_login -> AudioPlay.bookSource?.let {
                 startActivity<SourceLoginActivity> {
@@ -207,6 +252,18 @@ class AudioPlayActivity :
         return super.onCompatOptionsItemSelected(item)
     }
 
+    private fun showTimerDialog() {
+        // 防连点
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTimerClickAt < 300) return
+        lastTimerClickAt = now
+        if (audioTimerDialog.isShowing) {
+            audioTimerDialog.dismiss()
+        } else {
+            audioTimerDialog.show()
+        }
+    }
+
     /**
      * 章节缓存弹窗：弹窗只负责选范围，确认后立刻消失，
      * 所以实际动作放在 Activity 的作用域里做（弹窗自己的协程会被一起取消）。
@@ -231,6 +288,11 @@ class AudioPlayActivity :
         observeEventSticky<AudioPlay.PlayMode>(EventBus.PLAY_MODE_CHANGED) {
             playMode = it
             updatePlayModeIcon()
+            if (playModeFirst) {
+                playModeFirst = false
+            } else {
+                showPlayModeBubble(it)
+            }
         }
         binding.playerProgress.setOnSeekBarChangeListener(object : SeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -248,43 +310,23 @@ class AudioPlayActivity :
                 AudioPlay.adjustProgress(seekBar.progress)
             }
         })
-        /* 低于安卓6不显示调速按钮 */
+        /* 横屏旧布局保留的控件也接上新弹窗，避免点了没反应 */
+        binding.ivTimer?.setOnClickListener { showTimerDialog() }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            binding.ivSpeedControl.invisible()
+            binding.ivSpeedControl?.invisible()
         }
-        
-        binding.ivSpeedControl.setOnClickListener {
-            speedControlPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
-        }
-
-        binding.ivTimer.setOnClickListener {
-            // 防连点：播放中界面每秒在刷新，连点很容易出现「开一下又关」「点了没反应」
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastTimerClickAt < 300) return@setOnClickListener
-            lastTimerClickAt = now
-            if (audioTimerPopup.isShowing) {
-                audioTimerPopup.dismiss()
-                return@setOnClickListener
-            }
-            if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
-                // 竖版：浮在「15 秒按钮」与「曲名」之间的正中
-                audioTimerPopup.showBetween(binding.llSkip, binding.tvSubTitle, binding.root)
-            } else {
-                audioTimerPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
-            }
+        binding.ivSpeedControl?.setOnClickListener {
+            speedControlDialog.show()
         }
         binding.llPlayMenu.applyNavigationBarPadding()
     }
 
     private fun initListener() {
-        binding.ivPlayMode.setOnClickListener {
+        binding.ivPlayMode?.setOnClickListener {
             AudioPlay.changePlayMode()
         }
         binding.fabPlayStop.setOnClickListener {
             playButton()
-        }
-        binding.fabPlayStop.onLongClick {
-            AudioPlay.stop()
         }
         binding.ivSkipNext.setOnClickListener {
             // 换集按钮：无视播放模式，单集循环下也是"下一集"
@@ -293,17 +335,103 @@ class AudioPlayActivity :
         binding.ivSkipPrevious.setOnClickListener {
             AudioPlay.prevChapter()
         }
+        binding.ivSkipBack?.setOnClickListener { seekBy(-15_000) }
+        binding.ivSkipFwd?.setOnClickListener { seekBy(15_000) }
+        // 横屏旧布局的文字快退快进
         binding.tvSkipBack?.setOnClickListener { seekBy(-15_000) }
         binding.tvSkipFwd?.setOnClickListener { seekBy(15_000) }
-        binding.ivChapter.setOnClickListener {
-            AudioPlay.book?.let {
-                tocActivityResult.launch(it.bookUrl)
-            }
+        binding.tvSubTitle.setOnClickListener { openToc() }
+        binding.ivChapter?.setOnClickListener { openToc() }
+    }
+
+    private fun openToc() {
+        AudioPlay.book?.let {
+            tocActivityResult.launch(it.bookUrl)
         }
     }
 
     private fun updatePlayModeIcon() {
-        binding.ivPlayMode.setImageResource(playMode.iconRes)
+        optionsMenu?.findItem(R.id.menu_play_mode)?.let { item ->
+            item.setIcon(playMode.iconRes)
+            item.icon?.setTintMutate(binding.titleBar.topBarContentColor())
+        }
+        binding.ivPlayMode?.setImageResource(playMode.iconRes)
+    }
+
+    private fun playModeLabelRes(mode: AudioPlay.PlayMode): Int {
+        return when (mode) {
+            AudioPlay.PlayMode.LIST_END_STOP -> R.string.play_mode_sequential
+            AudioPlay.PlayMode.SINGLE_LOOP -> R.string.play_mode_single_loop
+            AudioPlay.PlayMode.RANDOM -> R.string.play_mode_random
+            AudioPlay.PlayMode.LIST_LOOP -> R.string.play_mode_list_loop
+        }
+    }
+
+
+    private fun findPlayModeAnchor(): View? {
+        val toolbar = binding.titleBar.toolbar
+        toolbar.findViewById<View>(R.id.menu_play_mode)?.let { return it }
+        val label = getString(R.string.play_mode)
+        for (i in 0 until toolbar.childCount) {
+            val child = toolbar.getChildAt(i)
+            if (child is ViewGroup) {
+                for (j in 0 until child.childCount) {
+                    val v = child.getChildAt(j)
+                    if (v.contentDescription?.toString() == label) return v
+                }
+            }
+        }
+        return binding.ivPlayMode
+    }
+
+    /** 播放模式切换后在按钮正下方浮出胶囊提示，约 1.5 秒淡出 */
+    private fun showPlayModeBubble(mode: AudioPlay.PlayMode) {
+        dismissPlayModeBubble()
+        val anchor = findPlayModeAnchor() ?: return
+        val tv = TextView(this).apply {
+            text = getString(playModeLabelRes(mode))
+            textSize = 15f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(16.dpToPx(), 8.dpToPx(), 16.dpToPx(), 8.dpToPx())
+            setBackgroundResource(R.drawable.bg_play_mode_bubble)
+            includeFontPadding = false
+        }
+        tv.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val popup = PopupWindow(
+            tv,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            false
+        ).apply {
+            isOutsideTouchable = false
+            isFocusable = false
+            elevation = 4.dpToPx().toFloat()
+        }
+        val xoff = ((anchor.width - tv.measuredWidth) / 2f).toInt()
+        val yoff = 4.dpToPx()
+        runCatching { popup.showAsDropDown(anchor, xoff, yoff, Gravity.START) }
+        playModeBubble = popup
+        val task = Runnable {
+            if (popup.isShowing) {
+                tv.animate()
+                    .alpha(0f)
+                    .setDuration(220)
+                    .withEndAction { runCatching { popup.dismiss() } }
+                    .start()
+            }
+        }
+        bubbleDismissTask = task
+        mainHandler.postDelayed(task, 1500)
+    }
+
+    private fun dismissPlayModeBubble() {
+        bubbleDismissTask?.let { mainHandler.removeCallbacks(it) }
+        bubbleDismissTask = null
+        runCatching { playModeBubble?.dismiss() }
+        playModeBubble = null
     }
 
     /**
@@ -330,26 +458,30 @@ class AudioPlayActivity :
         if (coverInited && path == lastCoverPath) return
         coverInited = true
         lastCoverPath = path
+        // 横竖屏封面控件类型不同（ShapeableImageView / CircleImageView），
+        // ViewBinding 合并后 ivCover 的类型是 View，这里显式按 ImageView 使用
+        val coverView = binding.ivCover as ImageView
         BookCover.load(this, path, sourceOrigin = AudioPlay.bookSource?.bookSourceUrl) {
             BookCover.loadBlur(this, path, sourceOrigin = AudioPlay.bookSource?.bookSourceUrl)
                 .into(binding.ivBg)
-        }.into(binding.ivCover)
+        }.into(coverView)
     }
 
     override fun upLyric(lyric: String?) {
         if (oldLyric == lyric) return
         oldLyric = lyric
-        if(lyric.isNullOrBlank()) {
-            binding.lyricViewX.gone()
+        val view = binding.lyricViewX
+        if (lyric.isNullOrBlank() || view == null) {
+            view?.gone()
             return
         }
-        lyricViewX.loadLyric(lyric)
-        binding.lyricViewX.visible()
+        view.loadLyric(lyric)
+        view.visible()
         if (lyricOn) {
             upLyricP(AudioPlay.durChapterPos)
         } else {
             lyricOn = true
-            lyricViewX.apply {
+            view.apply {
                 setNormalTextSize(50F)
                 setCurrentTextSize(60F)
                 setTimelineTextColor(accentColor)
@@ -361,13 +493,14 @@ class AudioPlayActivity :
                     }
                 })
             }
-            lyricViewX.postDelayed({
+            view.postDelayed({
                 upLyricP(AudioPlay.durChapterPos)
             }, 100)
         }
     }
+
     override fun upLyricP(position: Int) {
-        lyricViewX.updateTime(position.toLong(),false)
+        binding.lyricViewX?.updateTime(position.toLong(), false)
     }
 
     private fun playButton(noLyr: Boolean = true) {
@@ -440,8 +573,9 @@ class AudioPlayActivity :
     override fun onDestroy() {
         super.onDestroy()
         runCatching {
-            if (audioTimerPopup.isShowing) audioTimerPopup.dismiss()
-            if (speedControlPopup.isShowing) speedControlPopup.dismiss()
+            audioTimerDialog.dismiss()
+            speedControlDialog.dismiss()
+            dismissPlayModeBubble()
         }
         if (AudioPlay.status != Status.PLAY) {
             AudioPlay.stop()
@@ -482,20 +616,22 @@ class AudioPlayActivity :
             binding.playerProgress.secondaryProgress = it
         }
         observeEventSticky<Float>(EventBus.AUDIO_SPEED) {
+            val badge = binding.tvSpeedBadge
             if (it == 1f) {
-                binding.tvSpeed.invisible()
+                badge?.gone()
             } else {
-                binding.tvSpeed.text = String.format(Locale.ROOT, "%.1fX", it)
-                binding.tvSpeed.visible()
+                badge?.text = String.format(Locale.ROOT, "%.1fX", it)
+                badge?.visible()
             }
         }
         observeEventSticky<Int>(EventBus.AUDIO_DS) {
-            binding.tvTimer.text = "${it}m"
-            binding.tvTimer.visible(it > 0)
-            // 定时开着时闹钟图标转暖金，关掉回到白色
-            binding.ivTimer.imageTintList = ColorStateList.valueOf(
-                if (it > 0) 0xFFDDA96E.toInt() else 0xFFFFFFFF.toInt()
-            )
+            val badge = binding.tvTimerBadge
+            if (it > 0) {
+                badge?.text = "${it}m"
+                badge?.visible()
+            } else {
+                badge?.gone()
+            }
         }
     }
 
