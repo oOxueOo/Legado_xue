@@ -184,7 +184,7 @@
             android:background="@drawable/selector_circle_btn_bg"
             android:contentDescription="@string/set_timer"
             android:padding="5dp"
-            android:src="@drawable/ic_timer_black_24dp"
+            android:src="@drawable/ic_audio_timer_24dp"
             app:tint="@color/md_white_1000"
             tools:ignore="ImageContrastCheck" />
 
@@ -231,7 +231,7 @@
                 android:layout_margin="10dp"
                 android:contentDescription="@string/audio_play"
                 android:src="@drawable/ic_play_36dp"
-                android:tint="@color/md_black_1000"
+                android:tint="@color/audio_play_control_icon"
                 app:backgroundTint="@color/md_white_1000"
                 app:elevation="2dp"
                 app:fabSize="normal"

@@ -1,6 +1,5 @@
 package io.legado.app.ui.book.source.check
 
-import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.legado.app.base.BaseComposeActivity
@@ -54,24 +53,4 @@ class CheckSourceActivity : BaseComposeActivity() {
             }
         )
     }
-}
-
-@Composable
-fun CheckSourceContent(
-    onBackClick: () -> Unit,
-    onOpenConfig: () -> Unit,
-    onEditSource: (String) -> Unit,
-    onDebugSource: (String) -> Unit,
-    onViewModelCreated: (CheckSourceViewModel) -> Unit
-) {
-    val viewModel: CheckSourceViewModel = viewModel()
-    onViewModelCreated(viewModel)
-
-    CheckSourceScreen(
-        viewModel = viewModel,
-        onBackClick = onBackClick,
-        onOpenConfig = onOpenConfig,
-        onEditSource = onEditSource,
-        onDebugSource = onDebugSource
-    )
 }

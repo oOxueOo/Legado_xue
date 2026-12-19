@@ -56,18 +56,3 @@ class BookCacheSelectorActivity : BaseComposeActivity() {
         )
     }
 }
-
-@Composable
-fun BookCacheSelectorContent(
-    onBackClick: () -> Unit,
-    onSaveClick: () -> Unit,
-    onExportClick: () -> Unit,
-    onHelpClick: () -> Unit
-) {
-    BookCacheSelectorScreen(
-        onBackClick = onBackClick,
-        onSaveClick = onSaveClick,
-        onExportClick = onExportClick,
-        onHelpClick = onHelpClick
-    )
-}

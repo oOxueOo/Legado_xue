@@ -3,7 +3,6 @@ package io.legado.app.ui.file
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.Composable
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -11,7 +10,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.legado.app.constant.AppConst
-import io.legado.app.ui.theme.LegadoThemeWithBackground
 import io.legado.app.ui.theme.initLegadoComposeTheme
 import io.legado.app.ui.theme.setLegadoContent
 import io.legado.app.utils.openFileUri
@@ -74,20 +72,5 @@ class FileManageActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_INITIAL_PATH = "initialPath"
-    }
-}
-
-@Composable
-fun FileManageContent(
-    viewModel: FileManageViewModel,
-    initialPath: String? = null,
-    onBackClick: () -> Unit
-) {
-    LegadoThemeWithBackground(backgroundDrawable = null) {
-        FileManageScreen(
-            viewModel = viewModel,
-            initialPath = initialPath,
-            onBackClick = onBackClick
-        )
     }
 }

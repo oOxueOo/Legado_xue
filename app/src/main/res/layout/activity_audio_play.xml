@@ -51,7 +51,7 @@
         app:layout_constraintTop_toBottomOf="@id/title_bar"
         tools:text="鬼吹灯·牛大声演播·精绝古城" />
 
-    <!-- 听书X 弹性封面区：左右各 12dp、上距书名 6dp、下距章节行 12dp，按原图比例居中完整显示 -->
+    <!-- 听书X 弹性封面区：左右各 12dp、上距书名 6dp、下距章节行 9dp（章节行上移后保持封面大小不变），按原图比例居中完整显示 -->
     <FrameLayout
         android:id="@+id/fl_cover_box"
         android:layout_width="0dp"
@@ -59,7 +59,7 @@
         android:layout_marginStart="12dp"
         android:layout_marginTop="6dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="9dp"
         app:layout_constraintBottom_toTopOf="@id/ll_chapter_row"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -130,14 +130,14 @@
         android:id="@+id/ll_chapter_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="20dp"
+        android:layout_marginBottom="28dp"
         app:layout_constraintBottom_toTopOf="@id/ll_play_menu">
 
         <io.legado.app.ui.widget.image.ImageButton
             android:id="@+id/iv_skip_previous"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginStart="30dp"
+            android:layout_marginStart="20dp"
             android:background="@drawable/selector_circle_btn_bg"
             android:contentDescription="@string/skip_previous"
             android:padding="6dp"
@@ -148,17 +148,12 @@
             app:tint="@color/md_white_1000"
             tools:ignore="ImageContrastCheck" />
 
-        <LinearLayout
+        <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/ll_chapter_title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
             android:paddingStart="8dp"
-            android:paddingTop="16dp"
             android:paddingEnd="8dp"
-            android:paddingBottom="16dp"
-            app:layout_constrainedWidth="true"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@id/iv_skip_next"
             app:layout_constraintStart_toEndOf="@id/iv_skip_previous"
@@ -166,30 +161,40 @@
 
             <TextView
                 android:id="@+id/tv_sub_title"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:gravity="center"
                 android:maxLines="1"
+                android:minHeight="22dp"
                 android:textColor="@color/md_white_1000"
                 android:textSize="16sp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
                 tools:text="精绝古城002" />
 
             <ImageView
                 android:id="@+id/iv_chapter_arrow"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginStart="4dp"
+                android:layout_width="15dp"
+                android:layout_height="6dp"
+                android:layout_marginTop="4dp"
+                android:alpha="0.5"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_expand_more"
+                android:src="@drawable/ic_chapter_expand_wide"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/tv_sub_title"
                 app:tint="@color/md_white_1000" />
 
-        </LinearLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
 
         <io.legado.app.ui.widget.image.ImageButton
             android:id="@+id/iv_skip_next"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginEnd="30dp"
+            android:layout_marginEnd="20dp"
             android:background="@drawable/selector_circle_btn_bg"
             android:contentDescription="@string/skip_next"
             android:padding="6dp"
@@ -289,7 +294,7 @@
                     android:layout_height="80dp"
                     android:contentDescription="@string/audio_play"
                     android:src="@drawable/ic_play_36dp"
-                    android:tint="@color/md_black_1000"
+                    android:tint="@color/audio_play_control_icon"
                     app:backgroundTint="@color/md_white_1000"
                     app:elevation="2dp"
                     app:fabCustomSize="80dp"

@@ -2,10 +2,8 @@ package io.legado.app.ui.urlRecord
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.Composable
 import dagger.hilt.android.AndroidEntryPoint
 import io.legado.app.di.AppVersionInfo
-import io.legado.app.ui.theme.LegadoThemeWithBackground
 import io.legado.app.ui.theme.initLegadoComposeTheme
 import io.legado.app.ui.theme.setLegadoContent
 import javax.inject.Inject
@@ -24,14 +22,5 @@ class UrlRecordActivity : AppCompatActivity() {
         setLegadoContent {
             UrlRecordScreen(onBackClick = { finish() })
         }
-    }
-}
-
-@Composable
-fun UrlRecordContent(
-    onBackClick: () -> Unit
-) {
-    LegadoThemeWithBackground(backgroundDrawable = null) {
-        UrlRecordScreen(onBackClick = onBackClick)
     }
 }

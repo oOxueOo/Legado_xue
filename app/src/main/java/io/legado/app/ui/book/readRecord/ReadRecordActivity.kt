@@ -1,6 +1,5 @@
 package io.legado.app.ui.book.readRecord
 
-import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.base.BaseComposeActivity
@@ -33,15 +32,4 @@ class ReadRecordActivity : BaseComposeActivity() {
             }
         )
     }
-}
-
-@Composable
-fun ReadRecordContent(
-    onBackClick: () -> Unit,
-    onBookClick: (String, String) -> Unit
-) {
-    ReadRecordScreen(
-        onBackClick = onBackClick,
-        onBookClick = onBookClick
-    )
 }

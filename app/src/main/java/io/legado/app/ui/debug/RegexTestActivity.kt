@@ -43,18 +43,3 @@ class RegexTestActivity : BaseComposeActivity() {
         }
     }
 }
-
-@Composable
-fun RegexTestContent(
-    onBackClick: () -> Unit,
-    initialPattern: String = "",
-    initialReplacement: String = "",
-    initialIsRegex: Boolean = true
-) {
-    RegexTestScreen(
-        onBackClick = onBackClick,
-        initialPattern = initialPattern,
-        initialReplacement = initialReplacement,
-        initialIsRegex = initialIsRegex
-    )
-}

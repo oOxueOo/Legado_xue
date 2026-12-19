@@ -100,6 +100,9 @@ class AudioPlayActivity :
     private var playModeBubble: PopupWindow? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var bubbleDismissTask: Runnable? = null
+    private var lastDurTimeProgress = Int.MIN_VALUE
+    private var lastSecondaryProgress = -1
+    private var lastLoadingShown: Boolean? = null
 
     private val tocActivityResult = registerForActivityResult(TocActivityResult()) {
         it?.let {
@@ -303,7 +306,7 @@ class AudioPlayActivity :
         }
         binding.playerProgress.setOnSeekBarChangeListener(object : SeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                binding.tvDurTime.text = progress.toDurationTime()
+                updateDurTimeText(progress)
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar) {
@@ -641,15 +644,21 @@ class AudioPlayActivity :
 
     override fun onDestroy() {
         super.onDestroy()
-        runCatching {
-            audioTimerDialog.dismiss()
-            speedControlDialog.dismiss()
-            dismissPlayModeBubble()
-        }
+        // 先摘掉可能持有弹窗/Activity 引用的延时任务，再分别收尾，避免前一项异常导致后面的泄漏
+        mainHandler.removeCallbacksAndMessages(null)
+        runCatching { dismissPlayModeBubble() }
+        runCatching { audioTimerDialog.dismiss() }
+        runCatching { speedControlDialog.dismiss() }
         if (AudioPlay.status != Status.PLAY) {
             AudioPlay.stop()
         }
         AudioPlay.unregister(this)
+    }
+
+    private fun updateDurTimeText(progress: Int) {
+        if (progress == lastDurTimeProgress) return
+        lastDurTimeProgress = progress
+        binding.tvDurTime.text = progress.toDurationTime()
     }
 
     @SuppressLint("SetTextI18n")
@@ -674,15 +683,21 @@ class AudioPlayActivity :
                 AudioPlay.durChapterIndex < AudioPlay.simulatedChapterSize - 1
         }
         observeEventSticky<Int>(EventBus.AUDIO_SIZE) {
-            binding.playerProgress.max = it
+            if (binding.playerProgress.max != it) binding.playerProgress.max = it
             binding.tvAllTime.text = it.toDurationTime()
         }
         observeEventSticky<Int>(EventBus.AUDIO_PROGRESS) {
-            if (!adjustProgress) binding.playerProgress.progress = it
-            binding.tvDurTime.text = it.toDurationTime()
+            // 服务每 0.5s 派发一次：同一秒内不重复格式化/刷新文本，进度值未变也不重复 setProgress
+            if (!adjustProgress && binding.playerProgress.progress != it) {
+                binding.playerProgress.progress = it
+            }
+            updateDurTimeText(it)
         }
         observeEventSticky<Int>(EventBus.AUDIO_BUFFER_PROGRESS) {
-            binding.playerProgress.secondaryProgress = it
+            if (lastSecondaryProgress != it) {
+                lastSecondaryProgress = it
+                binding.playerProgress.secondaryProgress = it
+            }
         }
         observeEventSticky<Float>(EventBus.AUDIO_SPEED) {
             val badge = binding.tvSpeedBadge
@@ -706,6 +721,8 @@ class AudioPlayActivity :
 
     override fun upLoading(loading: Boolean) {
         runOnUiThread {
+            if (lastLoadingShown == loading) return@runOnUiThread
+            lastLoadingShown = loading
             binding.progressLoading.visible(loading)
         }
     }

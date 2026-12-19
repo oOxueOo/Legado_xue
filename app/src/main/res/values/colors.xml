@@ -43,6 +43,7 @@
     <color name="card_border_water">#39424242</color>
 
     <color name="tv_btn_normal_black">#737373</color>
+    <color name="audio_play_control_icon">#BF000000</color>
     <color name="tv_btn_press_black">#adadad</color>
 
     <color name="primaryText">#de000000</color>
@@ -145,14 +146,8 @@
     <color name="default_night_bottom_background">#000000</color>
 
     <!-- 主题 Tab 切换相关颜色 -->
-    <color name="background_tab_container">#0A000000</color>
-    <color name="background_tab_selected">#06000000</color>
-    <color name="background_add_button">#04000000</color>
-    <color name="border_add_button">#08000000</color>
-    <color name="background_action_button">#04000000</color>
-    <color name="background_preview_card">#FFFFFF</color>
-
-    <!-- 管理界面半透明层级色（日间用黑叠加，夜间用白叠加，随背景自然融合） -->
+<color name="background_add_button">#04000000</color>
+<!-- 管理界面半透明层级色（日间用黑叠加，夜间用白叠加，随背景自然融合） -->
     <color name="background_card_surface">#0F000000</color>
     <color name="border_card_surface">#1A000000</color>
 

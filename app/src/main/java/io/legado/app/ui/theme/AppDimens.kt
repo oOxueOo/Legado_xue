@@ -307,34 +307,6 @@ object AppDimens {
     /** 读取进度轨道的透明度（对齐 View 侧 25% 强调色轨道） */
     const val SHELF_PROGRESS_TRACK_ALPHA = 0.25f
 
-    // ── 网格搁板（书架造型方案 B：一层木架板，不做整面书柜）──
-
-    /**
-     * 搁板高度。
-     *
-     * 5dp：低于 4dp 像一条分隔线，高于 6dp 开始像抽屉面。
-     */
-    val shelfBoardHeight: Dp = 5.dp
-
-    /**
-     * 搁板下方投影高度。
-     *
-     * 15dp 渐变：板要有"落点"，只靠 1dp 底边在浅色主题上会被看成装饰线。
-     */
-    val shelfBoardShadow: Dp = 15.dp
-
-    /** 搁板左右越出条目边界的一半列距，相邻两块拼成一条连续板 */
-    val shelfBoardOverhang: Dp = 6.dp
-
-    /** 搁板占用的竖向空间 = 板高 + 投影，网格行距至少要留这么多 */
-    val shelfBoardSpace: Dp = shelfBoardHeight + shelfBoardShadow
-
-    /** 墨水屏的搁板退化为 1dp 线：渐变和投影在电子墨水上看不出层次，只会糊成灰块 */
-    val shelfBoardLineWidth: Dp = 1.dp
-
-    /** 墨水屏下搁板占用的竖向空间（线宽 + 一点呼吸位） */
-    val shelfBoardLineSpace: Dp = 8.dp
-
     /** 封面宽高比：书本封面高度 = 宽度 × 该系数（对齐 CoverImageView 的 4/3） */
     const val BOOK_COVER_ASPECT = 4f / 3f
 

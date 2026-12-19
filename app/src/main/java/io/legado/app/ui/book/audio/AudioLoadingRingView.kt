@@ -22,7 +22,7 @@ class AudioLoadingRingView @JvmOverloads constructor(
 
     private val strokeWidth = 3f.dpToPx()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF000000.toInt()
+        color = 0xBF000000.toInt() // 75% 黑，与播放/暂停图标保持一致
         style = Paint.Style.STROKE
         strokeWidth = this@AudioLoadingRingView.strokeWidth
         strokeCap = Paint.Cap.ROUND
@@ -57,30 +57,28 @@ class AudioLoadingRingView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         animator?.cancel()
-        animator = null
         super.onDetachedFromWindow()
     }
 
     private fun updateAnimation() {
         if (isShown) {
-            if (animator == null) {
-                animator = ValueAnimator.ofFloat(0f, 360f).apply {
-                    duration = 900
-                    repeatCount = ValueAnimator.INFINITE
-                    interpolator = LinearInterpolator()
-                    addUpdateListener {
-                        rotation = -90f + (it.animatedValue as Float)
-                        invalidate()
-                    }
-                    start()
+            // 复用同一个 ValueAnimator，避免每次显示/隐藏都重新创建动画对象
+            val running = animator ?: ValueAnimator.ofFloat(0f, 360f).apply {
+                duration = 900
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    rotation = -90f + (it.animatedValue as Float)
+                    invalidate()
                 }
-            } else if (animator?.isStarted != true) {
-                animator?.start()
+            }.also { animator = it }
+            if (running.isStarted != true) {
+                running.start()
             }
         } else {
             animator?.cancel()
-            animator = null
             rotation = -90f
+            invalidate()
         }
     }
 }

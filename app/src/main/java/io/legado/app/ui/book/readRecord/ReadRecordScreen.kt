@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -24,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -39,7 +37,6 @@ import io.legado.app.R
 import io.legado.app.data.entities.readRecord.ReadRecord
 import io.legado.app.data.entities.readRecord.ReadRecordDetail
 import io.legado.app.data.entities.readRecord.ReadRecordSession
-import io.legado.app.help.config.AppConfig
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.ui.book.readRecord.components.HeatmapCalendarBottomSheet
 import io.legado.app.ui.book.readRecord.components.HeatmapMode
@@ -499,60 +496,6 @@ fun ReadRecordScreen(
             onModeChanged = { heatmapMode = it },
             onDismiss = { showCalendar = false },
         )
-    }
-}
-
-@Composable
-private fun BookCoverImage(
-    bookName: String,
-    bookAuthor: String,
-    viewModel: ReadRecordViewModel,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val contextProvider = rememberUpdatedState(context)
-    val viewModelProvider = rememberUpdatedState(viewModel)
-    var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
-
-    LaunchedEffect(bookName, bookAuthor) {
-        val vm = viewModelProvider.value
-        val ctx = contextProvider.value
-        val coverPath = vm.getBookCover(bookName, bookAuthor)
-        coverBitmap = loadReadRecordCoverBitmap(ctx, coverPath)
-            ?: loadReadRecordCoverBitmap(ctx, vm.getConfiguredDefaultCover())
-    }
-
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = if (AppConfig.bookCoverShadow) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-        modifier = modifier.then(
-            if (AppConfig.bookCoverShadow) {
-                Modifier.shadow(4.dp, RoundedCornerShape(6.dp))
-            } else {
-                Modifier
-            },
-        ),
-    ) {
-        if (coverBitmap != null) {
-            androidx.compose.foundation.Image(
-                bitmap = coverBitmap!!.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Book,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
     }
 }
 
@@ -1460,31 +1403,6 @@ private fun formatFriendlyDate(
         }
     } catch (e: Exception) {
         dateStr
-    }
-}
-
-private fun formatFriendlyDateTime(
-    timestamp: Long,
-    todayStr: String,
-    yesterdayStr: String,
-    dayBeforeYesterdayStr: String,
-    dateFormat: String,
-): String {
-    val date = Date(timestamp)
-    val today = LocalDate.now()
-    val localDate = date.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-
-    val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-    val timeStr = timeFormat.format(date)
-
-    return when {
-        localDate == today -> "$todayStr $timeStr"
-        localDate == today.minusDays(1) -> "$yesterdayStr $timeStr"
-        localDate == today.minusDays(2) -> "$dayBeforeYesterdayStr $timeStr"
-        else -> {
-            val df = SimpleDateFormat(dateFormat, Locale.getDefault())
-            "${df.format(date)} $timeStr"
-        }
     }
 }
 
