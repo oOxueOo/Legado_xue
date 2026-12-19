@@ -18,7 +18,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.viewModels
-import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.lifecycle.lifecycleScope
 import com.dirror.lyricviewx.OnPlayClickListener
 import io.legado.app.R
@@ -123,6 +122,12 @@ class AudioPlayActivity :
         // 顶栏改成透明后重算前景色，避免标题沿用"不透明底"时的旧配色而与图标不同色（同书籍详情页）
         binding.titleBar.refreshTopBarContentColor()
         setupTitleBar()
+        // 封面区为弹性边界，布局尺寸变化后按原图比例重新收放并居中
+        binding.flCoverBox?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) {
+                applyCoverFrame(coverRatio)
+            }
+        }
         AudioPlay.register(this)
         viewModel.titleData.observe(this) { name ->
             val titleView = binding.tvAudioTitle
@@ -494,40 +499,18 @@ class AudioPlayActivity :
     }
 
     /**
-     * 参考听书X：先划一块统一封面边界（最大 300×420dp，居中），
-     * 封面按原图真实高宽比 fit 进边界并水平+垂直居中，不裁切、不变形。
-     * 竖版常见 3:4 约占 300×400dp，横版 16:9 约占 300×169dp，超长竖版触高后缩宽居中。
+     * 参考听书X CoverRow：封面区由布局约束成弹性边界（左右 12dp、上距书名 6dp、
+     * 下距章节行 12dp），这里只按原图真实高宽比计算封面在外框内的尺寸并居中，
+     * 不裁切、不变形；边界尺寸随屏幕宽高变化。
      */
     private fun applyCoverFrame(ratio: Float) {
         if (ratio <= 0f) return
-        val root = binding.root
-        val title = binding.tvAudioTitle ?: return
-        val chapterRow = binding.llChapterRow ?: return
         val box = binding.flCoverBox ?: return
         val wrap = binding.clCoverWrap ?: return
-        if (root.width <= 0 || title.height <= 0) return
-        val boxLp = box.layoutParams as? ConstraintLayout.LayoutParams ?: return
-        val wrapLp = wrap.layoutParams as? FrameLayout.LayoutParams ?: return
-        val titleLp = title.layoutParams as? ConstraintLayout.LayoutParams
-        val availW = root.width - 60.dpToPx()
-        if (availW <= 0) return
-        val gapTitle = titleLp?.bottomMargin ?: 0
-        val gapChapter = boxLp.bottomMargin
-        val availH = chapterRow.top - binding.titleBar.bottom -
-            title.height - gapTitle - gapChapter
-        if (availH <= 0) return
-        val maxW = 300.dpToPx()
-        val maxH = 420.dpToPx()
-        var boundW = minOf(maxW, availW)
-        var boundH = minOf(maxH, availH, (boundW.toFloat() * maxH / maxW).toInt())
-        boundW = minOf(boundW, (boundH.toFloat() * maxW / maxH).toInt())
+        val boundW = box.width
+        val boundH = box.height
         if (boundW <= 0 || boundH <= 0) return
-        if (boxLp.width != boundW || boxLp.height != boundH) {
-            boxLp.width = boundW
-            boxLp.height = boundH
-            boxLp.horizontalBias = 0.5f
-            box.layoutParams = boxLp
-        }
+        val wrapLp = wrap.layoutParams as? FrameLayout.LayoutParams ?: return
         val byWidth = boundW * ratio
         val coverW: Int
         val coverH: Int
@@ -679,9 +662,9 @@ class AudioPlayActivity :
         observeEventSticky<Int>(EventBus.AUDIO_STATE) {
             AudioPlay.status = it
             if (it == Status.PLAY) {
-                binding.fabPlayStop.setImageResource(R.drawable.ic_pause_24dp)
+                binding.fabPlayStop.setImageResource(R.drawable.ic_pause_36dp)
             } else {
-                binding.fabPlayStop.setImageResource(R.drawable.ic_play_24dp)
+                binding.fabPlayStop.setImageResource(R.drawable.ic_play_36dp)
             }
         }
         observeEventSticky<String>(EventBus.AUDIO_SUB_TITLE) {

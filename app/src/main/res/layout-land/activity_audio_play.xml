@@ -230,7 +230,7 @@
                 android:layout_height="wrap_content"
                 android:layout_margin="10dp"
                 android:contentDescription="@string/audio_play"
-                android:src="@drawable/ic_play_24dp"
+                android:src="@drawable/ic_play_36dp"
                 android:tint="@color/md_black_1000"
                 app:backgroundTint="@color/md_white_1000"
                 app:elevation="2dp"
@@ -242,13 +242,12 @@
                 app:pressedTranslationZ="2dp"
                 tools:ignore="ImageContrastCheck" />
 
-            <io.legado.app.lib.theme.view.ThemeProgressBar
+            <io.legado.app.ui.book.audio.AudioLoadingRingView
                 android:id="@+id/progress_loading"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:elevation="4dp"
                 android:visibility="invisible"
-                app:layout_constraintWidth="parent"
-                app:layout_constraintHeight="parent"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"

@@ -4,11 +4,11 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 顺序播放：竖排三条向右箭头（自上而下），线宽 2、圆头圆角，与顶栏其他图标统一 -->
+    <!-- 顺序播放：竖排三箭头；线宽 2、圆头圆角，图形外框约 16dp，与其他模式及顶栏图标统一 -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M5.0,6.5 H18.5 M16.7,4.7 L18.5,6.5 L16.7,8.3 M5.0,12 H18.5 M16.7,10.2 L18.5,12 L16.7,13.8 M5.0,17.5 H18.5 M16.7,15.7 L18.5,17.5 L16.7,19.3"
-        android:strokeColor="#FFFFFF"
+        android:pathData="M5.2,7.2 H18.2 M16.5,5.6 L18.2,7.2 L16.5,8.8 M5.2,12 H18.2 M16.5,10.4 L18.2,12 L16.5,13.6 M5.2,16.8 H18.2 M16.5,15.2 L18.2,16.8 L16.5,18.4"
+        android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
