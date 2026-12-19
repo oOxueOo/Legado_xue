@@ -214,8 +214,9 @@ object BookChapterList {
                 book.getUseReplaceRule(),
                 replaceBook = replaceBook
             )
-        if (book.totalChapterNum < list.size) {
-            book.lastCheckCount = list.size - book.totalChapterNum
+        val oldTotalChapterNum = book.totalChapterNum
+        if (oldTotalChapterNum > 0 && oldTotalChapterNum < list.size) {
+            book.lastCheckCount = list.size - oldTotalChapterNum
             book.latestChapterTime = System.currentTimeMillis()
         }
         book.lastCheckTime = System.currentTimeMillis()
@@ -527,8 +528,9 @@ object BookChapterList {
                 book.getUseReplaceRule(),
                 replaceBook = replaceBook
             )
-        if (book.totalChapterNum < list.size) {
-            book.lastCheckCount = list.size - book.totalChapterNum
+        val oldTotalChapterNum = book.totalChapterNum
+        if (oldTotalChapterNum > 0 && oldTotalChapterNum < list.size) {
+            book.lastCheckCount = list.size - oldTotalChapterNum
             book.latestChapterTime = System.currentTimeMillis()
         }
         book.lastCheckTime = System.currentTimeMillis()

@@ -41,10 +41,11 @@
         android:title="@string/offline_cache"
         app:showAsAction="always" />
 
-    <!-- 更多菜单按标题文字从短到长排列（同长度保持原顺序） -->
+    <!-- 更多菜单定稿顺序：登录（仅需登录书源显示）→ 日志 → 编辑书源 → 跳过片头片尾 → 复制播放链接 → 播放缓存 → 播放时加锁 -->
     <item
         android:id="@+id/menu_login"
         android:title="@string/login"
+        android:visible="false"
         app:showAsAction="never" />
 
     <item
@@ -58,25 +59,25 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_skip_credits"
+        android:title="@string/skip_book_credits"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_copy_audio_url"
+        android:title="@string/copy_play_url"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_audio_play_cache"
         android:title="@string/audio_play_cache"
         android:checkable="true"
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/menu_skip_credits"
-        android:title="@string/skip_book_credits"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/menu_wake_lock"
         android:title="@string/audio_play_wake_lock"
         android:checkable="true"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_copy_audio_url"
-        android:title="@string/copy_play_url"
         app:showAsAction="never" />
 
 </menu>

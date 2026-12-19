@@ -411,15 +411,14 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun skipTo(index: Int) {
         Coroutine.async {
+            if (index !in 0..<simulatedChapterSize) return@async
             stopPlay(savePosition = false)
-            if (index in 0..<simulatedChapterSize) {
-                durChapterIndex = index
-                durChapterPos = 0
-                durPlayUrl = ""
-                durLyric = null
-                saveRead()
-                loadPlayUrl()
-            }
+            durChapterIndex = index
+            durChapterPos = 0
+            durPlayUrl = ""
+            durLyric = null
+            saveRead()
+            loadPlayUrl()
         }
     }
 
@@ -428,15 +427,14 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun prev() {
         Coroutine.async {
+            if (durChapterIndex <= 0) return@async
             stopPlay(savePosition = false)
-            if (durChapterIndex > 0) {
-                durChapterIndex -= 1
-                durChapterPos = 0
-                durPlayUrl = ""
-                durLyric = null
-                saveRead()
-                loadPlayUrl()
-            }
+            durChapterIndex -= 1
+            durChapterPos = 0
+            durPlayUrl = ""
+            durLyric = null
+            saveRead()
+            loadPlayUrl()
         }
     }
 
@@ -445,16 +443,20 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun prevChapter() {
         Coroutine.async {
+            // 先判边界再停播：首集本来就会直接“上一集”，不能先把正在播的停掉
+            if (durChapterIndex <= 0) {
+                appCtx.toastOnUi(R.string.audio_toast_first_chapter)
+                return@async
+            }
             stopPlay(savePosition = false)
             flushReadTime()
-            if (durChapterIndex > 0) {
-                durChapterIndex -= 1
-                durChapterPos = 0
-                durPlayUrl = ""
-                durLyric = null
-                saveRead()
-                loadPlayUrl()
-            }
+            durChapterIndex -= 1
+            durChapterPos = 0
+            durPlayUrl = ""
+            durLyric = null
+            saveRead()
+            loadPlayUrl()
+            appCtx.toastOnUi(R.string.audio_toast_prev)
         }
     }
 
@@ -464,16 +466,20 @@ object AudioPlay : CoroutineScope by MainScope() {
      */
     fun nextChapter() {
         Coroutine.async {
+            // 先判边界再停播：末集本来就会直接“下一集”，不能先把正在播的停掉
+            if (durChapterIndex + 1 >= simulatedChapterSize) {
+                appCtx.toastOnUi(R.string.audio_toast_last_chapter)
+                return@async
+            }
             stopPlay(savePosition = false)
             flushReadTime()
-            if (durChapterIndex + 1 < simulatedChapterSize) {
-                durChapterIndex += 1
-                durChapterPos = 0
-                durPlayUrl = ""
-                durLyric = null
-                saveRead()
-                loadPlayUrl()
-            }
+            durChapterIndex += 1
+            durChapterPos = 0
+            durPlayUrl = ""
+            durLyric = null
+            saveRead()
+            loadPlayUrl()
+            appCtx.toastOnUi(R.string.audio_toast_next)
         }
     }
 

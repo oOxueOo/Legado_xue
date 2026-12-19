@@ -25,7 +25,22 @@ class AudioSpeedView @JvmOverloads constructor(
 
     companion object {
         val SPEEDS = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
-        val LABELS = arrayOf("0.5", "0.75", "1.0", "1.25", "1.5", "1.75", "2.0")
+
+        /** 倍速统一格式：整数/一位小数值保留 1 位（1.0/1.5/2.0），0.75/1.25/1.75 保留 2 位 */
+        fun formatSpeedValue(speed: Float): String {
+            val rounded = kotlin.math.round(speed * 100f) / 100f
+            val tenths = kotlin.math.round(rounded * 10f)
+            return if (abs(rounded * 10f - tenths) < 0.001f) {
+                String.format(Locale.ROOT, "%.1f", rounded)
+            } else {
+                String.format(Locale.ROOT, "%.2f", rounded)
+            }
+        }
+
+        /** 封面倍速胶囊文案：0.75X / 1.0X */
+        fun formatSpeedBadge(speed: Float): String = formatSpeedValue(speed) + "X"
+
+        val LABELS = Array(SPEEDS.size) { formatSpeedValue(SPEEDS[it]) }
         private const val TRACK_INSET_DP = 14f
         private const val TRACK_Y_DP = 30f
         private const val LABEL_BASELINE_DP = 12f
@@ -77,7 +92,7 @@ class AudioSpeedView @JvmOverloads constructor(
         val changed = idx != selectedIndex
         selectedIndex = idx
         speed = SPEEDS[idx]
-        contentDescription = String.format(Locale.ROOT, "%.2f", speed)
+        contentDescription = formatSpeedValue(speed)
         invalidate()
         if (changed && notify) onSpeedChangeListener?.invoke(speed)
     }
@@ -170,7 +185,7 @@ class AudioSpeedView @JvmOverloads constructor(
         if (idx != selectedIndex) {
             selectedIndex = idx
             speed = SPEEDS[idx]
-            contentDescription = String.format(Locale.ROOT, "%.2f", speed)
+            contentDescription = formatSpeedValue(speed)
             invalidate()
             onSpeedChangeListener?.invoke(speed)
         }

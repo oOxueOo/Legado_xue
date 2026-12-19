@@ -72,6 +72,10 @@ data class BookShelfDisplay(
     val canUpdate: Boolean,
     val order: Int,
     val readConfig: Book.ReadConfig?,
+    /** 真实章节数（不含 isVolume 分卷标题） */
+    val chapterCountWithoutVolume: Int,
+    /** 当前进度之后剩余的真实章节数（不含分卷标题），音视频普通书架未读数使用 */
+    val unreadChapterCountWithoutVolume: Int,
 ) {
     val isLocal: Boolean
         get() {
@@ -114,6 +118,21 @@ data class BookShelfDisplay(
     }
 
     fun getUnreadChapterNum(): Int = max(simulatedTotalChapterNum() - durChapterIndex - 1, 0)
+
+    /** 真实章节数：不含分卷标题；章节表还没落库时退回 totalChapterNum */
+    fun getRealChapterCount(): Int =
+        if (chapterCountWithoutVolume > 0) chapterCountWithoutVolume else totalChapterNum
+
+    /** 错落媒体卡右下角总集数：无分部（<=1）统一兜底 1 集 */
+    fun getDisplayEpisodeCount(): Int = max(getRealChapterCount(), 1)
+
+    /** 音视频普通书架的未读章节数：按真实章节统计，不把分卷标题算成集数 */
+    fun getMediaUnreadChapterNum(): Int =
+        if (chapterCountWithoutVolume > 0) {
+            max(unreadChapterCountWithoutVolume, 0)
+        } else {
+            getUnreadChapterNum()
+        }
 
     /**
      * 阅读进度 0..1；null = 未读（从未打开）。
@@ -233,7 +252,9 @@ interface BookDao {
         SELECT bookUrl, origin, originName, name, author, kind, customTag, intro, customIntro,
         coverUrl, customCoverUrl, wordCount, type, `group`, latestChapterTitle, latestChapterTime,
         lastCheckCount, totalChapterNum, durChapterTitle, durChapterIndex, durChapterPos, durChapterTime,
-        canUpdate, `order`, readConfig
+        canUpdate, `order`, readConfig,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0) AS chapterCountWithoutVolume,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0 AND chapters.`index` > books.durChapterIndex) AS unreadChapterCountWithoutVolume
         FROM books
         WHERE (type & ${BookType.notShelf}) = 0
         ORDER BY durChapterTime DESC
@@ -247,7 +268,9 @@ interface BookDao {
         SELECT bookUrl, origin, originName, name, author, kind, customTag, intro, customIntro,
         coverUrl, customCoverUrl, wordCount, type, `group`, latestChapterTitle, latestChapterTime,
         lastCheckCount, totalChapterNum, durChapterTitle, durChapterIndex, durChapterPos, durChapterTime,
-        canUpdate, `order`, readConfig
+        canUpdate, `order`, readConfig,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0) AS chapterCountWithoutVolume,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0 AND chapters.`index` > books.durChapterIndex) AS unreadChapterCountWithoutVolume
         FROM books
         WHERE (type & ${BookType.notShelf}) = 0
         AND (type & ${BookType.audio}) > 0
@@ -261,7 +284,9 @@ interface BookDao {
         SELECT bookUrl, origin, originName, name, author, kind, customTag, intro, customIntro,
         coverUrl, customCoverUrl, wordCount, type, `group`, latestChapterTitle, latestChapterTime,
         lastCheckCount, totalChapterNum, durChapterTitle, durChapterIndex, durChapterPos, durChapterTime,
-        canUpdate, `order`, readConfig
+        canUpdate, `order`, readConfig,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0) AS chapterCountWithoutVolume,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0 AND chapters.`index` > books.durChapterIndex) AS unreadChapterCountWithoutVolume
         FROM books
         WHERE (type & ${BookType.notShelf}) = 0
         AND (type & ${BookType.video}) > 0
@@ -275,7 +300,9 @@ interface BookDao {
         SELECT bookUrl, origin, originName, name, author, kind, customTag, intro, customIntro,
         coverUrl, customCoverUrl, wordCount, type, `group`, latestChapterTitle, latestChapterTime,
         lastCheckCount, totalChapterNum, durChapterTitle, durChapterIndex, durChapterPos, durChapterTime,
-        canUpdate, `order`, readConfig
+        canUpdate, `order`, readConfig,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0) AS chapterCountWithoutVolume,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0 AND chapters.`index` > books.durChapterIndex) AS unreadChapterCountWithoutVolume
         FROM books
         WHERE (type & ${BookType.notShelf}) = 0
         AND (type & ${BookType.local}) > 0
@@ -289,7 +316,9 @@ interface BookDao {
         SELECT bookUrl, origin, originName, name, author, kind, customTag, intro, customIntro,
         coverUrl, customCoverUrl, wordCount, type, `group`, latestChapterTitle, latestChapterTime,
         lastCheckCount, totalChapterNum, durChapterTitle, durChapterIndex, durChapterPos, durChapterTime,
-        canUpdate, `order`, readConfig
+        canUpdate, `order`, readConfig,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0) AS chapterCountWithoutVolume,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0 AND chapters.`index` > books.durChapterIndex) AS unreadChapterCountWithoutVolume
         FROM books
         WHERE (type & ${BookType.notShelf}) = 0
         AND (`group` & :group) > 0
@@ -303,7 +332,9 @@ interface BookDao {
         SELECT bookUrl, origin, originName, name, author, kind, customTag, intro, customIntro,
         coverUrl, customCoverUrl, wordCount, type, `group`, latestChapterTitle, latestChapterTime,
         lastCheckCount, totalChapterNum, durChapterTitle, durChapterIndex, durChapterPos, durChapterTime,
-        canUpdate, `order`, readConfig
+        canUpdate, `order`, readConfig,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0) AS chapterCountWithoutVolume,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0 AND chapters.`index` > books.durChapterIndex) AS unreadChapterCountWithoutVolume
         FROM books
         WHERE (type & ${BookType.notShelf}) = 0
         AND (type & ${BookType.text}) > 0
@@ -318,7 +349,9 @@ interface BookDao {
         SELECT bookUrl, origin, originName, name, author, kind, customTag, intro, customIntro,
         coverUrl, customCoverUrl, wordCount, type, `group`, latestChapterTitle, latestChapterTime,
         lastCheckCount, totalChapterNum, durChapterTitle, durChapterIndex, durChapterPos, durChapterTime,
-        canUpdate, `order`, readConfig
+        canUpdate, `order`, readConfig,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0) AS chapterCountWithoutVolume,
+        (SELECT COUNT(*) FROM chapters WHERE chapters.bookUrl = books.bookUrl AND chapters.isVolume = 0 AND chapters.`index` > books.durChapterIndex) AS unreadChapterCountWithoutVolume
         FROM books
         WHERE (type & ${BookType.notShelf}) = 0
         AND (type & ${BookType.image}) > 0

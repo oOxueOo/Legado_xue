@@ -2776,12 +2776,18 @@
     <string name="rr_episode_range">第 %1$d–%2$d 集</string>
     <string name="rr_chapter_range">第 %1$d–%2$d 章</string>
     <string name="rr_page_chapter_range">第 %1$d–%2$d 话</string>
-    <string name="audio_stagger">音频错落</string>
-    <string name="video_stagger">视频错落</string>
+    <string name="audio_stagger">音频封面错落</string>
+    <string name="video_stagger">视频封面错落</string>
     <string name="play_mode_sequential">顺序播放</string>
     <string name="play_mode_single_loop">单曲循环</string>
     <string name="play_mode_random">随机播放</string>
     <string name="play_mode_list_loop">列表循环</string>
     <string name="timer_minutes">%d 分钟</string>
     <string name="audio_speed_title">播放速度</string>
+    <string name="audio_toast_prev">上一集</string>
+    <string name="audio_toast_next">下一集</string>
+    <string name="audio_toast_first_chapter">已经是第一集</string>
+    <string name="audio_toast_last_chapter">已经是最后一集</string>
+    <string name="audio_toast_timer_set">已定时 %1$d 分钟</string>
+    <string name="audio_toast_timer_off">定时已关闭</string>
 </resources>

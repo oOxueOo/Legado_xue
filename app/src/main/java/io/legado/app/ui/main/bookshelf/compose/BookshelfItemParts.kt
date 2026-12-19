@@ -68,8 +68,8 @@ internal const val SHELF_BADGE_LINE_HEIGHT = 12
 /**
  * 未读角标 / 更新中转圈。
  *
- * 更新中优先显示转圈（与 View 版一致）；角标在有新章节时用强调色，否则用中性灰
- * （对齐 View 侧 `R.color.darker_gray` 的观感）；数量为 0 或开关关闭时整体隐藏。
+ * 更新中优先显示转圈（与 View 版一致）；角标统一用中性浅灰
+ * （对齐 View 侧 `R.color.darker_gray` 的观感），不因有新章节变色；数量为 0 或开关关闭时整体隐藏。
  */
 @Composable
 internal fun BookshelfItemStatus(
@@ -87,13 +87,9 @@ internal fun BookshelfItemStatus(
         return
     }
     if (!showUnread || bookItem.unreadCount <= 0) return
-    // 未高亮角标沿用 View 版 BadgeView 的固定浅灰（半透明 #AAAAAA），不随主题次要文字色走：
+    // 未读角标统一用固定浅灰（半透明 #AAAAAA），不随新章节强调色变化，也不随主题次要文字色走：
     // 上一版误用 pageSecondaryTextColor，深色不透明，观感比原版重
-    val badgeColor = if (bookItem.hasNewChapter) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        Color(LocalContext.current.getCompatColor(R.color.darker_gray))
-    }
+    val badgeColor = Color(LocalContext.current.getCompatColor(R.color.darker_gray))
     val textColor = if (badgeColor.luminance() > 0.5f) Color.Black else Color.White
     Box(
         modifier = modifier

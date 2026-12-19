@@ -3,6 +3,7 @@ package io.legado.app.ui.main.bookshelf.compose
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,7 +16,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 错落书架用的封面宽高比（宽 / 高，如 3:4 竖封面 = 0.75）。
@@ -34,10 +34,11 @@ object ShelfCoverAspect {
     /** 夹到可用区间：单本异形封面（超长条、超宽条）不至于把一列拉得过高或过扁 */
     fun clamp(aspect: Float): Float = aspect.coerceIn(MIN_ASPECT, MAX_ASPECT)
 
-    private val cache = ConcurrentHashMap<String, Float>()
+    /** 书架常驻封面数量有限，给个上限避免长期滚动把路径-比例无限攒在内存里 */
+    private val cache = LruCache<String, Float>(200)
 
     /** 已经量过的比例；没量过返回 null，调用方先用默认值占位 */
-    fun cached(path: String?): Float? = path?.let { cache[it] }
+    fun cached(path: String?): Float? = path?.let { cache.get(it) }
 
     /** 读封面真实比例：主线程不要调，内部已切到 IO */
     suspend fun load(context: Context, path: String?): Float {
@@ -45,7 +46,7 @@ object ShelfCoverAspect {
         cache[path]?.let { return it }
         val measured = withContext(Dispatchers.IO) { measure(context, path) }
         // 只缓存量对了的结果：网络封面首帧还没落地时读不到尺寸，下次组合再读一遍
-        measured?.let { cache[path] = it }
+        measured?.let { cache.put(path, it) }
         return measured ?: DEFAULT_ASPECT
     }
 

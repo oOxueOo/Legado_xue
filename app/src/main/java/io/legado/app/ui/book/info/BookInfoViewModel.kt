@@ -443,7 +443,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 replaceBook = replaceBook,
             )
         }
-        if (baseTotalChapterNum < chapters.size) {
+        if (baseTotalChapterNum > 0 && baseTotalChapterNum < chapters.size) {
             book.lastCheckCount = chapters.size - baseTotalChapterNum
             book.latestChapterTime = System.currentTimeMillis()
         }
@@ -735,6 +735,8 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 } else if (ReadManga.book?.isSameNameAuthor(book) == true) {
                     ReadManga.inBookshelf = true
                 }
+                // 新加入书架的书不亮“有更新”强调：首次入库不记 lastCheckCount
+                book.lastCheckCount = 0
                 book.save()
                 SourceCallBack.callBackBook(SourceCallBack.ADD_BOOK_SHELF, bookSource, book)
             }

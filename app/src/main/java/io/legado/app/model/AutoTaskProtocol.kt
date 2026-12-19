@@ -111,8 +111,14 @@ object AutoTaskProtocol {
         // 与 Web 端 refreshToc 的落库口径一致：全量替换章节表并回写书籍概要字段
         appDb.bookChapterDao.delByBook(book.bookUrl)
         appDb.bookChapterDao.insert(*toc.toTypedArray())
+        val oldTotal = if (beforeCount > 0) beforeCount else book.totalChapterNum
+        val now = System.currentTimeMillis()
+        if (oldTotal > 0 && toc.size > oldTotal) {
+            book.lastCheckCount = toc.size - oldTotal
+            book.latestChapterTime = now
+        }
         book.totalChapterNum = toc.size
-        book.lastCheckTime = System.currentTimeMillis()
+        book.lastCheckTime = now
         toc.lastOrNull { !it.isVolume }?.title?.let { book.latestChapterTitle = it }
         appDb.bookDao.update(book)
         val afterList = toc

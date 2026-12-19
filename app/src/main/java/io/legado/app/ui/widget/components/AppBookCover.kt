@@ -531,6 +531,10 @@ fun AppBookCover(
     contentDescription: String?,
     sourceOrigin: String? = null,
     cornerRadius: Dp = AppDimens.bookCoverCornerRadius,
+    /** 只圆上面两个角，底部与下方书名面板齐平（错落卡用） */
+    topOnlyCorners: Boolean = false,
+    /** 是否绘制无样式封面的外部投影（错落卡不需要） */
+    showShadow: Boolean = true,
     coverStyle: Int = AppDimens.SHELF_COVER_STYLE_NONE,
     loadOnlyWifi: Boolean = false,
     /** 音视频横卡填充：整图 contain、空处同帧模糊（纯色封面填主色）；竖卡不走这条 */
@@ -554,7 +558,11 @@ fun AppBookCover(
     val defaultCoverShown = !htmlCover && (realPath == null || useDefaultCover)
 
     val styled = coverStyle != AppDimens.SHELF_COVER_STYLE_NONE
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = if (topOnlyCorners) {
+        RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+    } else {
+        RoundedCornerShape(cornerRadius)
+    }
     // 主题主色的压暗版：封面取不到主色（动图 / 取色失败）时给色带兜底
     val themePrimary = MaterialTheme.colorScheme.primary
     val fallbackSpine = remember(themePrimary) {
@@ -670,7 +678,7 @@ fun AppBookCover(
             .then(
                 // 投影画在裁剪之前：clip 之后阴影会被一起裁掉，投影必须落在外层。
                 // 立体封面自己画定向光影，这里只负责"无"档的原 elevation 软影。
-                if (!styled && AppConfig.bookCoverShadow) {
+                if (!styled && AppConfig.bookCoverShadow && showShadow) {
                     Modifier.shadow(
                         elevation = AppDimens.bookCoverShadowElevation,
                         shape = shape,
@@ -706,7 +714,7 @@ fun AppBookCover(
                 .fillMaxSize()
                 .clip(shape)
                 .background(
-                    if (AppConfig.bookCoverShadow || styled) MaterialTheme.colorScheme.background
+                    if ((AppConfig.bookCoverShadow && showShadow) || styled) MaterialTheme.colorScheme.background
                     else Color.Transparent
                 )
         ) {

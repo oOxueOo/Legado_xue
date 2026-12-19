@@ -2800,4 +2800,10 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="play_mode_list_loop">Repeat all</string>
     <string name="timer_minutes">%d min</string>
     <string name="audio_speed_title">Playback speed</string>
+    <string name="audio_toast_prev">Previous episode</string>
+    <string name="audio_toast_next">Next episode</string>
+    <string name="audio_toast_first_chapter">Already at the first episode</string>
+    <string name="audio_toast_last_chapter">Already at the last episode</string>
+    <string name="audio_toast_timer_set">Timer set for %1$d minutes</string>
+    <string name="audio_toast_timer_off">Timer turned off</string>
 </resources>

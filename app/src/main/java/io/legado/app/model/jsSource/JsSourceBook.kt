@@ -2,6 +2,7 @@ package io.legado.app.model.jsSource
 
 import io.legado.app.R
 import io.legado.app.constant.BookSourceType
+import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
@@ -120,7 +121,9 @@ object JsSourceBook {
             if (chapters.isEmpty()) {
                 throw TocEmptyException(appCtx.getString(R.string.chapter_list_empty))
             }
-            updateChapterSummary(book, chapters)
+            // 详情合并可能已提前写入新总数，这里从数据库取更新前的旧总数用于判断新增
+            val oldTotal = appDb.bookDao.getBook(book.bookUrl)?.totalChapterNum ?: 0
+            updateChapterSummary(book, chapters, oldTotal)
             Debug.log(source.bookSourceUrl, "◇JS源目录完成，共${chapters.size}章")
             chapters
         }.onFailure {
@@ -165,12 +168,18 @@ object JsSourceBook {
      * 标题统一走 [BookChapter.getDisplayTitle]，与声明式书源保持同样的替换规则/简繁处理，
      * 避免 JS 源与规则源在详情页、书架显示的标题不一致。
      */
-    private fun updateChapterSummary(book: Book, chapters: List<BookChapter>) {
+    private fun updateChapterSummary(book: Book, chapters: List<BookChapter>, oldTotal: Int) {
         val replaceRules = ContentProcessor.get(book).getTitleReplaceRules()
         val replaceBook = book.toReplaceBook()
         val useReplace = book.getUseReplaceRule()
+        val now = System.currentTimeMillis()
         book.durChapterTitle = chapters.getOrElse(book.durChapterIndex) { chapters.last() }
             .getDisplayTitle(replaceRules, useReplace, replaceBook = replaceBook)
+        if (oldTotal > 0 && chapters.size > oldTotal) {
+            book.lastCheckCount = chapters.size - oldTotal
+            book.latestChapterTime = now
+        }
+        book.lastCheckTime = now
         book.totalChapterNum = chapters.size
         book.latestChapterTitle = chapters
             .getOrElse(book.simulatedTotalChapterNum() - 1) { chapters.last() }

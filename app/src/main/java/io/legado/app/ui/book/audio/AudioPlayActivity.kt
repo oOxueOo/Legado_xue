@@ -1,6 +1,9 @@
 package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
+import android.content.res.Configuration
+import android.graphics.Matrix
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -19,6 +22,10 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
 import com.dirror.lyricviewx.OnPlayClickListener
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -70,8 +77,6 @@ import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
-import kotlin.math.abs
 
 /**
  * 音频播放
@@ -91,7 +96,14 @@ class AudioPlayActivity :
     private var lastSeekTime = 0L
     private var lastCoverPath: String? = null
     private var coverInited = false
-    private var coverRatio = DEFAULT_COVER_RATIO
+    /** 封面高宽比（高/宽）；0 表示当前新封面还没测到，不先用 4:3 占位避免跳一下 */
+    private var coverRatio = 0f
+    private var rawTitleText: String = ""
+    private var rawSubTitleText: String = ""
+    private var lastTitleWrapWidth = -1
+    private var lastSubTitleWrapWidth = -1
+    /** 封面框尺寸变化后，等 ImageView 完成新尺寸布局再显示，避免先按旧框露一帧 */
+    private var pendingCoverReveal: Boolean? = null
     private var playMode = AudioPlay.PlayMode.LIST_END_STOP
     private var lyricOn = false
     private var oldLyric: String? = null
@@ -129,20 +141,30 @@ class AudioPlayActivity :
         binding.flCoverBox?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) {
                 applyCoverFrame(coverRatio)
+                applyCoverMatrix()
             }
+        }
+        (binding.ivCover as? View)?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) {
+                applyCoverMatrix()
+                pendingCoverReveal?.let { animate ->
+                    pendingCoverReveal = null
+                    revealCover(animate)
+                }
+            }
+        }
+        binding.tvAudioTitle?.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ ->
+            if (r - l != or - ol) applyTitleText()
+        }
+        binding.tvSubTitle.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ ->
+            if (r - l != or - ol) applySubTitleText()
         }
         AudioPlay.register(this)
         viewModel.titleData.observe(this) { name ->
-            val titleView = binding.tvAudioTitle
-            if (titleView != null) {
-                titleView.text = name
-                titleView.isSelected = true
-            } else {
-                binding.titleBar.title = name
-            }
+            setRawTitleText(name.orEmpty())
             val lyric = AudioPlay.durChapter?.getVariable("lyric")?.takeIf { it.isNotBlank() }
             upLyric(lyric ?: AudioPlay.durLyric)
-            binding.root.post { applyCoverFrame(coverRatio) }
+            binding.root.post { if (coverRatio > 0f) applyCoverFrame(coverRatio) }
         }
         viewModel.coverData.observe(this) {
             upCover(it)
@@ -152,19 +174,87 @@ class AudioPlayActivity :
             initListener()
         }
         initView()
-        // 首帧布局完成后再按封面真实比例收放封面框（参考听书X CoverRow）
-        binding.root.post { applyCoverFrame(coverRatio) }
+        binding.root.post {
+            if (coverRatio > 0f) applyCoverFrame(coverRatio)
+            applyCoverMatrix()
+            applyTitleText()
+            applySubTitleText()
+        }
     }
 
-    /** 书名单独一行放在顶栏下方，用小一号的 15sp，跑马灯滚动 */
+    /** 竖屏书名 15sp、最多两行居中，不跑马灯；横屏旧布局不变 */
     private fun setupTitleBar() {
         binding.titleBar.toolbar.popupTheme = R.style.AudioPlayPopupTheme
+        // Toolbar 可能已先被 TitleBar 挂成 ActionBar，菜单弹出上下文会沿用当时主题；
+        // 这里用已设置深棕 popupTheme 的 Toolbar 重新安装一次，确保三点菜单拿到新样式
+        setSupportActionBar(binding.titleBar.toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        binding.titleBar.refreshTopBarContentColor()
         binding.tvAudioTitle?.apply {
             textSize = 15f
-            ellipsize = TextUtils.TruncateAt.MARQUEE
-            marqueeRepeatLimit = -1
-            isSelected = true
+            ellipsize = TextUtils.TruncateAt.END
+            isSelected = false
         }
+    }
+
+    private fun isPortrait(): Boolean =
+        resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    private fun setRawTitleText(value: String) {
+        rawTitleText = value
+        val titleView = binding.tvAudioTitle
+        if (titleView == null) {
+            binding.titleBar.title = value
+            return
+        }
+        lastTitleWrapWidth = -1
+        applyTitleText()
+    }
+
+    private fun applyTitleText() {
+        val titleView = binding.tvAudioTitle ?: return
+        if (!isPortrait()) {
+            titleView.text = rawTitleText
+            return
+        }
+        val maxWidth = titleView.width - titleView.paddingLeft - titleView.paddingRight
+        if (maxWidth <= 0) {
+            titleView.text = rawTitleText
+            return
+        }
+        if (maxWidth == lastTitleWrapWidth) return
+        lastTitleWrapWidth = maxWidth
+        titleView.text = AudioPlayTextBalancer.balanceTwoLines(
+            rawTitleText,
+            titleView.paint,
+            maxWidth.toFloat(),
+        )
+    }
+
+    private fun setRawSubTitleText(value: String) {
+        rawSubTitleText = value
+        lastSubTitleWrapWidth = -1
+        applySubTitleText()
+    }
+
+    private fun applySubTitleText() {
+        val titleView = binding.tvSubTitle
+        if (!isPortrait()) {
+            titleView.text = rawSubTitleText
+            return
+        }
+        val maxWidth = titleView.width - titleView.paddingLeft - titleView.paddingRight
+        if (maxWidth <= 0) {
+            titleView.text = rawSubTitleText
+            return
+        }
+        if (maxWidth == lastSubTitleWrapWidth) return
+        lastSubTitleWrapWidth = maxWidth
+        titleView.text = AudioPlayTextBalancer.balanceTwoLines(
+            rawSubTitleText,
+            titleView.paint,
+            maxWidth.toFloat(),
+        )
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -480,41 +570,106 @@ class AudioPlayActivity :
         coverInited = true
         lastCoverPath = path
         val sourceOrigin = AudioPlay.bookSource?.bookSourceUrl
-        // 先取缓存比例占位（没有就按竖版 4:3），测到真实比例后再校正
-        coverRatio = AudioCoverAspect.get(path) ?: DEFAULT_COVER_RATIO
-        binding.root.post { applyCoverFrame(coverRatio) }
-        // 横竖屏封面控件类型不同（ShapeableImageView / CircleImageView），
-        // ViewBinding 合并后 ivCover 的类型是 View，这里显式按 ImageView 使用
         val coverView = binding.ivCover as ImageView
-        BookCover.load(this, path, sourceOrigin = sourceOrigin, centerCrop = false) {
+        if (!isPortrait()) {
+            // 横屏旧布局保持原样：圆形封面 centerCrop，不走边界/矩阵/淡入
+            BookCover.load(this, path, sourceOrigin = sourceOrigin, centerCrop = false) {
+                BookCover.loadBlur(this, path, sourceOrigin = sourceOrigin)
+                    .into(binding.ivBg)
+            }.into(coverView)
+            return
+        }
+        val cachedRatio = AudioCoverAspect.get(path)
+        coverRatio = cachedRatio ?: 0f
+        pendingCoverReveal = null
+        coverView.animate().cancel()
+        coverView.alpha = 0f
+        val request = BookCover.load(this, path, sourceOrigin = sourceOrigin, centerCrop = false) {
             BookCover.loadBlur(this, path, sourceOrigin = sourceOrigin)
                 .into(binding.ivBg)
-        }.into(coverView)
-        BookCover.loadAspectRatio(this, path, sourceOrigin = sourceOrigin) { ratio ->
-            if (ratio != null && lastCoverPath == path) {
-                AudioCoverAspect.put(path, ratio)
-                if (abs(ratio - coverRatio) > RATIO_TOLERANCE) {
-                    coverRatio = ratio
-                    binding.root.post { applyCoverFrame(ratio) }
+        }
+        request.listener(object : RequestListener<Drawable> {
+            override fun onLoadFailed(
+                e: GlideException?,
+                model: Any?,
+                target: Target<Drawable>,
+                isFirstResource: Boolean,
+            ): Boolean {
+                if (lastCoverPath == path) {
+                    val fallback = cachedRatio ?: DEFAULT_COVER_RATIO
+                    coverRatio = fallback
+                    binding.root.post {
+                        if (lastCoverPath == path) {
+                            showCoverAtFrame(fallback, animate = false)
+                        }
+                    }
                 }
+                return false
             }
+
+            override fun onResourceReady(
+                resource: Drawable,
+                model: Any,
+                target: Target<Drawable>?,
+                dataSource: DataSource,
+                isFirstResource: Boolean,
+            ): Boolean {
+                if (lastCoverPath == path) {
+                    val ratio = cachedRatio
+                        ?: runCatching {
+                            resource.intrinsicHeight.toFloat() / resource.intrinsicWidth
+                        }.getOrNull()?.takeIf { it > 0f && it.isFinite() }
+                        ?: DEFAULT_COVER_RATIO
+                    coverRatio = ratio
+                    AudioCoverAspect.put(path, ratio)
+                    binding.root.post {
+                        if (lastCoverPath != path) return@post
+                        // 内存/磁盘缓存命中直接显示；首次联网加载 150ms 淡入
+                        showCoverAtFrame(ratio, animate = dataSource == DataSource.REMOTE)
+                    }
+                }
+                return false
+            }
+        }).into(coverView)
+    }
+
+    private fun showCoverAtFrame(ratio: Float, animate: Boolean) {
+        val changed = applyCoverFrame(ratio)
+        if (changed) {
+            // 等 wrap/ivCover 完成新尺寸布局后再摆矩阵并显示
+            pendingCoverReveal = animate
+        } else {
+            pendingCoverReveal = null
+            applyCoverMatrix()
+            revealCover(animate)
+        }
+    }
+
+    private fun revealCover(animate: Boolean) {
+        val coverView = binding.ivCover as? ImageView ?: return
+        coverView.animate().cancel()
+        if (animate) {
+            coverView.animate().alpha(1f).setDuration(150).start()
+        } else {
+            coverView.alpha = 1f
         }
     }
 
     /**
-     * 参考听书X CoverRow：封面区由布局约束成弹性边界（左右 12dp、上距书名 6dp、
-     * 下距章节行 12dp），这里只按原图真实高宽比计算封面在外框内的尺寸并居中，
-     * 不裁切、不变形；边界尺寸随屏幕宽高变化。
+     * 竖屏封面边界（左右 16dp、上下各距书名/章节名 18dp）内按真实高宽比居中：
+     * - 比例不超过 2:3（高/宽 1.5）的封面完整显示、不裁切；
+     * - 超过 2:3 的超长竖图只铺满 2:3 框，由 [applyCoverMatrix] 保留上半、裁掉底部。
      */
-    private fun applyCoverFrame(ratio: Float) {
-        if (ratio <= 0f) return
-        val box = binding.flCoverBox ?: return
-        val wrap = binding.clCoverWrap ?: return
+    private fun applyCoverFrame(ratio: Float): Boolean {
+        if (ratio <= 0f) return false
+        val box = binding.flCoverBox ?: return false
+        val wrap = binding.clCoverWrap ?: return false
         val boundW = box.width
         val boundH = box.height
-        if (boundW <= 0 || boundH <= 0) return
-        val wrapLp = wrap.layoutParams as? FrameLayout.LayoutParams ?: return
-        val byWidth = boundW * ratio
+        if (boundW <= 0 || boundH <= 0) return false
+        val wrapLp = wrap.layoutParams as? FrameLayout.LayoutParams ?: return false
+        val frameRatio = ratio.coerceAtMost(MAX_COVER_RATIO)
+        val byWidth = boundW * frameRatio
         val coverW: Int
         val coverH: Int
         if (byWidth <= boundH) {
@@ -522,21 +677,75 @@ class AudioPlayActivity :
             coverH = byWidth.toInt()
         } else {
             coverH = boundH
-            coverW = (boundH / ratio).toInt()
+            coverW = (boundH / frameRatio).toInt()
         }
-        if (coverW <= 0 || coverH <= 0) return
-        if (wrapLp.width != coverW || wrapLp.height != coverH) {
+        if (coverW <= 0 || coverH <= 0) return false
+        val changed = wrapLp.width != coverW || wrapLp.height != coverH
+        if (changed) {
             wrapLp.width = coverW
             wrapLp.height = coverH
             wrapLp.gravity = Gravity.CENTER
             wrap.layoutParams = wrapLp
+            updateBadgeMargins(coverW, coverH)
+        }
+        return changed
+    }
+
+    /** 超长竖图大于 2:3：按 2:3 框铺满，缩放后 dy=0 保留上半，水平居中裁底部 */
+    private fun applyCoverMatrix() {
+        if (!isPortrait()) return
+        val coverView = binding.ivCover as? ImageView ?: return
+        val drawable = coverView.drawable ?: return
+        val viewW = coverView.width.toFloat()
+        val viewH = coverView.height.toFloat()
+        val bmpW = drawable.intrinsicWidth.toFloat()
+        val bmpH = drawable.intrinsicHeight.toFloat()
+        if (viewW <= 0f || viewH <= 0f || bmpW <= 0f || bmpH <= 0f) return
+        if (coverRatio > MAX_COVER_RATIO + 0.001f) {
+            coverView.scaleType = ImageView.ScaleType.MATRIX
+            val scale = maxOf(viewW / bmpW, viewH / bmpH)
+            val dx = (viewW - bmpW * scale) / 2f
+            val matrix = Matrix()
+            matrix.setScale(scale, scale)
+            matrix.postTranslate(dx, 0f)
+            coverView.imageMatrix = matrix
+        } else {
+            if (coverView.scaleType != ImageView.ScaleType.FIT_CENTER) {
+                coverView.scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            coverView.imageMatrix = Matrix()
+        }
+    }
+
+    /** 倍速/定时胶囊随封面短边自适应边距：常规 10dp，短边约 4%，下限 6dp（横版/小屏收紧） */
+    private fun updateBadgeMargins(coverW: Int, coverH: Int) {
+        val shortEdge = minOf(coverW, coverH).toFloat()
+        val inset = maxOf(6f.dpToPx(), minOf(10f.dpToPx(), shortEdge * 0.04f)).toInt()
+        binding.tvSpeedBadge?.let { view ->
+            val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return@let
+            if (lp.marginStart != inset || lp.topMargin != inset) {
+                lp.marginStart = inset
+                lp.leftMargin = inset
+                lp.topMargin = inset
+                view.layoutParams = lp
+            }
+        }
+        binding.tvTimerBadge?.let { view ->
+            val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return@let
+            if (lp.marginEnd != inset || lp.topMargin != inset) {
+                lp.marginEnd = inset
+                lp.rightMargin = inset
+                lp.topMargin = inset
+                view.layoutParams = lp
+            }
         }
     }
 
     companion object {
-        /** 未测到比例前先按竖版 4:3（高/宽）占位，同听书X */
-        private const val DEFAULT_COVER_RATIO = 4f / 3f
-        private const val RATIO_TOLERANCE = 0.01f
+        /** 详情/兜底时没有真实比例才用 2:3（高/宽 1.5） */
+        private const val DEFAULT_COVER_RATIO = 3f / 2f
+        /** 竖屏封面比例上限：高/宽 ≤ 2:3（1.5），超过的只保留上半裁底部 */
+        private const val MAX_COVER_RATIO = 3f / 2f
     }
 
     override fun upLyric(lyric: String?) {
@@ -670,17 +879,22 @@ class AudioPlayActivity :
         }
         observeEventSticky<Int>(EventBus.AUDIO_STATE) {
             AudioPlay.status = it
+            val portrait = isPortrait()
             if (it == Status.PLAY) {
-                binding.fabPlayStop.setImageResource(R.drawable.ic_pause_36dp)
+                binding.fabPlayStop.setImageResource(
+                    if (portrait) R.drawable.ic_pause_round else R.drawable.ic_pause_36dp
+                )
             } else {
-                binding.fabPlayStop.setImageResource(R.drawable.ic_play_36dp)
+                binding.fabPlayStop.setImageResource(
+                    if (portrait) R.drawable.ic_play_round else R.drawable.ic_play_36dp
+                )
             }
         }
         observeEventSticky<String>(EventBus.AUDIO_SUB_TITLE) {
-            binding.tvSubTitle.text = it
-            binding.ivSkipPrevious.isEnabled = AudioPlay.durChapterIndex > 0
-            binding.ivSkipNext.isEnabled =
-                AudioPlay.durChapterIndex < AudioPlay.simulatedChapterSize - 1
+            setRawSubTitleText(it)
+            // 首/末集仍保持可点：点击由 AudioPlay 判边界并 Toast 提示，不能先置灰导致点不到
+            binding.ivSkipPrevious.isEnabled = true
+            binding.ivSkipNext.isEnabled = true
         }
         observeEventSticky<Int>(EventBus.AUDIO_SIZE) {
             if (binding.playerProgress.max != it) binding.playerProgress.max = it
@@ -704,7 +918,7 @@ class AudioPlayActivity :
             if (it == 1f) {
                 badge?.gone()
             } else {
-                badge?.text = String.format(Locale.ROOT, "%.1fX", it)
+                badge?.text = AudioSpeedView.formatSpeedBadge(it)
                 badge?.visible()
             }
         }

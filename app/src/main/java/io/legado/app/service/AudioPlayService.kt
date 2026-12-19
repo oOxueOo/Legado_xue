@@ -47,6 +47,7 @@ import io.legado.app.ui.book.audio.AudioPlayActivity
 import io.legado.app.utils.activityPendingIntent
 import io.legado.app.utils.broadcastPendingIntent
 import io.legado.app.utils.isJsonArray
+import io.legado.app.utils.observeEvent
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.servicePendingIntent
@@ -138,6 +139,11 @@ class AudioPlayService : BaseService(),
         isRun = true
         exoPlayer.addListener(this)
         AudioPlay.registerService(this)
+        // 切集时 upDurChapter 会更新标题并派发该事件，通知栏标题/副标题立即跟着刷新
+        observeEvent<String>(EventBus.AUDIO_SUB_TITLE) {
+            upMediaMetadata()
+            upAudioPlayNotification()
+        }
         initMediaSession()
         initBroadcastReceiver()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
@@ -497,9 +503,11 @@ class AudioPlayService : BaseService(),
             dsJob = null
             postEvent(EventBus.AUDIO_DS, 0)
             upAudioPlayNotification()
+            toastOnUi(R.string.audio_toast_timer_off)
             return
         }
         doDs()
+        toastOnUi(getString(R.string.audio_toast_timer_set, timeMinute))
     }
 
     /**

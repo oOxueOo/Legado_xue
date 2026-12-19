@@ -47,7 +47,12 @@ class AudioSpeedDialog(private val context: Context) {
 
         fun updateValue(speed: Float) {
             val title = context.getString(R.string.audio_speed_title)
-            binding.tvSpeedValue.text = String.format(Locale.ROOT, "%s: %.2f x", title, speed)
+            binding.tvSpeedValue.text = String.format(
+                Locale.ROOT,
+                "%s: %s x",
+                title,
+                AudioSpeedView.formatSpeedValue(speed),
+            )
         }
         updateValue(current)
         binding.speedView.setSpeed(current)

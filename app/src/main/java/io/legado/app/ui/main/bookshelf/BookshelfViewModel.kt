@@ -109,11 +109,13 @@ class BookshelfViewModel(application: Application) : BaseViewModel(application) 
                     val dbBook = appDb.bookDao.getBook(it.name, it.author)
                     if (dbBook != null) {
                         val toc = WebBook.getChapterListAwait(bookSource, it).getOrThrow()
+                        it.lastCheckCount = 0
                         dbBook.migrateTo(it, toc)
                         appDb.bookDao.insert(it)
                         appDb.bookChapterDao.insert(*toc.toTypedArray())
                     } else {
                         it.order = appDb.bookDao.minOrder - 1
+                        it.lastCheckCount = 0
                         it.save()
                     }
                     successCount++

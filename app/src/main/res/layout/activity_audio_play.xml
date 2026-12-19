@@ -33,6 +33,7 @@
         app:navigationIcon="@drawable/ic_baseline_close"
         app:themeMode="dark" />
 
+    <!-- 竖屏书名：15sp、最多 2 行、水平居中，不跑马灯；断行由代码按宽度动态平衡 -->
     <TextView
         android:id="@+id/tv_audio_title"
         android:layout_width="0dp"
@@ -40,10 +41,9 @@
         android:layout_marginStart="16dp"
         android:layout_marginTop="10dp"
         android:layout_marginEnd="16dp"
-        android:ellipsize="marquee"
-        android:marqueeRepeatLimit="marquee_forever"
-        android:scrollHorizontally="true"
-        android:singleLine="true"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="2"
         android:textColor="@color/md_white_1000"
         android:textSize="15sp"
         app:layout_constraintEnd_toEndOf="parent"
@@ -51,15 +51,15 @@
         app:layout_constraintTop_toBottomOf="@id/title_bar"
         tools:text="鬼吹灯·牛大声演播·精绝古城" />
 
-    <!-- 听书X 弹性封面区：左右各 12dp、上距书名 6dp、下距章节行 9dp（章节行上移后保持封面大小不变），按原图比例居中完整显示 -->
+    <!-- 封面边界：左右各 16dp，上距书名 18dp，下距章节名 18dp；比例不超过 2:3，封面居中完整显示 -->
     <FrameLayout
         android:id="@+id/fl_cover_box"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="9dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="18dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="18dp"
         app:layout_constraintBottom_toTopOf="@id/ll_chapter_row"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -88,8 +88,8 @@
                 android:id="@+id/tv_speed_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="16dp"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="10dp"
                 android:background="@drawable/bg_audio_badge"
                 android:paddingStart="8dp"
                 android:paddingTop="3dp"
@@ -107,8 +107,8 @@
                 android:id="@+id/tv_timer_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:layout_marginEnd="16dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginEnd="10dp"
                 android:background="@drawable/bg_audio_badge"
                 android:paddingStart="8dp"
                 android:paddingTop="3dp"
@@ -126,50 +126,34 @@
 
     </FrameLayout>
 
+    <!-- 章节行：固定两行预留高度 50dp，居中显示，下拉箭头固定在文字下方 -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/ll_chapter_row"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="50dp"
         android:layout_marginBottom="28dp"
         app:layout_constraintBottom_toTopOf="@id/ll_play_menu">
 
-        <io.legado.app.ui.widget.image.ImageButton
-            android:id="@+id/iv_skip_previous"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="20dp"
-            android:background="@drawable/selector_circle_btn_bg"
-            android:contentDescription="@string/skip_previous"
-            android:padding="6dp"
-            android:src="@drawable/ic_skip_previous"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:tint="@color/md_white_1000"
-            tools:ignore="ImageContrastCheck" />
-
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/ll_chapter_title"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/iv_skip_next"
-            app:layout_constraintStart_toEndOf="@id/iv_skip_previous"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
             <TextView
                 android:id="@+id/tv_sub_title"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="42dp"
                 android:ellipsize="end"
                 android:gravity="center"
-                android:maxLines="1"
-                android:minHeight="22dp"
+                android:maxLines="2"
                 android:textColor="@color/md_white_1000"
                 android:textSize="16sp"
-                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
@@ -179,31 +163,17 @@
                 android:id="@+id/iv_chapter_arrow"
                 android:layout_width="15dp"
                 android:layout_height="6dp"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="2dp"
                 android:alpha="0.5"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_chapter_expand_wide"
+                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/tv_sub_title"
                 app:tint="@color/md_white_1000" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
-
-        <io.legado.app.ui.widget.image.ImageButton
-            android:id="@+id/iv_skip_next"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="20dp"
-            android:background="@drawable/selector_circle_btn_bg"
-            android:contentDescription="@string/skip_next"
-            android:padding="6dp"
-            android:src="@drawable/ic_skip_next"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:tint="@color/md_white_1000"
-            tools:ignore="ImageContrastCheck" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -217,7 +187,7 @@
         <LinearLayout
             android:id="@+id/ll_player_progress"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="20dp"
@@ -253,98 +223,148 @@
 
         </LinearLayout>
 
+        <!-- 五键等分整行，左右各 8dp，每个槽位约 68.8dp，触控区 48dp -->
         <LinearLayout
             android:id="@+id/ll_playback_row"
             android:layout_width="match_parent"
-            android:layout_height="88dp"
-            android:layout_marginTop="16dp"
+            android:layout_height="64dp"
+            android:layout_marginTop="10dp"
+            android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
 
-            <View
+            <FrameLayout
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
+                android:layout_height="64dp"
+                android:layout_weight="1">
 
-            <io.legado.app.ui.widget.image.ImageButton
-                android:id="@+id/iv_skip_back"
-                android:layout_width="58dp"
-                android:layout_height="48dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/skip_back_15"
-                android:padding="4dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_audio_skip_back_15"
-                app:tint="@color/md_white_1000"
-                tools:ignore="ImageContrastCheck" />
-
-            <Space
-                android:layout_width="26dp"
-                android:layout_height="1dp" />
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:layout_width="88dp"
-                android:layout_height="88dp">
-
-                <com.google.android.material.floatingactionbutton.FloatingActionButton
-                    android:id="@+id/fab_play_stop"
-                    android:layout_width="80dp"
-                    android:layout_height="80dp"
-                    android:contentDescription="@string/audio_play"
-                    android:src="@drawable/ic_play_36dp"
-                    android:tint="@color/audio_play_control_icon"
-                    app:backgroundTint="@color/md_white_1000"
-                    app:elevation="2dp"
-                    app:fabCustomSize="80dp"
-                    app:fabSize="normal"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:pressedTranslationZ="2dp"
+                <io.legado.app.ui.widget.image.ImageButton
+                    android:id="@+id/iv_skip_previous"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/selector_circle_btn_bg"
+                    android:contentDescription="@string/skip_previous"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_skip_previous_round"
+                    app:tint="@color/md_white_1000"
                     tools:ignore="ImageContrastCheck" />
 
-                <io.legado.app.ui.book.audio.AudioLoadingRingView
-                    android:id="@+id/progress_loading"
-                    android:layout_width="72dp"
-                    android:layout_height="72dp"
-                    android:elevation="4dp"
-                    android:visibility="invisible"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
+            </FrameLayout>
 
-            </androidx.constraintlayout.widget.ConstraintLayout>
-
-            <Space
-                android:layout_width="26dp"
-                android:layout_height="1dp" />
-
-            <io.legado.app.ui.widget.image.ImageButton
-                android:id="@+id/iv_skip_fwd"
-                android:layout_width="58dp"
-                android:layout_height="48dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/skip_fwd_15"
-                android:padding="4dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_audio_skip_fwd_15"
-                app:tint="@color/md_white_1000"
-                tools:ignore="ImageContrastCheck" />
-
-            <View
+            <FrameLayout
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
+                android:layout_height="64dp"
+                android:layout_weight="1">
+
+                <io.legado.app.ui.widget.image.ImageButton
+                    android:id="@+id/iv_skip_back"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/selector_circle_btn_bg"
+                    android:contentDescription="@string/skip_back_15"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_audio_skip_back_round"
+                    app:tint="@color/md_white_1000"
+                    tools:ignore="ImageContrastCheck" />
+
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1">
+
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:layout_gravity="center">
+
+                    <com.google.android.material.floatingactionbutton.FloatingActionButton
+                        android:id="@+id/fab_play_stop"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
+                        android:contentDescription="@string/audio_play"
+                        android:src="@drawable/ic_play_round"
+                        android:tint="@color/audio_play_control_icon"
+                        app:backgroundTint="@color/md_white_1000"
+                        app:elevation="0dp"
+                        app:fabCustomSize="60dp"
+                        app:fabSize="normal"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:maxImageSize="36dp"
+                        app:pressedTranslationZ="0dp"
+                        app:rippleColor="#33000000"
+                        tools:ignore="ImageContrastCheck" />
+
+                    <io.legado.app.ui.book.audio.AudioLoadingRingView
+                        android:id="@+id/progress_loading"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:elevation="4dp"
+                        android:visibility="invisible"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1">
+
+                <io.legado.app.ui.widget.image.ImageButton
+                    android:id="@+id/iv_skip_fwd"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/selector_circle_btn_bg"
+                    android:contentDescription="@string/skip_fwd_15"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_audio_skip_fwd_round"
+                    app:tint="@color/md_white_1000"
+                    tools:ignore="ImageContrastCheck" />
+
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1">
+
+                <io.legado.app.ui.widget.image.ImageButton
+                    android:id="@+id/iv_skip_next"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/selector_circle_btn_bg"
+                    android:contentDescription="@string/skip_next"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_skip_next_round"
+                    app:tint="@color/md_white_1000"
+                    tools:ignore="ImageContrastCheck" />
+
+            </FrameLayout>
 
         </LinearLayout>
 
         <Space
             android:layout_width="match_parent"
-            android:layout_height="20dp" />
+            android:layout_height="12dp" />
 
     </LinearLayout>
 

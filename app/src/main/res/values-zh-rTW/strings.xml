@@ -2305,12 +2305,18 @@
     <string name="rr_main_feature">正片</string>
     <string name="rr_chapter_n">第 %1$d 章</string>
     <string name="rr_page_chapter_n">第 %1$d 話</string>
-    <string name="audio_stagger">音訊錯落</string>
-    <string name="video_stagger">影片錯落</string>
+    <string name="audio_stagger">音訊封面錯落</string>
+    <string name="video_stagger">影片封面錯落</string>
     <string name="play_mode_sequential">順序播放</string>
     <string name="play_mode_single_loop">單曲循環</string>
     <string name="play_mode_random">隨機播放</string>
     <string name="play_mode_list_loop">列表循環</string>
     <string name="timer_minutes">%d 分鐘</string>
     <string name="audio_speed_title">播放速度</string>
+    <string name="audio_toast_prev">上一集</string>
+    <string name="audio_toast_next">下一集</string>
+    <string name="audio_toast_first_chapter">已經是第一集</string>
+    <string name="audio_toast_last_chapter">已經是最後一集</string>
+    <string name="audio_toast_timer_set">已定時 %1$d 分鐘</string>
+    <string name="audio_toast_timer_off">定時已關閉</string>
 </resources>

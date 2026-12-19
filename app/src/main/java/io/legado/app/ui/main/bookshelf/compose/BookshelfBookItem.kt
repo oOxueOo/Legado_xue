@@ -59,7 +59,11 @@ fun buildBookshelfBookItems(
             display = display,
             key = display.bookUrl,
             isUpdating = !display.isLocal && isUpdating(display.bookUrl),
-            unreadCount = display.getUnreadChapterNum(),
+            unreadCount = if (display.isAudio || display.isVideo) {
+                display.getMediaUnreadChapterNum()
+            } else {
+                display.getUnreadChapterNum()
+            },
             hasNewChapter = display.lastCheckCount > 0,
             lastUpdateText = if (displayConfig.showLastUpdateTime && !display.isLocal) {
                 display.latestChapterTime.toTimeAgo()
