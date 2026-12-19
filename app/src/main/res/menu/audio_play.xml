@@ -41,43 +41,11 @@
         android:title="@string/offline_cache"
         app:showAsAction="always" />
 
-    <!-- 更多菜单定稿顺序：登录（仅需登录书源显示）→ 日志 → 编辑书源 → 跳过片头片尾 → 复制播放链接 → 播放缓存 → 播放时加锁 -->
+    <!-- 更多菜单改为可点击动作项，由播放页用自定义深棕主题 PopupMenu 弹出，避免 toolbar 运行时改 popupTheme 不生效 -->
     <item
-        android:id="@+id/menu_login"
-        android:title="@string/login"
-        android:visible="false"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_log"
-        android:title="@string/log"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_edit_source"
-        android:title="@string/edit_book_source"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_skip_credits"
-        android:title="@string/skip_book_credits"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_copy_audio_url"
-        android:title="@string/copy_play_url"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_audio_play_cache"
-        android:title="@string/audio_play_cache"
-        android:checkable="true"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_wake_lock"
-        android:title="@string/audio_play_wake_lock"
-        android:checkable="true"
-        app:showAsAction="never" />
+        android:id="@+id/menu_more"
+        android:icon="@drawable/ic_more_vert"
+        android:title="@string/more"
+        app:showAsAction="always" />
 
 </menu>

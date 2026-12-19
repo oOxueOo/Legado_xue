@@ -1,7 +1,9 @@
 package io.legado.app.ui.widget.components
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.drawable.Animatable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -19,6 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -28,6 +33,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -42,6 +48,7 @@ import io.legado.app.ui.theme.LegadoTheme
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 
 /**
  * Compose 侧的非封面图片加载入口（theme-styles.md §7.3）。
@@ -169,6 +176,17 @@ internal class AppDrawablePainter(private val drawable: Drawable) : Painter() {
     /** 动画帧计数：动图每帧回调递增，读取它即可建立绘制依赖 */
     private var frameTick by mutableIntStateOf(0)
 
+    /** 静态位图走 Compose drawImage + FilterQuality.High（A 方案），比 nativeCanvas drawable 纹理过滤更干净 */
+    private val bitmap: Bitmap? = (drawable as? BitmapDrawable)
+        ?.takeIf { it.colorFilter == null && it.alpha == 255 }
+        ?.bitmap
+        ?.takeUnless { it.isRecycled }
+        ?.also { bmp ->
+            // 在包成 ImageBitmap 前开启 mipmap：尺寸未稳定/高清封面模式/源图小于控件时兜底
+            runCatching { if (!bmp.hasMipMap()) bmp.setHasMipMap(true) }
+        }
+    private val bitmapImage: ImageBitmap? = bitmap?.asImageBitmap()
+
     private val callback = object : Drawable.Callback {
         override fun invalidateDrawable(who: Drawable) {
             frameTick++
@@ -208,6 +226,22 @@ internal class AppDrawablePainter(private val drawable: Drawable) : Painter() {
         @Suppress("UNUSED_EXPRESSION")
         frameTick
         if (size.width <= 0f || size.height <= 0f) return
+        val bmp = bitmap
+        val image = bitmapImage
+        if (bmp != null && image != null && !bmp.isRecycled) {
+            drawImage(
+                image = image,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(bmp.width, bmp.height),
+                dstOffset = IntOffset.Zero,
+                dstSize = IntSize(
+                    size.width.roundToInt().coerceAtLeast(1),
+                    size.height.roundToInt().coerceAtLeast(1),
+                ),
+                filterQuality = FilterQuality.High,
+            )
+            return
+        }
         drawable.setBounds(0, 0, size.width.toInt(), size.height.toInt())
         drawIntoCanvas { canvas -> drawable.draw(canvas.nativeCanvas) }
     }

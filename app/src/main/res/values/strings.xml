@@ -259,7 +259,8 @@
     <string name="import_select_book">Import selected book(s)</string>
     <string name="threads_num_title">Number of concurrent tasks</string>
     <string name="change_icon">Change icon</string>
-    <string name="remove_from_bookshelf">Remove</string>
+    <string name="remove_from_bookshelf">Remove from shelf</string>
+    <string name="sure_remove_from_shelf">Are you sure to remove it from the shelf?</string>
     <string name="start_read">Start reading</string>
     <string name="data_loading">Loading…</string>
     <string name="next_page_lazy_loading">Loading next page…</string>

@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
+import android.content.ContextThemeWrapper
 import android.content.res.Configuration
 import android.graphics.Matrix
 import android.graphics.drawable.Drawable
@@ -21,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.viewModels
+import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
@@ -102,8 +104,6 @@ class AudioPlayActivity :
     private var rawSubTitleText: String = ""
     private var lastTitleWrapWidth = -1
     private var lastSubTitleWrapWidth = -1
-    /** 封面框尺寸变化后，等 ImageView 完成新尺寸布局再显示，避免先按旧框露一帧 */
-    private var pendingCoverReveal: Boolean? = null
     private var playMode = AudioPlay.PlayMode.LIST_END_STOP
     private var lyricOn = false
     private var oldLyric: String? = null
@@ -147,10 +147,6 @@ class AudioPlayActivity :
         (binding.ivCover as? View)?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) {
                 applyCoverMatrix()
-                pendingCoverReveal?.let { animate ->
-                    pendingCoverReveal = null
-                    revealCover(animate)
-                }
             }
         }
         binding.tvAudioTitle?.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ ->
@@ -184,9 +180,8 @@ class AudioPlayActivity :
 
     /** 竖屏书名 15sp、最多两行居中，不跑马灯；横屏旧布局不变 */
     private fun setupTitleBar() {
-        binding.titleBar.toolbar.popupTheme = R.style.AudioPlayPopupTheme
-        // Toolbar 可能已先被 TitleBar 挂成 ActionBar，菜单弹出上下文会沿用当时主题；
-        // 这里用已设置深棕 popupTheme 的 Toolbar 重新安装一次，确保三点菜单拿到新样式
+        // 三点更多菜单由 showMoreMenu() 用 AudioPlayPopupTheme 的独立 PopupMenu 弹出，
+        // 不再依赖 Toolbar 运行时改 popupTheme（ActionMenuPresenter 已建立时不会重建）
         setSupportActionBar(binding.titleBar.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.titleBar.refreshTopBarContentColor()
@@ -272,27 +267,56 @@ class AudioPlayActivity :
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible =
-            AudioPlay.bookSource?.let { !it.loginUrl.isNullOrBlank() || it.isLoginUiV2() } ?: false
-        menu.findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
-        menu.findItem(R.id.menu_audio_play_cache)?.isChecked = AppConfig.audioPlayCacheEnabled
         val color = binding.titleBar.topBarContentColor()
-        menu.findItem(R.id.menu_play_mode)?.setIcon(playMode.iconRes)
+        menu.findItem(R.id.menu_play_mode)?.let {
+            it.setIcon(playMode.iconRes)
+            it.icon?.setTintMutate(color)
+        }
         listOf(
             R.id.menu_custom_btn,
             R.id.menu_change_source,
             R.id.menu_timer,
             R.id.menu_play_mode,
             R.id.menu_speed,
-            R.id.menu_audio_cache
+            R.id.menu_audio_cache,
+            R.id.menu_more
         ).forEach { id ->
             menu.findItem(id)?.icon?.setTintMutate(color)
         }
         return super.onMenuOpened(featureId, menu)
     }
 
+    private fun shouldShowLoginMenu(): Boolean =
+        AudioPlay.bookSource?.let { !it.loginUrl.isNullOrBlank() || it.isLoginUiV2() } ?: false
+
+    /** 用带深棕弹窗主题的上下文直接弹独立 PopupMenu，确保底色/文字/勾选均由我们控制 */
+    private fun showMoreMenu() {
+        val toolbar = binding.titleBar.toolbar
+        val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: toolbar
+        val popup = PopupMenu(
+            ContextThemeWrapper(this, R.style.AudioPlayPopupTheme),
+            anchor,
+            Gravity.END,
+        )
+        popup.menuInflater.inflate(R.menu.audio_play_more, popup.menu)
+        popup.menu.apply {
+            findItem(R.id.menu_login)?.isVisible = shouldShowLoginMenu()
+            findItem(R.id.menu_audio_play_cache)?.isChecked = AppConfig.audioPlayCacheEnabled
+            findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
+        }
+        popup.setOnMenuItemClickListener { item ->
+            onCompatOptionsItemSelected(item)
+            true
+        }
+        popup.show()
+    }
+
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.menu_more -> {
+                showMoreMenu()
+                return true
+            }
             R.id.menu_custom_btn -> {
                 AudioPlay.bookSource?.let { source ->
                     AudioPlay.book?.let { book ->
@@ -581,14 +605,17 @@ class AudioPlayActivity :
         }
         val cachedRatio = AudioCoverAspect.get(path)
         coverRatio = cachedRatio ?: 0f
-        pendingCoverReveal = null
         coverView.animate().cancel()
-        coverView.alpha = 0f
+        // 封面始终可见：Glide 自带默认占位/失败图，绝不再把 alpha 置 0 等布局回调，
+        // 否则回调链路一断封面就彻底消失
+        coverView.alpha = 1f
         val request = BookCover.load(this, path, sourceOrigin = sourceOrigin, centerCrop = false) {
             BookCover.loadBlur(this, path, sourceOrigin = sourceOrigin)
                 .into(binding.ivBg)
         }
-        request.listener(object : RequestListener<Drawable> {
+        // 必须用 addListener 追加：listener() 会清掉 BookCover.load 内部注册的 onLoadFinish，
+        // 导致上面的模糊背景回调永远不执行、页面只剩灰底
+        request.addListener(object : RequestListener<Drawable> {
             override fun onLoadFailed(
                 e: GlideException?,
                 model: Any?,
@@ -600,7 +627,7 @@ class AudioPlayActivity :
                     coverRatio = fallback
                     binding.root.post {
                         if (lastCoverPath == path) {
-                            showCoverAtFrame(fallback, animate = false)
+                            showCoverAtFrame(fallback)
                         }
                     }
                 }
@@ -624,8 +651,7 @@ class AudioPlayActivity :
                     AudioCoverAspect.put(path, ratio)
                     binding.root.post {
                         if (lastCoverPath != path) return@post
-                        // 内存/磁盘缓存命中直接显示；首次联网加载 150ms 淡入
-                        showCoverAtFrame(ratio, animate = dataSource == DataSource.REMOTE)
+                        showCoverAtFrame(ratio)
                     }
                 }
                 return false
@@ -633,26 +659,11 @@ class AudioPlayActivity :
         }).into(coverView)
     }
 
-    private fun showCoverAtFrame(ratio: Float, animate: Boolean) {
-        val changed = applyCoverFrame(ratio)
-        if (changed) {
-            // 等 wrap/ivCover 完成新尺寸布局后再摆矩阵并显示
-            pendingCoverReveal = animate
-        } else {
-            pendingCoverReveal = null
-            applyCoverMatrix()
-            revealCover(animate)
-        }
-    }
-
-    private fun revealCover(animate: Boolean) {
-        val coverView = binding.ivCover as? ImageView ?: return
-        coverView.animate().cancel()
-        if (animate) {
-            coverView.animate().alpha(1f).setDuration(150).start()
-        } else {
-            coverView.alpha = 1f
-        }
+    private fun showCoverAtFrame(ratio: Float) {
+        applyCoverFrame(ratio)
+        // 新比例立刻尝试摆矩阵；再 post 一次兜底，确保 wrap/ivCover 完成新尺寸布局后矩阵已更新
+        applyCoverMatrix()
+        binding.ivCover.post { applyCoverMatrix() }
     }
 
     /**

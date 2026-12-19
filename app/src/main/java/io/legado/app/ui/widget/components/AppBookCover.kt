@@ -643,6 +643,7 @@ fun AppBookCover(
                 sourceOrigin = sourceOrigin,
                 loadOnlyWifi = loadOnlyWifi,
                 requestSize = bounds,
+                coverCrop = !wideFill,
             ) ?: fallbackPath?.let {
                 // 取图优先级是"图集 → 真实图片 → HTML → 默认封面"，图集那张取不到时必须继续往下走，
                 // 否则图集文件缺失/损坏会表现为"整屏封面都退化成默认封面"
@@ -652,6 +653,7 @@ fun AppBookCover(
                     sourceOrigin = sourceOrigin,
                     loadOnlyWifi = loadOnlyWifi,
                     requestSize = bounds,
+                    coverCrop = !wideFill,
                 )
             }
 
@@ -934,7 +936,12 @@ internal suspend fun loadCoverDrawable(
     loadOnlyWifi: Boolean,
     requestSize: IntSize,
     centerCrop: Boolean = false,
+    coverCrop: Boolean = false,
 ): Drawable? {
+    // 目标尺寸的 1:1 缩略图已在内存里：滚动回来直接复用，不再进解码闸门
+    if (!AppConfig.loadCoverHighQuality && requestSize.width > 0 && requestSize.height > 0) {
+        CoverThumbnailCache.get(context, path, requestSize, coverCrop)?.let { return it }
+    }
     // 同批请求按序号错开 0–24ms 再进闸门：让解码落在不同帧上，而不是挤在同一帧
     val ticket = coverLoadTicket.getAndIncrement()
     if (ticket % 4 != 0) delay((ticket % 4) * 8L)
@@ -945,7 +952,12 @@ internal suspend fun loadCoverDrawable(
                     context, path, sourceOrigin, loadOnlyWifi, requestSize, centerCrop
                 )
             }
-            if (loaded != null) return@withPermit loaded
+            if (loaded != null) {
+                // 2× 解码 → 面积平均压到目标像素尺寸，并按「路径+尺寸」入内存缓存
+                return@withPermit CoverThumbnailCache.prepare(
+                    context, path, requestSize, coverCrop, loaded
+                )
+            }
             if (attempt < COVER_LOAD_ATTEMPTS - 1) delay(COVER_LOAD_RETRY_DELAY_MS)
         }
         null
@@ -1004,9 +1016,12 @@ private suspend fun loadCoverDrawableOnce(
         builder = builder.centerCrop()
     }
     // 高清封面设置开启时不做降采样，与 View 版行为一致；
-    // override 返回的是同一个 RequestBuilder（原地修改），这里回写只是让 CheckResult 告警消失
-    if (!AppConfig.loadCoverHighQuality) {
-        builder = builder.override(requestSize.width, requestSize.height)
+    // 普通模式先按目标尺寸的 2 倍解码：给面积平均降采样留出超采样信息，再由
+    // CoverThumbnailCache 一次性缩到 1:1 目标像素尺寸，滚动时不再逐帧重采样。
+    if (!AppConfig.loadCoverHighQuality && requestSize.width > 0 && requestSize.height > 0) {
+        builder = builder
+            .disallowHardwareConfig() // 软件位图才能做面积平均，也避免 HARDWARE 位图无法 getPixels
+            .override(requestSize.width * 2, requestSize.height * 2)
     }
     builder.into(target)
 }

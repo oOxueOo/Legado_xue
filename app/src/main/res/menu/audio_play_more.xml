@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 播放页更多菜单：顺序与定稿一致；由 AudioPlayActivity 用深棕主题 PopupMenu 弹出 -->
+    <item
+        android:id="@+id/menu_login"
+        android:title="@string/login"
+        android:visible="false" />
+
+    <item
+        android:id="@+id/menu_log"
+        android:title="@string/log" />
+
+    <item
+        android:id="@+id/menu_edit_source"
+        android:title="@string/edit_book_source" />
+
+    <item
+        android:id="@+id/menu_skip_credits"
+        android:title="@string/skip_book_credits" />
+
+    <item
+        android:id="@+id/menu_copy_audio_url"
+        android:title="@string/copy_play_url" />
+
+    <item
+        android:id="@+id/menu_audio_play_cache"
+        android:title="@string/audio_play_cache"
+        android:checkable="true" />
+
+    <item
+        android:id="@+id/menu_wake_lock"
+        android:title="@string/audio_play_wake_lock"
+        android:checkable="true" />
+
+</menu>

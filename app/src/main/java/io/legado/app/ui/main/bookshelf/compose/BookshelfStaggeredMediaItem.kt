@@ -28,8 +28,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +80,6 @@ fun BookshelfStaggeredMediaItem(
     val coverAspect = decodedAspect ?: fileAspect
     val surface = MaterialTheme.colorScheme.onSurface
     val panelFill = remember(surface) { surface.copy(alpha = 0.02f) }
-    val panelStroke = remember(surface) { surface.copy(alpha = 0.06f) }
     val accent = MaterialTheme.colorScheme.primary
     val accentText = MaterialTheme.colorScheme.onPrimary
     val density = LocalDensity.current
@@ -184,41 +181,23 @@ fun BookshelfStaggeredMediaItem(
                 }
             }
         }
-        // 书名区：随一行 / 两行自适应高度；2% 浅蒙版 + 仅左右/底部 6% 细边，顶部无线，下圆角 8dp
+        // 书名区：随一行 / 两行自适应高度；保留 2% 浅蒙版，无描边；
+        // 上两角直角紧贴封面底部（不向上遮挡封面），下两角 8dp 圆角，宽度随封面动态一致
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind {
                     val radius = STAGGERED_PANEL_RADIUS.toPx()
-                    val strokeWidth = 1.dp.toPx()
                     drawRoundRect(
                         color = panelFill,
                         cornerRadius = CornerRadius(radius, radius),
                     )
-                    // 上两角补成直角：封面对接处不露圆角缝
+                    // 上两角补成直角：封面与蒙版接缝平直，不露圆角缝
                     drawRect(
                         color = panelFill,
                         topLeft = Offset.Zero,
                         size = Size(size.width, radius),
                     )
-                    // 只画左右和底边：裁剪掉顶部 1dp 以上的描边，避免出现顶线
-                    clipRect(
-                        left = 0f,
-                        top = strokeWidth * 1.5f,
-                        right = size.width,
-                        bottom = size.height,
-                    ) {
-                        drawRoundRect(
-                            color = panelStroke,
-                            topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
-                            size = Size(
-                                width = size.width - strokeWidth,
-                                height = size.height - strokeWidth,
-                            ),
-                            cornerRadius = CornerRadius(radius, radius),
-                            style = Stroke(width = strokeWidth),
-                        )
-                    }
                 },
         ) {
             Text(

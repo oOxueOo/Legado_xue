@@ -126,12 +126,12 @@
 
     </FrameLayout>
 
-    <!-- 章节行：固定两行预留高度 50dp，居中显示，下拉箭头固定在文字下方 -->
+    <!-- 章节行：固定两行预留高度 60dp，居中显示，下拉箭头固定在文字下方；下边距减 10dp 保持封面区高度不变 -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/ll_chapter_row"
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:layout_marginBottom="28dp"
+        android:layout_height="60dp"
+        android:layout_marginBottom="18dp"
         app:layout_constraintBottom_toTopOf="@id/ll_play_menu">
 
         <androidx.constraintlayout.widget.ConstraintLayout
@@ -148,7 +148,7 @@
             <TextView
                 android:id="@+id/tv_sub_title"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="52dp"
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="2"

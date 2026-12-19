@@ -256,7 +256,8 @@
     <string name="import_select_book">导入选择书籍</string>
     <string name="threads_num_title">更新和搜索线程数（太多会卡顿）</string>
     <string name="change_icon">切换图标</string>
-    <string name="remove_from_bookshelf">删除书籍</string>
+    <string name="remove_from_bookshelf">移出书架</string>
+    <string name="sure_remove_from_shelf">是否确认移除？</string>
     <string name="start_read">开始阅读</string>
     <string name="data_loading">加载数据中…</string>
     <string name="next_page_lazy_loading">下一页懒加载中…</string>

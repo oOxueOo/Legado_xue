@@ -1220,13 +1220,14 @@ class BookInfoActivity :
             if (LocalConfig.bookInfoDeleteAlert) {
                 alert(
                     titleResource = R.string.draw,
-                    messageResource = R.string.sure_del,
+                    messageResource = R.string.sure_remove_from_shelf,
                 ) {
                     var checkBox: CheckBox? = null
                     if (book.isLocal) {
                         checkBox = CheckBox(this@BookInfoActivity).apply {
                             setText(R.string.delete_book_file)
-                            isChecked = LocalConfig.deleteBookOriginal
+                            // 仅本弹窗默认不勾，且不读写全局记忆；要删源文件需手动勾选
+                            isChecked = false
                         }
                         val view = LinearLayout(this@BookInfoActivity).apply {
                             setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
@@ -1235,11 +1236,9 @@ class BookInfoActivity :
                         customView { view }
                     }
                     yesButton {
-                        if (checkBox != null) {
-                            LocalConfig.deleteBookOriginal = checkBox.isChecked
-                        }
-                        SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book) // 确认后删除书架
-                        viewModel.delBook(LocalConfig.deleteBookOriginal) {
+                        val deleteOriginal = checkBox?.isChecked ?: false
+                        SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book) // 确认后移出书架
+                        viewModel.delBook(deleteOriginal) {
                             setResult(RESULT_OK)
                             finish()
                         }
@@ -1247,8 +1246,8 @@ class BookInfoActivity :
                     noButton()
                 }
             } else {
-                SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book) // 点按钮直接删除书架
-                viewModel.delBook(LocalConfig.deleteBookOriginal) {
+                SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book) // 点按钮直接移出书架
+                viewModel.delBook(false) {
                     setResult(RESULT_OK)
                     finish()
                 }
