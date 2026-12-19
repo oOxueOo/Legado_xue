@@ -38,6 +38,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
+        android:layout_marginTop="14dp"
         android:layout_marginEnd="16dp"
         android:ellipsize="marquee"
         android:marqueeRepeatLimit="marquee_forever"
@@ -59,10 +60,11 @@
         android:layout_marginEnd="4dp"
         android:contentDescription="@string/img_cover"
         android:scaleType="centerCrop"
-        app:layout_constraintDimensionRatio="1:1"
+        app:layout_constraintBottom_toTopOf="@id/ll_chapter_row"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/tv_audio_title"
+        app:layout_constraintVertical_bias="0.65"
         app:shapeAppearanceOverlay="@style/AudioCoverShape"
         tools:src="@drawable/image_rss_article" />
 
@@ -108,11 +110,8 @@
         android:id="@+id/ll_chapter_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="8dp"
-        app:layout_constraintBottom_toTopOf="@id/ll_play_menu"
-        app:layout_constraintTop_toBottomOf="@id/iv_cover"
-        app:layout_constraintVertical_bias="0.5">
+        android:layout_marginBottom="4dp"
+        app:layout_constraintBottom_toTopOf="@id/ll_play_menu">
 
         <io.legado.app.ui.widget.image.ImageButton
             android:id="@+id/iv_skip_previous"
@@ -129,27 +128,47 @@
             app:tint="@color/md_white_1000"
             tools:ignore="ImageContrastCheck" />
 
-        <TextView
-            android:id="@+id/tv_sub_title"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:id="@+id/ll_chapter_title"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:drawablePadding="2dp"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="8dp"
             android:paddingTop="8dp"
             android:paddingEnd="8dp"
             android:paddingBottom="8dp"
-            android:textColor="@color/md_white_1000"
-            android:textSize="15sp"
-            app:drawableEndCompat="@drawable/ic_expand_more"
-            app:drawableTint="@color/md_white_1000"
+            app:layout_constrainedWidth="true"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@id/iv_skip_next"
             app:layout_constraintStart_toEndOf="@id/iv_skip_previous"
-            app:layout_constraintTop_toTopOf="parent"
-            tools:text="精绝古城002" />
+            app:layout_constraintTop_toTopOf="parent">
+
+            <!-- 左侧占位与右侧 24dp 箭头等宽，让章节名文字本身居中，箭头紧跟字后 -->
+            <Space
+                android:layout_width="28dp"
+                android:layout_height="1dp" />
+
+            <TextView
+                android:id="@+id/tv_sub_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/md_white_1000"
+                android:textSize="15sp"
+                tools:text="精绝古城002" />
+
+            <ImageView
+                android:id="@+id/iv_chapter_arrow"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_expand_more"
+                app:tint="@color/md_white_1000" />
+
+        </LinearLayout>
 
         <io.legado.app.ui.widget.image.ImageButton
             android:id="@+id/iv_skip_next"
@@ -221,7 +240,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="20dp"
-            android:paddingTop="10dp"
+            android:paddingTop="4dp"
             android:paddingEnd="20dp"
             android:paddingBottom="12dp">
 

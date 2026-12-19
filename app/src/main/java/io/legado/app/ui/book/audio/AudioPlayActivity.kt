@@ -17,6 +17,7 @@ import android.widget.SeekBar
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.viewModels
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.lifecycle.lifecycleScope
 import com.dirror.lyricviewx.OnPlayClickListener
 import io.legado.app.R
@@ -70,6 +71,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * 音频播放
@@ -89,6 +91,7 @@ class AudioPlayActivity :
     private var lastSeekTime = 0L
     private var lastCoverPath: String? = null
     private var coverInited = false
+    private var coverRatio = DEFAULT_COVER_RATIO
     private var playMode = AudioPlay.PlayMode.LIST_END_STOP
     private var playModeFirst = true
     private var lyricOn = false
@@ -140,6 +143,8 @@ class AudioPlayActivity :
             initListener()
         }
         initView()
+        // 首帧布局完成后再按封面真实比例收放封面框（参考听书X CoverRow）
+        binding.root.post { applyCoverFrame(coverRatio) }
     }
 
     /** 书名单独一行放在顶栏下方，字号缩 20%（20sp→16sp），跑马灯滚动 */
@@ -340,7 +345,10 @@ class AudioPlayActivity :
         // 横屏旧布局的文字快退快进
         binding.tvSkipBack?.setOnClickListener { seekBy(-15_000) }
         binding.tvSkipFwd?.setOnClickListener { seekBy(15_000) }
+        // 竖屏：章节名 + 下拉箭头在同一居中组里，整组可点；横屏旧布局仍点文本
+        binding.llChapterTitle?.setOnClickListener { openToc() }
         binding.tvSubTitle.setOnClickListener { openToc() }
+        binding.ivChapterArrow?.setOnClickListener { openToc() }
         binding.ivChapter?.setOnClickListener { openToc() }
     }
 
@@ -458,13 +466,67 @@ class AudioPlayActivity :
         if (coverInited && path == lastCoverPath) return
         coverInited = true
         lastCoverPath = path
+        val sourceOrigin = AudioPlay.bookSource?.bookSourceUrl
+        // 先取缓存比例占位（没有就按竖版 4:3），测到真实比例后再校正
+        coverRatio = AudioCoverAspect.get(path) ?: DEFAULT_COVER_RATIO
+        binding.root.post { applyCoverFrame(coverRatio) }
         // 横竖屏封面控件类型不同（ShapeableImageView / CircleImageView），
         // ViewBinding 合并后 ivCover 的类型是 View，这里显式按 ImageView 使用
         val coverView = binding.ivCover as ImageView
-        BookCover.load(this, path, sourceOrigin = AudioPlay.bookSource?.bookSourceUrl) {
-            BookCover.loadBlur(this, path, sourceOrigin = AudioPlay.bookSource?.bookSourceUrl)
+        BookCover.load(this, path, sourceOrigin = sourceOrigin) {
+            BookCover.loadBlur(this, path, sourceOrigin = sourceOrigin)
                 .into(binding.ivBg)
         }.into(coverView)
+        BookCover.loadAspectRatio(this, path, sourceOrigin = sourceOrigin) { ratio ->
+            if (ratio != null && lastCoverPath == path) {
+                AudioCoverAspect.put(path, ratio)
+                if (abs(ratio - coverRatio) > RATIO_TOLERANCE) {
+                    coverRatio = ratio
+                    binding.root.post { applyCoverFrame(ratio) }
+                }
+            }
+        }
+    }
+
+    /**
+     * 照听书X：封面框按原图真实高宽比动态伸缩，不裁切、不变形。
+     * 可用宽度内按宽度撑满算高度；超过可用高度就把高度封顶、按比例缩窄宽度，
+     * 并在书名与章节行之间垂直居中偏下摆放。横版图框变扁、竖版图框变长。
+     */
+    private fun applyCoverFrame(ratio: Float) {
+        val root = binding.root
+        val title = binding.tvAudioTitle ?: return
+        val chapterRow = binding.llChapterRow ?: return
+        if (root.width <= 0 || chapterRow.top <= title.bottom) return
+        val cover = binding.ivCover
+        val lp = cover.layoutParams as? ConstraintLayout.LayoutParams ?: return
+        val availW = root.width - lp.marginStart - lp.marginEnd
+        val availH = chapterRow.top - title.bottom - lp.topMargin - lp.bottomMargin
+        if (availW <= 0 || availH <= 0 || ratio <= 0f) return
+        val byWidth = availW * ratio
+        val targetW: Int
+        val targetH: Int
+        if (byWidth <= availH) {
+            targetW = availW
+            targetH = byWidth.toInt()
+        } else {
+            targetH = availH
+            targetW = (availH / ratio).toInt()
+        }
+        if (lp.width == targetW && lp.height == targetH) return
+        lp.width = targetW
+        lp.height = targetH
+        lp.dimensionRatio = null
+        lp.horizontalBias = 0.5f
+        lp.verticalBias = COVER_VERTICAL_BIAS
+        cover.layoutParams = lp
+    }
+
+    companion object {
+        /** 未测到比例前先按竖版 4:3（高/宽）占位，同听书X */
+        private const val DEFAULT_COVER_RATIO = 4f / 3f
+        private const val RATIO_TOLERANCE = 0.01f
+        private const val COVER_VERTICAL_BIAS = 0.65f
     }
 
     override fun upLyric(lyric: String?) {

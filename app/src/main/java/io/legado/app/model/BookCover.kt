@@ -3,6 +3,7 @@ package io.legado.app.model
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import androidx.annotation.Keep
 import com.bumptech.glide.Glide
@@ -15,8 +16,10 @@ import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
+import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.target.Target.SIZE_ORIGINAL
+import com.bumptech.glide.request.transition.Transition
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.entities.BaseSource
@@ -292,6 +295,49 @@ object BookCover {
             .transform(BlurTransformation(25), CenterCrop())
             .transition(DrawableTransitionOptions.withCrossFade(1500))
             .thumbnail(loadBlur)
+    }
+
+    /**
+     * 只取封面原图的真实高宽比（高/宽，用于播放页按听书X逻辑动态收放封面框），
+     * 不按目标控件裁剪。下载到缓存文件后只读图片头尺寸，不做整图解码。
+     */
+    fun loadAspectRatio(
+        context: Context,
+        path: String?,
+        loadOnlyWifi: Boolean = false,
+        sourceOrigin: String? = null,
+        onResult: (Float?) -> Unit,
+    ) {
+        if (AppConfig.useDefaultCover || path.isNullOrBlank()) {
+            onResult.invoke(null)
+            return
+        }
+        var options = RequestOptions().set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
+        if (sourceOrigin != null) {
+            options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
+        }
+        val target = object : CustomTarget<File>() {
+            override fun onResourceReady(resource: File, transition: Transition<in File>?) {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                runCatching { BitmapFactory.decodeFile(resource.absolutePath, opts) }
+                val w = opts.outWidth
+                val h = opts.outHeight
+                onResult.invoke(if (w > 0 && h > 0) h.toFloat() / w else null)
+            }
+
+            override fun onLoadFailed(errorDrawable: Drawable?) {
+                onResult.invoke(null)
+            }
+
+            override fun onLoadCleared(placeholder: Drawable?) {
+                // File 无需手动回收
+            }
+        }
+        runCatching {
+            ImageLoader.loadFile(appCtx, path).apply(options).into(target)
+        }.onFailure {
+            onResult.invoke(null)
+        }
     }
 
     /**
