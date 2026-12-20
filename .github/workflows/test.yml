@@ -197,7 +197,15 @@ jobs:
           sed "/def version/c def version = \"${{ env.VERSION }}\"" $GITHUB_WORKSPACE/app/build.gradle  -i
           echo "开始${{ env.product }}$typeName构建"
           chmod +x gradlew
-          ./gradlew $gradleTask --build-cache --parallel --daemon --warning-mode all
+          set +e
+          ./gradlew $gradleTask --build-cache --parallel --daemon --warning-mode all 2>&1 | tee /tmp/gradle_build.log
+          gradle_status=${PIPESTATUS[0]}
+          if [ "$gradle_status" -ne 0 ]; then
+            grep -E "^e: |error:|FAILED|What went wrong|Caused by:" /tmp/gradle_build.log | head -40 | while IFS= read -r line; do
+              echo "::error ::$line"
+            done
+            exit $gradle_status
+          fi
           echo "修改APK文件名（含ABI标识）"
           mkdir -p ${{ github.workspace }}/apk/
           for file in `ls ${{ github.workspace }}/app/build/outputs/apk/*/*/*.apk`; do
