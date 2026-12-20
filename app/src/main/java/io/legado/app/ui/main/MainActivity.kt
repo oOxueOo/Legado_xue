@@ -2,6 +2,9 @@
 
 package io.legado.app.ui.main
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
@@ -160,6 +163,13 @@ class MainActivity :
      */
     private var fullOffscreenPageLimit = 4
     private var bottomNavigationInset = 0
+
+    /** 底部 Tab 点击切页淡入淡出动画；手势滑动、返回键、启动恢复不经过这套动画 */
+    private var tabSwitchAnimator: ValueAnimator? = null
+    private var tabSwitchTarget = -1
+    private var applyingTabSwitch = false
+    private val TAB_FADE_OUT_MS = 80f
+    private val TAB_FADE_IN_MS = 120f
 
     /** 背景图签名缓存，配合 [currentBackgroundSignature] 避免每次 onResume 重复解码 */
     private var backgroundImageSignature: String? = null
@@ -334,6 +344,7 @@ class MainActivity :
         val menuItemId = fragmentIdToMenuItemId(realPositions[position])
         binding.bottomNavigationView.menu.findItem(menuItemId)?.isChecked = true
         onBackPressedDispatcher.addCallback(this) {
+            if (tabSwitchAnimator != null) cancelTabSwitchAnimation()
             val bsPos = bookshelfPosition()
             if (pagePosition != bsPos) {
                 binding.viewPagerMain.currentItem = bsPos
@@ -390,33 +401,125 @@ class MainActivity :
         }
     }
 
-    override fun onNavigationItemSelected(item: MenuItem): Boolean = binding.run {
-        // 用户真的要切页了：先恢复满值，避免首屏分步放开期间跨页切换销毁远处 Fragment
-        // （FragmentStatePagerAdapter 会销毁超出范围的页面，书架重建会重走 upGroup 产生分组闪烁）
-        ensureFullOffscreenPageLimit()
-        when (item.itemId) {
-            R.id.menu_bookshelf ->
-                viewPagerMain.setCurrentItem(bookshelfPosition(), false)
-
-            R.id.menu_homepage ->
-                viewPagerMain.setCurrentItem(realPositions.indexOf(idHomepage), false)
-
-            R.id.menu_discovery ->
-                viewPagerMain.setCurrentItem(realPositions.indexOf(idExplore), false)
-
-            R.id.menu_rss ->
-                viewPagerMain.setCurrentItem(realPositions.indexOf(idRss), false)
-
-            R.id.menu_my_config ->
-                viewPagerMain.setCurrentItem(realPositions.indexOf(idMy), false)
-
-            R.id.menu_read_record ->
-                viewPagerMain.setCurrentItem(realPositions.indexOf(idReadRecord), false)
+    override fun onNavigationItemSelected(item: MenuItem): Boolean {
+        val target = when (item.itemId) {
+            R.id.menu_bookshelf -> bookshelfPosition()
+            R.id.menu_homepage -> realPositions.indexOf(idHomepage)
+            R.id.menu_discovery -> realPositions.indexOf(idExplore)
+            R.id.menu_rss -> realPositions.indexOf(idRss)
+            R.id.menu_my_config -> realPositions.indexOf(idMy)
+            R.id.menu_read_record -> realPositions.indexOf(idReadRecord)
+            else -> return false
         }
+        switchTabWithFade(target)
         return false
     }
 
+    /**
+     * 点击底部 Tab 时：内容区淡出 80ms → 无动画切页并切底栏强调色 → 淡入 120ms。
+     * 底栏自身是独立覆盖层，不参与透明度动画；快速连点会取消旧动画并从当前透明度继续。
+     */
+    private fun switchTabWithFade(position: Int) {
+        if (position !in 0 until bottomMenuCount) return
+        val pager = binding.viewPagerMain
+        if (position == pager.currentItem) {
+            if (tabSwitchAnimator != null) cancelTabSwitchAnimation()
+            updateBottomNavChecked(position)
+            return
+        }
+        // 用户真的要切页了：先恢复满值，避免首屏分步放开期间跨页切换销毁远处 Fragment
+        // （FragmentStatePagerAdapter 会销毁超出范围的页面，书架重建会重走 upGroup 产生分组闪烁）
+        ensureFullOffscreenPageLimit()
+        // 点击即切换底栏选中项强调色；底栏背景、位置、尺寸与玻璃层保持不动
+        updateBottomNavChecked(position)
+        if (tabSwitchAnimator != null && tabSwitchTarget == position) return
+        val previousAnimator = tabSwitchAnimator
+        tabSwitchAnimator = null
+        previousAnimator?.cancel()
+        tabSwitchTarget = position
+        val startAlpha = pager.alpha.coerceIn(0f, 1f)
+        val fadeOutDuration = if (startAlpha <= 0.01f) {
+            0f
+        } else {
+            (TAB_FADE_OUT_MS * startAlpha).coerceAtLeast(1f)
+        }
+        var switched = false
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = (fadeOutDuration + TAB_FADE_IN_MS).toLong()
+            addUpdateListener { animation ->
+                val elapsed = animation.currentPlayTime.toFloat()
+                if (!switched && elapsed >= fadeOutDuration) {
+                    switched = true
+                    applyTabSwitchPosition(tabSwitchTarget)
+                }
+                pager.alpha = if (!switched) {
+                    val t = if (fadeOutDuration > 0f) {
+                        (elapsed / fadeOutDuration).coerceIn(0f, 1f)
+                    } else {
+                        1f
+                    }
+                    startAlpha * (1f - t * t)
+                } else {
+                    val t = ((elapsed - fadeOutDuration) / TAB_FADE_IN_MS).coerceIn(0f, 1f)
+                    1f - (1f - t) * (1f - t)
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (tabSwitchAnimator !== animation) return
+                    if (!switched) {
+                        applyTabSwitchPosition(tabSwitchTarget)
+                    }
+                    tabSwitchAnimator = null
+                    tabSwitchTarget = -1
+                    pager.alpha = 1f
+                }
+
+                override fun onAnimationCancel(animation: Animator) {
+                    if (tabSwitchAnimator === animation) {
+                        tabSwitchAnimator = null
+                        tabSwitchTarget = -1
+                    }
+                }
+            })
+        }
+        tabSwitchAnimator = animator
+        animator.start()
+    }
+
+    /** 在淡出到 0 的那一帧切页，避免露出任何中间页面；随后继续淡入 */
+    private fun applyTabSwitchPosition(position: Int) {
+        if (position !in 0 until bottomMenuCount) return
+        applyingTabSwitch = true
+        try {
+            binding.viewPagerMain.setCurrentItem(position, false)
+            pagePosition = position
+            val fragmentId = realPositions[position]
+            lastTabFragmentId = fragmentId
+            updateBottomNavChecked(position)
+        } finally {
+            applyingTabSwitch = false
+        }
+    }
+
+    private fun updateBottomNavChecked(position: Int) {
+        val fragmentId = realPositions.getOrNull(position) ?: return
+        val menuItemId = fragmentIdToMenuItemId(fragmentId)
+        binding.bottomNavigationView.menu.findItem(menuItemId)?.isChecked = true
+    }
+
+    /** 取消点击淡入淡出并恢复完全不透明，同时把底栏强调色拉回当前真实页面 */
+    private fun cancelTabSwitchAnimation() {
+        val animator = tabSwitchAnimator
+        tabSwitchAnimator = null
+        tabSwitchTarget = -1
+        animator?.cancel()
+        binding.viewPagerMain.alpha = 1f
+        updateBottomNavChecked(binding.viewPagerMain.currentItem)
+    }
+
     override fun onNavigationItemReselected(item: MenuItem) {
+        if (tabSwitchAnimator != null) cancelTabSwitchAnimation()
         when (item.itemId) {
             R.id.menu_bookshelf -> {
                 if (System.currentTimeMillis() - bookshelfReselected > 300) {
@@ -662,6 +765,7 @@ class MainActivity :
     }
 
     override fun onDestroy() {
+        if (tabSwitchAnimator != null) cancelTabSwitchAnimation()
         releaseBottomNavigationGlassSampling()
         super.onDestroy()
         Coroutine.async {
@@ -707,6 +811,7 @@ class MainActivity :
 
     override fun onStop() {
         super.onStop()
+        if (tabSwitchAnimator != null) cancelTabSwitchAnimation()
         // Activity 不可见时释放玻璃采样视图，避免持续采样整页内容
         releaseBottomNavigationGlassSampling()
     }
@@ -952,6 +1057,10 @@ class MainActivity :
     private inner class PageChangeCallback : ViewPager.SimpleOnPageChangeListener() {
 
         override fun onPageSelected(position: Int) {
+            // 手势滑动/返回键切页会打断进行中的点击淡入淡出，避免透明度残留
+            if (!applyingTabSwitch && tabSwitchAnimator != null) {
+                cancelTabSwitchAnimation()
+            }
             pagePosition = position
             // 已经发生切页（含滑动切换）：立刻拉满常驻范围，后续切换不再销毁远处 Fragment
             ensureFullOffscreenPageLimit()
@@ -960,6 +1069,15 @@ class MainActivity :
             val fragmentId = realPositions[position]
             val menuItemId = fragmentIdToMenuItemId(fragmentId)
             binding.bottomNavigationView.menu.findItem(menuItemId)?.isChecked = true
+        }
+
+        override fun onPageScrollStateChanged(state: Int) {
+            if (state != ViewPager.SCROLL_STATE_IDLE &&
+                !applyingTabSwitch &&
+                tabSwitchAnimator != null
+            ) {
+                cancelTabSwitchAnimation()
+            }
         }
     }
 
