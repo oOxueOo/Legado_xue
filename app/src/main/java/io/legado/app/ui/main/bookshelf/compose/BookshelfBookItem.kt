@@ -55,6 +55,11 @@ fun buildBookshelfBookItems(
     // 智能标签规则在一次构建里只取一次（内部带缓存），所有条目复用
     val smartRules = if (displayConfig.showTags) BookTagMatcher.enabledRules(context) else emptyList()
     return displays.map { display ->
+        // 构建条目在后台线程执行：本地封面副本已存在时先量出真实比例写入缓存，
+        // 错落卡首帧就按准确高度占位；网络封面未落地时跳过，等预取/解码后再补。
+        ShelfCoverAspect.warmLocal(
+            ShelfCoverStore.displayCover(display.bookUrl, display.getDisplayCover())
+        )
         BookshelfBookItem(
             display = display,
             key = display.bookUrl,

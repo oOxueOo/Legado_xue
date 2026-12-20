@@ -38,8 +38,9 @@ object ShelfCoverAspect {
 
     /** 书架常驻封面数量有限，给个上限避免长期滚动把路径-比例无限攒在内存里 */
     private val cache = LruCache<String, Float>(800)
+    // v1 记录过默认占位图（2:3）回调写入的错误比例，升级后换新键一次性清掉，按本地封面重测
     private val prefs by lazy {
-        appCtx.getSharedPreferences("shelf_cover_aspect_v1", Context.MODE_PRIVATE)
+        appCtx.getSharedPreferences("shelf_cover_aspect_v2", Context.MODE_PRIVATE)
     }
     private var persistedLoaded = false
 
@@ -75,6 +76,28 @@ object ShelfCoverAspect {
         ensureLoaded()
         cacheMap[path]?.let { return it }
         return cache.get(path)
+    }
+
+    /**
+     * 本地已有封面文件时直接从文件头量比例（后台线程调用）。首次升级清空 v1 错误缓存后，
+     * 书架构建期先调用它把本地封面比例补回来，首帧就按真实比例占位，不再先 3:4 后改高度。
+     */
+    fun warmLocal(path: String?): Float? {
+        if (path.isNullOrBlank()) return null
+        cached(path)?.let { return it }
+        val uri = Uri.parse(path)
+        val file = when (uri.scheme?.lowercase()) {
+            null, "" -> File(path)
+            "file" -> uri.path?.let(::File)
+            else -> null
+        } ?: return null
+        if (!file.isFile) return null
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { BitmapFactory.decodeFile(file.absolutePath, options) }
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+        val measured = clamp(options.outWidth.toFloat() / options.outHeight)
+        put(path, measured)
+        return measured
     }
 
     /** 写入比例并持久化：下次打开/滚动回屏直接按准确比例占位，不先 3:4 再改高度 */

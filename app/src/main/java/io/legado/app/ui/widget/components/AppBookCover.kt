@@ -620,6 +620,8 @@ fun AppBookCover(
     val fallbackPath = coverPath?.takeIf { it.isNotBlank() && it != realPath }
     // 初值就是默认封面：与 View 版 placeholder(defaultDrawable) 一致，避免加载期间露出壁纸
     var drawable by remember(requestKey) { mutableStateOf(defaultCoverDrawable()) }
+    // 只有真实加载成功的封面才对外比例；默认占位/失败回退图不能当成真实封面比例上报
+    var realLoadedCover by remember(requestKey) { mutableStateOf<Drawable?>(null) }
     var loadFailed by remember(requestKey) { mutableStateOf(false) }
     // 上次生效的缓存代际：只有代际真的变了才做"图还活着吗"的检查
     var seenGeneration by remember(requestKey) { mutableIntStateOf(CoverCacheSignal.generation) }
@@ -662,6 +664,7 @@ fun AppBookCover(
         // 加载失败回退默认封面（同名叠层由 defaultCoverShown/loadFailed 决定）
         val shown = loaded ?: defaultCoverDrawable()
         drawable = shown
+        realLoadedCover = if (!htmlCover && !useDefaultCover && realPath != null) loaded else null
         startIfAnimatable(shown)
         loadFailed = loaded == null
     }
@@ -721,11 +724,14 @@ fun AppBookCover(
                 )
         ) {
             val cover = drawable
-            // 错落书架要按封面真实比例撑高：网络封面读不到文件头，只能等解码完再回报比例
-            if (cover != null && onIntrinsicAspect != null) {
-                val intrinsicAspect = remember(cover) {
-                    if (cover.intrinsicHeight > 0) {
-                        cover.intrinsicWidth.toFloat() / cover.intrinsicHeight
+            // 错落书架要按封面真实比例撑高：网络封面读不到文件头，只能等解码完再回报比例。
+            // 必须只回报真实封面：默认占位图是 2:3，若也上报会把真实比例覆盖掉，真封面加载后
+            // 卡片高度再变一次，向上回滚就会看到瀑布流跳动。
+            val aspectCover = realLoadedCover
+            if (aspectCover != null && onIntrinsicAspect != null) {
+                val intrinsicAspect = remember(aspectCover) {
+                    if (aspectCover.intrinsicHeight > 0) {
+                        aspectCover.intrinsicWidth.toFloat() / aspectCover.intrinsicHeight
                     } else {
                         0f
                     }

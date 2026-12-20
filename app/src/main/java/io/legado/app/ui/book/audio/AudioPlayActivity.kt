@@ -334,9 +334,14 @@ class AudioPlayActivity :
                 textSize = 16f
                 setTextColor(textColor)
                 includeFontPadding = false
+                // 宽度已加宽保证最长项单行完整显示；高度铺满行并用自身重力垂直居中，
+                // 文字中线与右侧 18dp 复选框中线同在 48dp 行高的中线上。
+                gravity = Gravity.CENTER_VERTICAL
+                maxLines = 1
+                ellipsize = null
                 layoutParams = LinearLayout.LayoutParams(
                     0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
                     1f,
                 )
             })
@@ -381,7 +386,8 @@ class AudioPlayActivity :
         )
         val popup = PopupWindow(
             content,
-            170.dpToPx(),
+            // 170dp 时文字区只剩约 112dp，“音频服务唤醒锁”等 7 字会贴边/折行；200dp 留足余量
+            200.dpToPx(),
             ViewGroup.LayoutParams.WRAP_CONTENT,
             true,
         ).apply {

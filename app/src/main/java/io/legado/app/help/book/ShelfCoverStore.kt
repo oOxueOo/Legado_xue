@@ -27,6 +27,8 @@ import java.io.FileOutputStream
 object ShelfCoverStore {
     private const val PREFS = "shelf_cover_assets_v1"
     private const val KEY_INDEX = "index"
+    private const val KEY_ASPECT_VERSION = "aspect_version"
+    private const val ASPECT_VERSION = 2
     private const val MIN_ASPECT = 0.45f
     private const val MAX_ASPECT = 2.2f
 
@@ -45,6 +47,7 @@ object ShelfCoverStore {
     private val coverDir: File
         get() = File(appCtx.filesDir, "shelf_assets/covers").apply { mkdirs() }
 
+    @Synchronized
     private fun ensureLoaded() {
         if (loaded) return
         loaded = true
@@ -60,6 +63,15 @@ object ShelfCoverStore {
                     updatedAt = o.optLong("updatedAt", 0L),
                 )
                 if (entry.file.isNotEmpty()) items[key] = entry
+            }
+            // X1.7.0 可能把默认占位图的 2:3 写进比例：升级后一次性作废比例字段，
+            // 封面文件本身保留，由本地文件头重新测量或真实封面回调补回。
+            if (prefs.getInt(KEY_ASPECT_VERSION, 1) < ASPECT_VERSION) {
+                items.keys.toList().forEach { key ->
+                    items[key]?.let { items[key] = it.copy(aspect = 0f) }
+                }
+                persist()
+                prefs.edit().putInt(KEY_ASPECT_VERSION, ASPECT_VERSION).apply()
             }
         }
     }
@@ -123,7 +135,10 @@ object ShelfCoverStore {
         }
         ensureLoaded()
         val current = synchronized(items) { items[bookUrl] }
-        if (current != null && current.source == source && File(current.file).isFile) return
+        if (current != null && current.source == source && File(current.file).isFile) {
+            healMissingAspect(bookUrl, source, current.file)
+            return
+        }
         val (deferred, owner) = synchronized(inFlight) {
             val existing = inFlight[bookUrl]
             if (existing != null) {
@@ -155,6 +170,21 @@ object ShelfCoverStore {
         }
         synchronized(inFlight) { inFlight.remove(bookUrl) }
         deferred.complete(result)
+    }
+
+    /** 比例字段被迁移清空时，用已落盘的本地封面文件重新量一次，避免一直按默认 3:4 占位 */
+    private suspend fun healMissingAspect(bookUrl: String, source: String, filePath: String) {
+        val current = synchronized(items) { items[bookUrl] } ?: return
+        if (current.source != source || current.file != filePath || current.aspect > 0f) return
+        val measured = withContext(Dispatchers.IO) { measureFile(File(filePath)) } ?: return
+        synchronized(items) {
+            val latest = items[bookUrl] ?: return@synchronized
+            if (latest.source == source && latest.file == filePath && latest.aspect <= 0f) {
+                items[bookUrl] = latest.copy(aspect = measured)
+                persist()
+            }
+        }
+        ShelfCoverAspect.put(filePath, measured)
     }
 
     private suspend fun ensureIndexed(bookUrl: String, filePath: String) {
