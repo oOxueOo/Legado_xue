@@ -31,6 +31,13 @@ class AudioSkipCredits : BaseDialogFragment(R.layout.dialog_audio_skip_credits) 
     }
  
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+        // 播放页弹窗固定深棕暖金配色，不跟随主题
+        val cream = 0xFFF7F2E8.toInt()
+        val gold = 0xFFDDA96E.toInt()
+        view.setBackgroundColor(0xFF1C1814.toInt())
+        binding.tvSkipTitle.setTextColor(gold)
+        binding.openCredits.setFixedDarkColors(cream, gold)
+        binding.closeCredits.setFixedDarkColors(cream, gold)
         initData()
         initView()
     }

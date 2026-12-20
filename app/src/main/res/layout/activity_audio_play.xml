@@ -126,12 +126,12 @@
 
     </FrameLayout>
 
-    <!-- 章节行：固定两行预留高度 60dp，居中显示，下拉箭头固定在文字下方；下边距减 10dp 保持封面区高度不变 -->
+    <!-- 章节行：固定预留两行 + 小箭头高度，居中显示，下拉箭头固定在最后一行文字下方 4dp；总占位与原来一致，封面区不动 -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/ll_chapter_row"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_marginBottom="18dp"
+        android:layout_height="70dp"
+        android:layout_marginBottom="8dp"
         app:layout_constraintBottom_toTopOf="@id/ll_play_menu">
 
         <androidx.constraintlayout.widget.ConstraintLayout
@@ -307,11 +307,12 @@
                         app:rippleColor="#33000000"
                         tools:ignore="ImageContrastCheck" />
 
-                    <io.legado.app.ui.book.audio.AudioLoadingRingView
+                    <io.legado.app.lib.theme.view.ThemeProgressBar
                         android:id="@+id/progress_loading"
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:elevation="4dp"
+                        android:indeterminateTint="@color/audio_play_control_icon"
                         android:visibility="invisible"
                         app:layout_constraintBottom_toBottomOf="parent"
                         app:layout_constraintEnd_toEndOf="parent"

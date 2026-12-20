@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -32,7 +34,9 @@ fun AppCacheRangeContent(
     totalChapterNum: Int,
     defaultStart: Int,
     onDismiss: () -> Unit,
-    onConfirm: (start: Int, end: Int) -> Unit
+    onConfirm: (start: Int, end: Int) -> Unit,
+    cancelTextColor: Color = Color.Unspecified,
+    confirmTextColor: Color = Color.Unspecified,
 ) {
     val total = totalChapterNum.coerceAtLeast(1)
     var startText by remember { mutableStateOf(defaultStart.coerceIn(1, total).toString()) }
@@ -47,12 +51,27 @@ fun AppCacheRangeContent(
         onDismiss = onDismiss,
         description = bookName,
         buttons = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                colors = if (cancelTextColor != Color.Unspecified) {
+                    ButtonDefaults.textButtonColors(contentColor = cancelTextColor)
+                } else {
+                    ButtonDefaults.textButtonColors()
+                }
+            ) {
                 Text(stringResource(R.string.cancel))
             }
             TextButton(
                 onClick = { if (start != null && end != null) onConfirm(start, end) },
-                enabled = startValid && endValid
+                enabled = startValid && endValid,
+                colors = if (confirmTextColor != Color.Unspecified) {
+                    ButtonDefaults.textButtonColors(
+                        contentColor = confirmTextColor,
+                        disabledContentColor = confirmTextColor.copy(alpha = 0.38f),
+                    )
+                } else {
+                    ButtonDefaults.textButtonColors()
+                }
             ) {
                 Text(stringResource(R.string.download_start))
             }

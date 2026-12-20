@@ -456,7 +456,6 @@ object AudioPlay : CoroutineScope by MainScope() {
             durLyric = null
             saveRead()
             loadPlayUrl()
-            appCtx.toastOnUi(R.string.audio_toast_prev)
         }
     }
 
@@ -479,7 +478,6 @@ object AudioPlay : CoroutineScope by MainScope() {
             durLyric = null
             saveRead()
             loadPlayUrl()
-            appCtx.toastOnUi(R.string.audio_toast_next)
         }
     }
 

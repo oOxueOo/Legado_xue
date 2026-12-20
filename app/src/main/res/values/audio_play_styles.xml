@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 播放页顶栏「更多」菜单：与倍速/定时弹窗统一的深棕半透明圆角卡片 -->
+    <!-- 播放页顶栏「更多」菜单：系统原生 PopupMenu，只固定深棕暖金配色，不跟随主题 -->
     <style name="AudioPlayPopupTheme" parent="ThemeOverlay.AppCompat.Dark">
-        <!-- AppCompat 1.7+ 读取不带 android: 前缀的菜单样式属性 -->
         <item name="popupMenuStyle">@style/AudioPlayPopupMenu</item>
         <item name="actionOverflowMenuStyle">@style/AudioPlayPopupMenu</item>
         <item name="textAppearanceLargePopupMenu">@style/AudioPlayMenuItemText</item>
@@ -12,18 +11,21 @@
         <item name="android:itemTextAppearance">@style/AudioPlayMenuItemText</item>
         <item name="android:textAppearanceLargePopupMenu">@style/AudioPlayMenuItemText</item>
         <item name="android:textAppearanceSmallPopupMenu">@style/AudioPlayMenuItemText</item>
-        <item name="android:textColorPrimary">@color/md_white_1000</item>
-        <item name="android:textColorSecondary">@color/md_white_1000</item>
+        <item name="android:textColorPrimary">#FFF7F2E8</item>
+        <item name="android:textColorSecondary">#FFE6D9C4</item>
         <item name="colorControlNormal">#E6D9C4</item>
         <item name="colorControlActivated">#DDA96E</item>
+        <item name="android:colorControlNormal">#E6D9C4</item>
+        <item name="android:colorControlActivated">#DDA96E</item>
     </style>
 
     <style name="AudioPlayPopupMenu" parent="Widget.AppCompat.PopupMenu">
         <item name="android:popupBackground">@drawable/bg_audio_popup_menu</item>
+        <item name="popupBackground">@drawable/bg_audio_popup_menu</item>
     </style>
 
     <style name="AudioPlayMenuItemText" parent="@android:style/TextAppearance.Widget.IconMenu.Item">
-        <item name="android:textColor">#F7F2E8</item>
+        <item name="android:textColor">#FFF7F2E8</item>
         <item name="android:textSize">16sp</item>
     </style>
 </resources>

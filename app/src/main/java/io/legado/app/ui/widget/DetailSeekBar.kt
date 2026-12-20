@@ -1,6 +1,7 @@
 package io.legado.app.ui.widget
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.PorterDuff
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -75,6 +76,18 @@ class DetailSeekBar @JvmOverloads constructor(
         } ?: let {
             binding.tvSeekValue.text = progress.toString()
         }
+    }
+
+
+    /** 播放页固定深棕配色：不随主题变化，只改文字/图标/进度色 */
+    fun setFixedDarkColors(textColor: Int, accentColor: Int) {
+        binding.tvSeekTitle.setTextColor(textColor)
+        binding.tvSeekValue.setTextColor(textColor)
+        binding.ivSeekPlus.setColorFilter(textColor, PorterDuff.Mode.SRC_IN)
+        binding.ivSeekReduce.setColorFilter(textColor, PorterDuff.Mode.SRC_IN)
+        binding.seekBar.progressTintList = ColorStateList.valueOf(accentColor)
+        binding.seekBar.thumbTintList = ColorStateList.valueOf(accentColor)
+        binding.seekBar.progressBackgroundTintList = ColorStateList.valueOf(0x33E6D9C4)
     }
 
     override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {

@@ -11,6 +11,7 @@
         android:orientation="vertical">
 
         <io.legado.app.ui.widget.text.AccentTextView
+            android:id="@+id/tv_skip_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingBottom="8dp"

@@ -5,7 +5,6 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -23,9 +22,9 @@ import android.widget.PopupWindow
 import android.widget.SeekBar
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.viewModels
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.load.DataSource
@@ -114,7 +113,7 @@ class AudioPlayActivity :
     private var menuCustomBtn: MenuItem? = null
     private var optionsMenu: Menu? = null
     private var playModeBubble: PopupWindow? = null
-    private var moreMenuPopup: PopupWindow? = null
+    private var moreMenu: PopupMenu? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var bubbleDismissTask: Runnable? = null
     private var lastDurTimeProgress = Int.MIN_VALUE
@@ -185,8 +184,7 @@ class AudioPlayActivity :
 
     /** 竖屏书名 15sp、最多两行居中，不跑马灯；横屏旧布局不变 */
     private fun setupTitleBar() {
-        // 三点更多菜单由 showMoreMenu() 自绘深棕 PopupWindow 弹出，
-        // 不再依赖 Toolbar/PopupMenu 的主题弹窗样式（实机中 popupBackground 覆盖不生效）
+        // 三点更多菜单由 showMoreMenu() 用系统原生 PopupMenu + 固定深棕主题弹出
         setSupportActionBar(binding.titleBar.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.titleBar.refreshTopBarContentColor()
@@ -295,113 +293,37 @@ class AudioPlayActivity :
         AudioPlay.bookSource?.let { !it.loginUrl.isNullOrBlank() || it.isLoginUiV2() } ?: false
 
     /**
-     * 播放页「更多」菜单：自己用 PopupWindow 画深棕圆角卡片，不再依赖 AppCompat PopupMenu 的
-     * popupMenuStyle / popupBackground 主题继承（实机里主题背景没覆盖到系统弹窗，仍是浅灰底）。
+     * 播放页「更多」菜单：系统原生 PopupMenu，只通过主题改深棕暖金配色，
+     * 不使用自绘弹窗/自绘复选框；菜单项顺序由 audio_play_more.xml 固定。
      */
     private fun showMoreMenu() {
         val toolbar = binding.titleBar.toolbar
         val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: return
         dismissMoreMenu()
-        val rowHeight = 48.dpToPx()
-        val edgePadding = 16.dpToPx()
-        val textColor = 0xFFF7F2E8.toInt()
-        val checkedColor = 0xFFDDA96E.toInt()
-        val uncheckedColor = 0xFFE6D9C4.toInt()
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 0)
-            background = ContextCompat.getDrawable(this@AudioPlayActivity, R.drawable.bg_audio_popup_menu)
-        }
-        fun addRow(
-            itemId: Int,
-            titleRes: Int,
-            checkable: Boolean = false,
-            checked: Boolean = false,
-        ) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(edgePadding, 0, edgePadding, 0)
-                isClickable = true
-                isFocusable = true
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    rowHeight,
-                )
-            }
-            row.addView(TextView(this@AudioPlayActivity).apply {
-                text = getString(titleRes)
-                textSize = 16f
-                setTextColor(textColor)
-                includeFontPadding = false
-                // 宽度已加宽保证最长项单行完整显示；高度铺满行并用自身重力垂直居中，
-                // 文字中线与右侧 18dp 复选框中线同在 48dp 行高的中线上。
-                gravity = Gravity.CENTER_VERTICAL
-                maxLines = 1
-                ellipsize = null
-                layoutParams = LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    1f,
-                )
-            })
-            if (checkable) {
-                // 自绘 18dp 方块：不用系统 CheckBox（系统按钮受主题 minWidth 影响会在 170dp 弹窗里被右侧裁切）
-                val box = 18.dpToPx()
-                row.addView(MenuCheckMarkView(
-                    this@AudioPlayActivity,
-                    checked = checked,
-                    checkedColor = checkedColor,
-                    uncheckedColor = uncheckedColor,
-                ).apply {
-                    isClickable = false
-                    isFocusable = false
-                    layoutParams = LinearLayout.LayoutParams(box, box).apply {
-                        marginStart = 8.dpToPx()
-                    }
-                })
-            }
-            row.setOnClickListener {
-                dismissMoreMenu()
-                handleMenuAction(itemId)
-            }
-            content.addView(row)
-        }
-        if (shouldShowLoginMenu()) addRow(R.id.menu_login, R.string.login)
-        addRow(R.id.menu_log, R.string.log)
-        addRow(R.id.menu_edit_source, R.string.edit_book_source)
-        addRow(R.id.menu_skip_credits, R.string.skip_book_credits)
-        addRow(R.id.menu_copy_audio_url, R.string.copy_play_url)
-        addRow(
-            R.id.menu_audio_play_cache,
-            R.string.audio_play_cache,
-            checkable = true,
-            checked = AppConfig.audioPlayCacheEnabled,
+        val popup = PopupMenu(
+            ContextThemeWrapper(this, R.style.AudioPlayPopupTheme),
+            anchor,
+            Gravity.END,
         )
-        addRow(
-            R.id.menu_wake_lock,
-            R.string.audio_play_wake_lock,
-            checkable = true,
-            checked = AppConfig.audioPlayUseWakeLock,
-        )
-        val popup = PopupWindow(
-            content,
-            // 170dp 时文字区只剩约 112dp，“音频服务唤醒锁”等 7 字会贴边/折行；200dp 留足余量
-            200.dpToPx(),
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true,
-        ).apply {
-            isOutsideTouchable = true
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            elevation = 8.dpToPx().toFloat()
+        popup.menuInflater.inflate(R.menu.audio_play_more, popup.menu)
+        popup.menu.apply {
+            findItem(R.id.menu_login)?.isVisible = shouldShowLoginMenu()
+            findItem(R.id.menu_audio_play_cache)?.isChecked = AppConfig.audioPlayCacheEnabled
+            findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
         }
-        moreMenuPopup = popup
-        popup.showAsDropDown(anchor, 0, 4.dpToPx(), Gravity.END or Gravity.TOP)
+        popup.setOnMenuItemClickListener { item ->
+            handleMenuAction(item.itemId)
+        }
+        popup.setOnDismissListener {
+            if (moreMenu === popup) moreMenu = null
+        }
+        moreMenu = popup
+        popup.show()
     }
 
     private fun dismissMoreMenu() {
-        runCatching { moreMenuPopup?.dismiss() }
-        moreMenuPopup = null
+        runCatching { moreMenu?.dismiss() }
+        moreMenu = null
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
@@ -511,6 +433,9 @@ class AudioPlayActivity :
     }
 
     private fun initView() {
+        // 加载环固定用播放图标同色，不随主题 accent 变化
+        binding.progressLoading.indeterminateTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.audio_play_control_icon))
         observeEventSticky<AudioPlay.PlayMode>(EventBus.PLAY_MODE_CHANGED) {
             playMode = it
             updatePlayModeIcon()
@@ -1053,50 +978,6 @@ class AudioPlayActivity :
             if (lastLoadingShown == loading) return@runOnUiThread
             lastLoadingShown = loading
             binding.progressLoading.visible(loading)
-        }
-    }
-}
-
-
-/** 播放页更多菜单自绘复选框：18dp、圆角 3dp、1.5dp 描边；勾选为暖金填充 + 深棕对勾 */
-private class MenuCheckMarkView(
-    context: android.content.Context,
-    private val checked: Boolean,
-    private val checkedColor: Int,
-    private val uncheckedColor: Int,
-) : View(context) {
-    private val density = resources.displayMetrics.density
-    private val borderWidth = 1.5f * density
-    private val corner = 3f * density
-    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
-        strokeWidth = borderWidth
-    }
-
-    override fun onDraw(canvas: android.graphics.Canvas) {
-        super.onDraw(canvas)
-        val half = borderWidth / 2f
-        val rect = android.graphics.RectF(half, half, width - half, height - half)
-        if (checked) {
-            paint.style = android.graphics.Paint.Style.FILL
-            paint.color = checkedColor
-            canvas.drawRoundRect(rect, corner, corner, paint)
-            paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = 2f * density
-            paint.strokeCap = android.graphics.Paint.Cap.ROUND
-            paint.strokeJoin = android.graphics.Paint.Join.ROUND
-            paint.color = 0xFF1C1814.toInt()
-            val path = android.graphics.Path().apply {
-                moveTo(width * 0.24f, height * 0.52f)
-                lineTo(width * 0.43f, height * 0.70f)
-                lineTo(width * 0.77f, height * 0.32f)
-            }
-            canvas.drawPath(path, paint)
-        } else {
-            paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = borderWidth
-            paint.color = uncheckedColor
-            canvas.drawRoundRect(rect, corner, corner, paint)
         }
     }
 }
