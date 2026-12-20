@@ -64,12 +64,14 @@ class AudioSpeedDialog(private val context: Context) {
         val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
         d.setContentView(binding.root)
         d.setCanceledOnTouchOutside(true)
+        val animStyle = AudioDialogAnim.resolveWindowAnimations(context)
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.CENTER)
             setDimAmount(0.45f)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            if (animStyle != 0) setWindowAnimations(animStyle)
         }
         binding.root.setOnClickListener { d.dismiss() }
         binding.llSpeedCard.setOnClickListener { }

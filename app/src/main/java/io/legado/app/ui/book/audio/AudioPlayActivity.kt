@@ -294,7 +294,7 @@ class AudioPlayActivity :
     private fun showMoreMenu() {
         val toolbar = binding.titleBar.toolbar
         val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: return
-        dismissMoreMenu()
+        dismissMoreMenu(immediate = true)
         val items = mutableListOf<AudioMoreMenuDialog.Item>()
         if (shouldShowLoginMenu()) {
             items.add(AudioMoreMenuDialog.Item(R.id.menu_login, getString(R.string.login)))
@@ -326,8 +326,10 @@ class AudioPlayActivity :
         menu.show()
     }
 
-    private fun dismissMoreMenu() {
-        runCatching { moreMenu?.dismiss() }
+    private fun dismissMoreMenu(immediate: Boolean = false) {
+        runCatching {
+            if (immediate) moreMenu?.dismissImmediately() else moreMenu?.dismiss()
+        }
         moreMenu = null
     }
 
@@ -897,7 +899,7 @@ class AudioPlayActivity :
         // 先摘掉可能持有弹窗/Activity 引用的延时任务，再分别收尾，避免前一项异常导致后面的泄漏
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { dismissPlayModeBubble() }
-        runCatching { dismissMoreMenu() }
+        runCatching { dismissMoreMenu(immediate = true) }
         runCatching { audioTimerDialog.dismiss() }
         runCatching { speedControlDialog.dismiss() }
         if (AudioPlay.status != Status.PLAY) {

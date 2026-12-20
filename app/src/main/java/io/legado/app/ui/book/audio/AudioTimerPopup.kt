@@ -11,6 +11,8 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import io.legado.app.R
 import io.legado.app.databinding.DialogAudioTimerInputBinding
 import io.legado.app.databinding.SheetAudioTimerBinding
@@ -47,7 +49,22 @@ class AudioTimerPopup(private val context: Context) {
         val subColor = withAlpha(normalColor, 0.62f)
         val accent = if (isLight(normalColor)) ACCENT_DARK else ACCENT_LIGHT
 
-        binding.llSheet.applyNavigationBarPadding(withInitialPadding = true)
+        // 导航栏底部 padding 提前算好再显示，避免弹出后 insets 回调改高度造成抖动
+        val initialBottomPadding = binding.llSheet.paddingBottom
+        val navBarHeight = act?.let {
+            ViewCompat.getRootWindowInsets(it.window.decorView)
+                ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom
+        } ?: 0
+        if (navBarHeight > 0) {
+            binding.llSheet.setPadding(
+                binding.llSheet.paddingLeft,
+                binding.llSheet.paddingTop,
+                binding.llSheet.paddingRight,
+                initialBottomPadding + navBarHeight
+            )
+        } else {
+            binding.llSheet.applyNavigationBarPadding(withInitialPadding = true)
+        }
         binding.tvTimerSheetTitle.setTextColor(normalColor)
         binding.tvTimerSheetCurrent.setTextColor(accent)
 
@@ -95,6 +112,7 @@ class AudioTimerPopup(private val context: Context) {
         val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
         d.setContentView(binding.root)
         d.setCanceledOnTouchOutside(true)
+        val animStyle = AudioDialogAnim.resolveWindowAnimations(context)
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -102,17 +120,13 @@ class AudioTimerPopup(private val context: Context) {
             setDimAmount(0.45f)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            if (animStyle != 0) setWindowAnimations(animStyle)
         }
         binding.root.setOnClickListener { dismiss() }
         binding.llSheet.setOnClickListener { }
         d.setOnDismissListener { if (dialog === d) dialog = null }
         dialog = d
         d.show()
-        // 部分机型 show 之后才应用 gravity/宽度，再兜一次
-        d.window?.apply {
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            setGravity(Gravity.BOTTOM)
-        }
     }
 
     fun dismiss() {
