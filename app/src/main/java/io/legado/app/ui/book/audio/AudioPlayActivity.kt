@@ -2,7 +2,6 @@ package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
 import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -11,7 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.TextUtils
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
@@ -23,8 +21,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.viewModels
-import androidx.appcompat.widget.PopupMenu
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
@@ -78,10 +74,6 @@ import io.legado.app.utils.toDurationTime
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
-import java.lang.reflect.Modifier
-import java.util.ArrayDeque
-import java.util.Collections
-import java.util.IdentityHashMap
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,7 +108,7 @@ class AudioPlayActivity :
     private var menuCustomBtn: MenuItem? = null
     private var optionsMenu: Menu? = null
     private var playModeBubble: PopupWindow? = null
-    private var moreMenu: PopupMenu? = null
+    private var moreMenu: AudioMoreMenuDialog? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var bubbleDismissTask: Runnable? = null
     private var lastDurTimeProgress = Int.MIN_VALUE
@@ -187,7 +179,7 @@ class AudioPlayActivity :
 
     /** 竖屏书名 15sp、最多两行居中，不跑马灯；横屏旧布局不变 */
     private fun setupTitleBar() {
-        // 三点更多菜单由 showMoreMenu() 用系统原生 PopupMenu + 固定深棕主题弹出
+        // 三点更多菜单由 showMoreMenu() 用独立深棕面板弹出
         setSupportActionBar(binding.titleBar.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.titleBar.refreshTopBarContentColor()
@@ -296,87 +288,42 @@ class AudioPlayActivity :
         AudioPlay.bookSource?.let { !it.loginUrl.isNullOrBlank() || it.isLoginUiV2() } ?: false
 
     /**
-     * 播放页「更多」菜单：系统原生 PopupMenu，深棕暖金配色，不使用自绘弹窗/自绘复选框；
-     * 菜单项顺序由 audio_play_more.xml 固定。底板除了主题属性外，还在弹出后直接设到
-     * 内部 PopupWindow 上，避免被部分 ROM 的系统窗口底色覆盖。
+     * 播放页「更多」菜单：固定深棕圆角面板 + 原生 TextView / AppCompatCheckBox，
+     * 菜单项顺序由 audio_play_more.xml 固定；底板画在内容布局上，避免系统弹窗窗口底色覆盖。
      */
     private fun showMoreMenu() {
         val toolbar = binding.titleBar.toolbar
         val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: return
         dismissMoreMenu()
-        // 显式把 AudioPlayPopupMenu 作为 popupStyleRes 传入：否则系统会沿用应用全局
-        // Style.PopupMenu 的浅灰背景，主题里的 popupMenuStyle 覆盖不到原生 PopupWindow
-        val popup = PopupMenu(
-            ContextThemeWrapper(this, R.style.AudioPlayPopupTheme),
-            anchor,
-            Gravity.END,
-            0,
-            R.style.AudioPlayPopupMenu,
+        val items = mutableListOf<AudioMoreMenuDialog.Item>()
+        if (shouldShowLoginMenu()) {
+            items.add(AudioMoreMenuDialog.Item(R.id.menu_login, getString(R.string.login)))
+        }
+        items.add(AudioMoreMenuDialog.Item(R.id.menu_log, getString(R.string.log)))
+        items.add(AudioMoreMenuDialog.Item(R.id.menu_edit_source, getString(R.string.edit_book_source)))
+        items.add(AudioMoreMenuDialog.Item(R.id.menu_skip_credits, getString(R.string.skip_book_credits)))
+        items.add(AudioMoreMenuDialog.Item(R.id.menu_copy_audio_url, getString(R.string.copy_play_url)))
+        items.add(
+            AudioMoreMenuDialog.Item(
+                R.id.menu_audio_play_cache,
+                getString(R.string.audio_play_cache),
+                checkable = true,
+                checked = AppConfig.audioPlayCacheEnabled,
+            )
         )
-        popup.menuInflater.inflate(R.menu.audio_play_more, popup.menu)
-        popup.menu.apply {
-            findItem(R.id.menu_login)?.isVisible = shouldShowLoginMenu()
-            findItem(R.id.menu_audio_play_cache)?.isChecked = AppConfig.audioPlayCacheEnabled
-            findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
+        items.add(
+            AudioMoreMenuDialog.Item(
+                R.id.menu_wake_lock,
+                getString(R.string.audio_play_wake_lock),
+                checkable = true,
+                checked = AppConfig.audioPlayUseWakeLock,
+            )
+        )
+        val menu = AudioMoreMenuDialog(this, anchor, items) { itemId ->
+            handleMenuAction(itemId)
         }
-        popup.setOnMenuItemClickListener { item ->
-            handleMenuAction(item.itemId)
-        }
-        popup.setOnDismissListener {
-            if (moreMenu === popup) moreMenu = null
-        }
-        moreMenu = popup
-        popup.show()
-        applyMoreMenuBackground(popup)
-    }
-
-    /**
-     * PopupMenu 的底板由内部 PopupWindow 绘制，主题里的 popupBackground 在部分 ROM 上
-     * 会被系统窗口默认底色覆盖。弹出后按对象类型找到实际的 PopupWindow，直接把深棕
-     * 圆角底板设到窗口层；菜单内容仍沿用原生 PopupMenu 与原生复选框。
-     */
-    private fun applyMoreMenuBackground(popup: PopupMenu) {
-        val background = ContextCompat.getDrawable(this, R.drawable.bg_audio_popup_menu)
-            ?.mutate() ?: return
-        runCatching {
-            findPopupWindow(popup)?.setBackgroundDrawable(background)
-        }
-    }
-
-    private fun findPopupWindow(root: Any): PopupWindow? {
-        val classLoader = root.javaClass.classLoader
-        val visited = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
-        val queue = ArrayDeque<Pair<Any, Int>>()
-        queue.add(root to 0)
-        while (queue.isNotEmpty()) {
-            val (obj, depth) = queue.removeFirst()
-            if (!visited.add(obj)) continue
-            if (obj is PopupWindow) return obj
-            if (depth >= 8) continue
-            var clazz: Class<*>? = obj.javaClass
-            while (clazz != null && clazz != Any::class.java) {
-                for (field in clazz.declaredFields) {
-                    if (Modifier.isStatic(field.modifiers)) continue
-                    val type = field.type
-                    if (type.isPrimitive) continue
-                    val isPopupWindow = PopupWindow::class.java.isAssignableFrom(type)
-                    // 只沿应用/AndroidX 类（同一 ClassLoader）向下找，避免钻进系统 Context/View 树
-                    if (!isPopupWindow && type.classLoader != classLoader) continue
-                    val value = try {
-                        field.isAccessible = true
-                        field.get(obj)
-                    } catch (_: Throwable) {
-                        null
-                    } ?: continue
-                    if (value is PopupWindow) return value
-                    if (type.classLoader == classLoader) {
-                        queue.add(value to depth + 1)
-                    }
-                }
-                clazz = clazz.superclass
-            }
-        }
-        return null
+        moreMenu = menu
+        menu.show()
     }
 
     private fun dismissMoreMenu() {
