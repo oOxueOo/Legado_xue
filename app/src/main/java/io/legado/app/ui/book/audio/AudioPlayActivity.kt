@@ -300,10 +300,14 @@ class AudioPlayActivity :
         val toolbar = binding.titleBar.toolbar
         val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: return
         dismissMoreMenu()
+        // 显式把 AudioPlayPopupMenu 作为 popupStyleRes 传入：否则系统会沿用应用全局
+        // Style.PopupMenu 的浅灰背景，主题里的 popupMenuStyle 覆盖不到原生 PopupWindow
         val popup = PopupMenu(
             ContextThemeWrapper(this, R.style.AudioPlayPopupTheme),
             anchor,
             Gravity.END,
+            0,
+            R.style.AudioPlayPopupMenu,
         )
         popup.menuInflater.inflate(R.menu.audio_play_more, popup.menu)
         popup.menu.apply {
@@ -433,9 +437,9 @@ class AudioPlayActivity :
     }
 
     private fun initView() {
-        // 加载环固定用播放图标同色，不随主题 accent 变化
+        // 加载环固定用半透明浅灰黑，比播放三角更淡，不随主题 accent 变化
         binding.progressLoading.indeterminateTintList =
-            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.audio_play_control_icon))
+            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.audio_play_loading_ring))
         observeEventSticky<AudioPlay.PlayMode>(EventBus.PLAY_MODE_CHANGED) {
             playMode = it
             updatePlayModeIcon()

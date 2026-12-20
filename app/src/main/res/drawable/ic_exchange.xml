@@ -5,23 +5,30 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
 
-    <!-- 环形双箭头 D2：正圆两段弧 + 实心三角 -->
+    <!-- 换源 C 方案：两段紧凑短弧 + 圆角实心三角，180° 对称，中心留空居中；
+         线宽 2、外框约 18dp，与顶栏倍速/下载/播放模式等其他图标保持一致 -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M7.10,7.58 A6.6,6.6 0 0,1 18.12,9.53"
+        android:pathData="M18.29,15.07 A7.0,7.0 0 0,1 5.71,15.07"
         android:strokeColor="#FFFFFF"
         android:strokeLineCap="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M16.90,16.42 A6.6,6.6 0 0,1 5.88,14.47"
+        android:pathData="M5.71,8.93 A7.0,7.0 0 0,1 18.29,8.93"
         android:strokeColor="#FFFFFF"
         android:strokeLineCap="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M18.60,16.00 L16.10,13.00 L21.10,13.00 Z" />
+        android:pathData="M4.72,13.05 L6.94,14.86 L4.78,15.91 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M5.40,8.00 L7.90,11.00 L2.90,11.00 Z" />
+        android:pathData="M19.28,10.95 L17.06,9.14 L19.22,8.09 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
 </vector>

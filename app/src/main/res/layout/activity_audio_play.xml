@@ -309,10 +309,10 @@
 
                     <io.legado.app.lib.theme.view.ThemeProgressBar
                         android:id="@+id/progress_loading"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
                         android:elevation="4dp"
-                        android:indeterminateTint="@color/audio_play_control_icon"
+                        android:indeterminateTint="@color/audio_play_loading_ring"
                         android:visibility="invisible"
                         app:layout_constraintBottom_toBottomOf="parent"
                         app:layout_constraintEnd_toEndOf="parent"

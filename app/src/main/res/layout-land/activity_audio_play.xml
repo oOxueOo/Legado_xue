@@ -244,16 +244,15 @@
 
             <io.legado.app.lib.theme.view.ThemeProgressBar
                 android:id="@+id/progress_loading"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:indeterminateTint="@color/audio_play_control_icon"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:elevation="4dp"
+                android:indeterminateTint="@color/audio_play_loading_ring"
                 android:visibility="invisible"
-                app:layout_constraintWidth="parent"
-                app:layout_constraintHeight="parent"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+                app:layout_constraintBottom_toBottomOf="@id/fab_play_stop"
+                app:layout_constraintEnd_toEndOf="@id/fab_play_stop"
+                app:layout_constraintStart_toStartOf="@id/fab_play_stop"
+                app:layout_constraintTop_toTopOf="@id/fab_play_stop" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
