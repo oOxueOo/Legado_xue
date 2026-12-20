@@ -307,12 +307,11 @@
                         app:rippleColor="#33000000"
                         tools:ignore="ImageContrastCheck" />
 
-                    <io.legado.app.lib.theme.view.ThemeProgressBar
+                    <io.legado.app.ui.book.audio.AudioLoadingRingView
                         android:id="@+id/progress_loading"
                         android:layout_width="60dp"
                         android:layout_height="60dp"
                         android:elevation="4dp"
-                        android:indeterminateTint="@color/audio_play_loading_ring"
                         android:visibility="invisible"
                         app:layout_constraintBottom_toBottomOf="parent"
                         app:layout_constraintEnd_toEndOf="parent"

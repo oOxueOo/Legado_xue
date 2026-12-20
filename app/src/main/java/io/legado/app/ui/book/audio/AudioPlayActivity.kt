@@ -1,7 +1,6 @@
 package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Matrix
@@ -79,6 +78,10 @@ import io.legado.app.utils.toDurationTime
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
+import java.lang.reflect.Modifier
+import java.util.ArrayDeque
+import java.util.Collections
+import java.util.IdentityHashMap
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -293,8 +296,9 @@ class AudioPlayActivity :
         AudioPlay.bookSource?.let { !it.loginUrl.isNullOrBlank() || it.isLoginUiV2() } ?: false
 
     /**
-     * 播放页「更多」菜单：系统原生 PopupMenu，只通过主题改深棕暖金配色，
-     * 不使用自绘弹窗/自绘复选框；菜单项顺序由 audio_play_more.xml 固定。
+     * 播放页「更多」菜单：系统原生 PopupMenu，深棕暖金配色，不使用自绘弹窗/自绘复选框；
+     * 菜单项顺序由 audio_play_more.xml 固定。底板除了主题属性外，还在弹出后直接设到
+     * 内部 PopupWindow 上，避免被部分 ROM 的系统窗口底色覆盖。
      */
     private fun showMoreMenu() {
         val toolbar = binding.titleBar.toolbar
@@ -323,6 +327,56 @@ class AudioPlayActivity :
         }
         moreMenu = popup
         popup.show()
+        applyMoreMenuBackground(popup)
+    }
+
+    /**
+     * PopupMenu 的底板由内部 PopupWindow 绘制，主题里的 popupBackground 在部分 ROM 上
+     * 会被系统窗口默认底色覆盖。弹出后按对象类型找到实际的 PopupWindow，直接把深棕
+     * 圆角底板设到窗口层；菜单内容仍沿用原生 PopupMenu 与原生复选框。
+     */
+    private fun applyMoreMenuBackground(popup: PopupMenu) {
+        val background = ContextCompat.getDrawable(this, R.drawable.bg_audio_popup_menu)
+            ?.mutate() ?: return
+        runCatching {
+            findPopupWindow(popup)?.setBackgroundDrawable(background)
+        }
+    }
+
+    private fun findPopupWindow(root: Any): PopupWindow? {
+        val classLoader = root.javaClass.classLoader
+        val visited = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
+        val queue = ArrayDeque<Pair<Any, Int>>()
+        queue.add(root to 0)
+        while (queue.isNotEmpty()) {
+            val (obj, depth) = queue.removeFirst()
+            if (!visited.add(obj)) continue
+            if (obj is PopupWindow) return obj
+            if (depth >= 8) continue
+            var clazz: Class<*>? = obj.javaClass
+            while (clazz != null && clazz != Any::class.java) {
+                for (field in clazz.declaredFields) {
+                    if (Modifier.isStatic(field.modifiers)) continue
+                    val type = field.type
+                    if (type.isPrimitive) continue
+                    val isPopupWindow = PopupWindow::class.java.isAssignableFrom(type)
+                    // 只沿应用/AndroidX 类（同一 ClassLoader）向下找，避免钻进系统 Context/View 树
+                    if (!isPopupWindow && type.classLoader != classLoader) continue
+                    val value = try {
+                        field.isAccessible = true
+                        field.get(obj)
+                    } catch (_: Throwable) {
+                        null
+                    } ?: continue
+                    if (value is PopupWindow) return value
+                    if (type.classLoader == classLoader) {
+                        queue.add(value to depth + 1)
+                    }
+                }
+                clazz = clazz.superclass
+            }
+        }
+        return null
     }
 
     private fun dismissMoreMenu() {
@@ -437,9 +491,6 @@ class AudioPlayActivity :
     }
 
     private fun initView() {
-        // 加载环固定用半透明浅灰黑，比播放三角更淡，不随主题 accent 变化
-        binding.progressLoading.indeterminateTintList =
-            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.audio_play_loading_ring))
         observeEventSticky<AudioPlay.PlayMode>(EventBus.PLAY_MODE_CHANGED) {
             playMode = it
             updatePlayModeIcon()

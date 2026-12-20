@@ -7,6 +7,8 @@
         <item name="textAppearanceLargePopupMenu">@style/AudioPlayMenuItemText</item>
         <item name="textAppearanceSmallPopupMenu">@style/AudioPlayMenuItemText</item>
         <item name="android:popupBackground">@drawable/bg_audio_popup_menu</item>
+        <item name="android:colorBackground">#F01C1814</item>
+        <item name="android:colorBackgroundFloating">#F01C1814</item>
         <item name="android:popupMenuStyle">@style/AudioPlayPopupMenu</item>
         <item name="android:itemTextAppearance">@style/AudioPlayMenuItemText</item>
         <item name="android:textAppearanceLargePopupMenu">@style/AudioPlayMenuItemText</item>

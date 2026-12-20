@@ -242,12 +242,11 @@
                 app:pressedTranslationZ="2dp"
                 tools:ignore="ImageContrastCheck" />
 
-            <io.legado.app.lib.theme.view.ThemeProgressBar
+            <io.legado.app.ui.book.audio.AudioLoadingRingView
                 android:id="@+id/progress_loading"
                 android:layout_width="56dp"
                 android:layout_height="56dp"
                 android:elevation="4dp"
-                android:indeterminateTint="@color/audio_play_loading_ring"
                 android:visibility="invisible"
                 app:layout_constraintBottom_toBottomOf="@id/fab_play_stop"
                 app:layout_constraintEnd_toEndOf="@id/fab_play_stop"
