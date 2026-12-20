@@ -74,8 +74,9 @@ class AudioMoreMenuDialog(
         val screenWidth = activity.resources.displayMetrics.widthPixels
         // 常规字号下保持 212dp 宽度；系统大字号时按最长菜单文字撑开，但不超出屏幕
         val minMenuWidth = (212 * density).toInt()
-        val rowPadding = (16 + 12) * density
-        val checkReserve = if (hasCheckable) (22 + 12) * density else 0f
+        val rowPadding = (16 + 4) * density
+        // 复选框保留原生 48dp 触摸区，避免强制缩小把方块裁掉
+        val checkReserve = if (hasCheckable) (48 + 4) * density else 0f
         val desiredWidth = (maxTitleWidth + rowPadding + checkReserve + 4 * density).toInt()
         val menuWidth = minOf(maxOf(minMenuWidth, desiredWidth), screenWidth - edgeMargin * 2)
         val anchorLocation = IntArray(2)
