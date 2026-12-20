@@ -3,7 +3,9 @@ package io.legado.app.ui.book.audio
 import android.app.Dialog
 import android.content.Context
 import android.util.TypedValue
+import android.view.View
 import android.view.animation.AnimationUtils
+import android.view.animation.DecelerateInterpolator
 
 /**
  * 三个音频弹窗（定时、倍速、更多）统一参考「跳过片头片尾」DialogFragment 的窗口动画：
@@ -48,5 +50,16 @@ internal object AudioDialogAnim {
             .getOrNull()
             ?.takeIf { it > 0 }
             ?: fallback
+    }
+
+    /** 关闭系统窗口动画后，内容层用与原 dialogTheme 入场时长一致的纯淡入。 */
+    fun fadeInContent(view: View, context: Context) {
+        val (enterDuration, _) = durations(context)
+        view.animate().cancel()
+        view.animate()
+            .alpha(1f)
+            .setDuration(enterDuration)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
     }
 }

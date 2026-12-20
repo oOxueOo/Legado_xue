@@ -18,7 +18,6 @@ import io.legado.app.databinding.DialogAudioTimerInputBinding
 import io.legado.app.databinding.SheetAudioTimerBinding
 import io.legado.app.model.AudioPlay
 import io.legado.app.service.AudioPlayService
-import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.toastOnUi
 
 /**
@@ -62,8 +61,6 @@ class AudioTimerPopup(private val context: Context) {
                 binding.llSheet.paddingRight,
                 initialBottomPadding + navBarHeight
             )
-        } else {
-            binding.llSheet.applyNavigationBarPadding(withInitialPadding = true)
         }
         binding.tvTimerSheetTitle.setTextColor(normalColor)
         binding.tvTimerSheetCurrent.setTextColor(accent)
@@ -112,7 +109,7 @@ class AudioTimerPopup(private val context: Context) {
         val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
         d.setContentView(binding.root)
         d.setCanceledOnTouchOutside(true)
-        val animStyle = AudioDialogAnim.resolveWindowAnimations(context)
+        binding.root.alpha = 0f
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -120,13 +117,15 @@ class AudioTimerPopup(private val context: Context) {
             setDimAmount(0.45f)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            if (animStyle != 0) setWindowAnimations(animStyle)
+            // 关闭系统窗口动画，避免动画结束回到最终布局时再弹一下
+            setWindowAnimations(0)
         }
         binding.root.setOnClickListener { dismiss() }
         binding.llSheet.setOnClickListener { }
         d.setOnDismissListener { if (dialog === d) dialog = null }
         dialog = d
         d.show()
+        AudioDialogAnim.fadeInContent(binding.root, context)
     }
 
     fun dismiss() {

@@ -64,20 +64,22 @@ class AudioSpeedDialog(private val context: Context) {
         val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
         d.setContentView(binding.root)
         d.setCanceledOnTouchOutside(true)
-        val animStyle = AudioDialogAnim.resolveWindowAnimations(context)
+        binding.root.alpha = 0f
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.CENTER)
             setDimAmount(0.45f)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            if (animStyle != 0) setWindowAnimations(animStyle)
+            // 关闭系统窗口动画，避免动画结束回到最终布局时再弹一下
+            setWindowAnimations(0)
         }
         binding.root.setOnClickListener { d.dismiss() }
         binding.llSpeedCard.setOnClickListener { }
         d.setOnDismissListener { if (dialog === d) dialog = null }
         dialog = d
         d.show()
+        AudioDialogAnim.fadeInContent(binding.root, context)
     }
 
     fun dismiss() {

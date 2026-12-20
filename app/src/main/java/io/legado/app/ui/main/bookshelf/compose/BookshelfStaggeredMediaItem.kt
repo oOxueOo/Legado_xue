@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,10 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
@@ -48,8 +46,8 @@ private const val STAGGERED_OVERLAY_LINE_HEIGHT = 10
 
 /** 书名区面板下圆角、下边距与文字内边距（与第4版定稿一致） */
 private val STAGGERED_PANEL_RADIUS = 8.dp
-private val STAGGERED_PANEL_TOP_PADDING = 10.dp
-private val STAGGERED_PANEL_BOTTOM_PADDING = 7.dp
+private val STAGGERED_PANEL_TOP_PADDING = 5.dp
+private val STAGGERED_PANEL_BOTTOM_PADDING = 5.dp
 private val STAGGERED_PANEL_HORIZONTAL_PADDING = 12.dp
 private val STAGGERED_COVER_RADIUS = 5.dp
 private val STAGGERED_OVERLAY_INSET = 4.dp
@@ -189,24 +187,18 @@ fun BookshelfStaggeredMediaItem(
                 }
             }
         }
-        // 书名区：随一行 / 两行自适应高度；保留 4% 浅蒙版，无描边；
-        // 上两角直角紧贴封面底部（不向上遮挡封面），下两角 8dp 圆角，宽度随封面动态一致
+        // 书名区：随一行 / 两行自适应高度；4% 浅蒙版只画一次，无描边；
+        // 上两角直角直接接封面底部，下两角 8dp 圆角，面板与封面同宽无缝贴合
+        val panelShape = RoundedCornerShape(
+            topStart = 0.dp,
+            topEnd = 0.dp,
+            bottomStart = STAGGERED_PANEL_RADIUS,
+            bottomEnd = STAGGERED_PANEL_RADIUS,
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    val radius = STAGGERED_PANEL_RADIUS.toPx()
-                    drawRoundRect(
-                        color = panelFill,
-                        cornerRadius = CornerRadius(radius, radius),
-                    )
-                    // 上两角补成直角：封面与蒙版接缝平直，不露圆角缝
-                    drawRect(
-                        color = panelFill,
-                        topLeft = Offset.Zero,
-                        size = Size(size.width, radius),
-                    )
-                },
+                .background(color = panelFill, shape = panelShape),
         ) {
             Text(
                 text = bookItem.display.name,
