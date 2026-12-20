@@ -1,6 +1,8 @@
 package io.legado.app.ui.main.bookshelf.compose
 
 import android.content.Context
+import org.json.JSONObject
+import splitties.init.appCtx
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
@@ -35,18 +37,73 @@ object ShelfCoverAspect {
     fun clamp(aspect: Float): Float = aspect.coerceIn(MIN_ASPECT, MAX_ASPECT)
 
     /** 书架常驻封面数量有限，给个上限避免长期滚动把路径-比例无限攒在内存里 */
-    private val cache = LruCache<String, Float>(200)
+    private val cache = LruCache<String, Float>(800)
+    private val prefs by lazy {
+        appCtx.getSharedPreferences("shelf_cover_aspect_v1", Context.MODE_PRIVATE)
+    }
+    private var persistedLoaded = false
 
-    /** 已经量过的比例；没量过返回 null，调用方先用默认值占位 */
-    fun cached(path: String?): Float? = path?.let { cache.get(it) }
+    private fun ensureLoaded() {
+        if (persistedLoaded) return
+        persistedLoaded = true
+        runCatching {
+            val raw = prefs.getString("aspects", null) ?: return
+            val obj = JSONObject(raw)
+            obj.keys().forEach { key ->
+                val value = obj.optDouble(key, 0.0).toFloat()
+                if (value > 0f) {
+                    val clamped = clamp(value)
+                    cacheMap[key] = clamped
+                    cache.put(key, clamped)
+                }
+            }
+        }
+    }
+
+    private fun persist() {
+        runCatching {
+            val obj = JSONObject()
+            cacheMap.forEach { (k, v) -> obj.put(k, v.toDouble()) }
+            prefs.edit().putString("aspects", obj.toString()).apply()
+        }
+    }
+    private val cacheMap = java.util.concurrent.ConcurrentHashMap<String, Float>()
+
+    /** 已经量过/解码回报过的比例；没量过返回 null，调用方先用默认值占位 */
+    fun cached(path: String?): Float? {
+        if (path.isNullOrBlank()) return null
+        ensureLoaded()
+        cacheMap[path]?.let { return it }
+        return cache.get(path)
+    }
+
+    /** 写入比例并持久化：下次打开/滚动回屏直接按准确比例占位，不先 3:4 再改高度 */
+    fun put(path: String?, aspect: Float) {
+        if (path.isNullOrBlank() || aspect <= 0f) return
+        ensureLoaded()
+        val clamped = clamp(aspect)
+        if (cacheMap[path] == clamped) return
+        cacheMap[path] = clamped
+        cache.put(path, clamped)
+        persist()
+    }
+
+    fun remove(path: String?) {
+        if (path.isNullOrBlank()) return
+        ensureLoaded()
+        if (cacheMap.remove(path) != null) {
+            cache.remove(path)
+            persist()
+        }
+    }
 
     /** 读封面真实比例：主线程不要调，内部已切到 IO */
     suspend fun load(context: Context, path: String?): Float {
         if (path.isNullOrBlank()) return DEFAULT_ASPECT
-        cache[path]?.let { return it }
+        cached(path)?.let { return it }
         val measured = withContext(Dispatchers.IO) { measure(context, path) }
         // 只缓存量对了的结果：网络封面首帧还没落地时读不到尺寸，下次组合再读一遍
-        measured?.let { cache.put(path, it) }
+        measured?.let { put(path, it) }
         return measured ?: DEFAULT_ASPECT
     }
 

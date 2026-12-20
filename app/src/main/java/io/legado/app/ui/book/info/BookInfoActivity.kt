@@ -1380,10 +1380,14 @@ class BookInfoActivity :
 
     override fun coverChangeTo(coverUrl: String) {
         viewModel.bookData.value?.let { book ->
+            val oldSource = book.customCoverUrl?.takeIf { it.isNotBlank() } ?: book.coverUrl
             book.customCoverUrl = coverUrl
             showCover(book)
             if (viewModel.inBookshelf) {
                 viewModel.saveBook(book)
+                lifecycleScope.launch {
+                    ShelfCoverStore.refreshCover(book.bookUrl, oldSource, coverUrl, book.origin)
+                }
             }
         }
     }

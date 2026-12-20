@@ -13,6 +13,7 @@ import io.legado.app.constant.BookType
 import io.legado.app.constant.PageAnim
 import io.legado.app.data.appDb
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.getFolderNameNoCache
 import io.legado.app.help.book.isEpub
@@ -431,6 +432,9 @@ data class Book(
             ReadBook.book = null
         }
         appDb.bookDao.delete(this)
+        // 移出书架 / 换源：旧书专属的本地封面、比例、缩略图与正文缓存一并清掉
+        ShelfCoverStore.evict(bookUrl)
+        BookHelp.clearCache(this)
     }
 
     @Suppress("ConstPropertyName")

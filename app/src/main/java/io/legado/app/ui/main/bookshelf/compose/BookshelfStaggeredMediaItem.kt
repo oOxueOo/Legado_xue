@@ -33,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.AppBookCover
 
@@ -73,8 +74,9 @@ fun BookshelfStaggeredMediaItem(
     onClick: (BookshelfBookItem) -> Unit,
     onLongClick: (BookshelfBookItem) -> Unit,
 ) {
-    val coverPath = bookItem.display.getDisplayCover()
-    // 本地封面先按文件头给初值；网络封面读不到文件，等解码完由 onIntrinsicAspect 校正
+    val sourceCover = bookItem.display.getDisplayCover()
+    val coverPath = ShelfCoverStore.displayCover(bookItem.display.bookUrl, sourceCover)
+    // 已缓存的比例直接作为初值；新书第一次解码后写回磁盘，回滚/重启不再先 3:4 后改高度
     val fileAspect = rememberShelfCoverAspect(coverPath)
     var decodedAspect by remember(coverPath) { mutableStateOf<Float?>(null) }
     val coverAspect = decodedAspect ?: fileAspect
@@ -122,6 +124,12 @@ fun BookshelfStaggeredMediaItem(
                 coverStyle = AppDimens.SHELF_COVER_STYLE_NONE,
                 onIntrinsicAspect = { raw ->
                     val clamped = ShelfCoverAspect.clamp(raw)
+                    // 同时写内存/磁盘索引，下次进入屏幕或重启都按真实比例占位
+                    ShelfCoverAspect.put(coverPath, clamped)
+                    if (sourceCover != null && sourceCover != coverPath) {
+                        ShelfCoverAspect.put(sourceCover, clamped)
+                    }
+                    ShelfCoverStore.recordAspect(bookItem.display.bookUrl, sourceCover, clamped)
                     val current = decodedAspect
                     // 比例只做一次落定：差异小于 3% 不重排，避免解码尺寸微差把卡片来回抖
                     if (current == null || kotlin.math.abs(current - clamped) > 0.03f) {

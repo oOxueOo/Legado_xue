@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.AppBookCover
 
@@ -84,7 +85,7 @@ fun BookshelfGridItem(
                     .aspectRatio(1f / AppDimens.BOOK_COVER_ASPECT),
                 name = bookItem.display.name,
                 author = bookItem.display.author,
-                coverPath = bookItem.display.getDisplayCover(),
+                coverPath = ShelfCoverStore.displayCover(bookItem.display.bookUrl, bookItem.display.getDisplayCover()),
                 galleryIdentity = bookItem.display.bookUrl,
                 sourceOrigin = bookItem.display.origin,
                 contentDescription = bookItem.display.name,

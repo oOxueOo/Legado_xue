@@ -21,7 +21,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
 import android.widget.SeekBar
-import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -303,14 +302,14 @@ class AudioPlayActivity :
         val toolbar = binding.titleBar.toolbar
         val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: return
         dismissMoreMenu()
-        val rowHeight = 52.dpToPx()
-        val edgePadding = 20.dpToPx()
+        val rowHeight = 48.dpToPx()
+        val edgePadding = 16.dpToPx()
         val textColor = 0xFFF7F2E8.toInt()
         val checkedColor = 0xFFDDA96E.toInt()
         val uncheckedColor = 0xFFE6D9C4.toInt()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 8.dpToPx(), 0, 8.dpToPx())
+            setPadding(0, 0, 0, 0)
             background = ContextCompat.getDrawable(this@AudioPlayActivity, R.drawable.bg_audio_popup_menu)
         }
         fun addRow(
@@ -342,19 +341,18 @@ class AudioPlayActivity :
                 )
             })
             if (checkable) {
-                row.addView(CheckBox(this@AudioPlayActivity).apply {
-                    isChecked = checked
+                // 自绘 18dp 方块：不用系统 CheckBox（系统按钮受主题 minWidth 影响会在 170dp 弹窗里被右侧裁切）
+                val box = 18.dpToPx()
+                row.addView(MenuCheckMarkView(
+                    this@AudioPlayActivity,
+                    checked = checked,
+                    checkedColor = checkedColor,
+                    uncheckedColor = uncheckedColor,
+                ).apply {
                     isClickable = false
                     isFocusable = false
-                    buttonTintList = ColorStateList(
-                        arrayOf(
-                            intArrayOf(android.R.attr.state_checked),
-                            intArrayOf(-android.R.attr.state_checked),
-                        ),
-                        intArrayOf(checkedColor, uncheckedColor),
-                    )
-                    layoutParams = LinearLayout.LayoutParams(22.dpToPx(), 22.dpToPx()).apply {
-                        marginStart = 12.dpToPx()
+                    layoutParams = LinearLayout.LayoutParams(box, box).apply {
+                        marginStart = 8.dpToPx()
                     }
                 })
             }
@@ -383,7 +381,7 @@ class AudioPlayActivity :
         )
         val popup = PopupWindow(
             content,
-            248.dpToPx(),
+            170.dpToPx(),
             ViewGroup.LayoutParams.WRAP_CONTENT,
             true,
         ).apply {
@@ -1049,6 +1047,50 @@ class AudioPlayActivity :
             if (lastLoadingShown == loading) return@runOnUiThread
             lastLoadingShown = loading
             binding.progressLoading.visible(loading)
+        }
+    }
+}
+
+
+/** 播放页更多菜单自绘复选框：18dp、圆角 3dp、1.5dp 描边；勾选为暖金填充 + 深棕对勾 */
+private class MenuCheckMarkView(
+    context: android.content.Context,
+    private val checked: Boolean,
+    private val checkedColor: Int,
+    private val uncheckedColor: Int,
+) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val borderWidth = 1.5f * density
+    private val corner = 3f * density
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = borderWidth
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val half = borderWidth / 2f
+        val rect = android.graphics.RectF(half, half, width - half, height - half)
+        if (checked) {
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = checkedColor
+            canvas.drawRoundRect(rect, corner, corner, paint)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = 2f * density
+            paint.strokeCap = android.graphics.Paint.Cap.ROUND
+            paint.strokeJoin = android.graphics.Paint.Join.ROUND
+            paint.color = 0xFF1C1814.toInt()
+            val path = android.graphics.Path().apply {
+                moveTo(width * 0.24f, height * 0.52f)
+                lineTo(width * 0.43f, height * 0.70f)
+                lineTo(width * 0.77f, height * 0.32f)
+            }
+            canvas.drawPath(path, paint)
+        } else {
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = borderWidth
+            paint.color = uncheckedColor
+            canvas.drawRoundRect(rect, corner, corner, paint)
         }
     }
 }

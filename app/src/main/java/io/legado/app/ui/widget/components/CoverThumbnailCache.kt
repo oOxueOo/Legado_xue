@@ -2,6 +2,7 @@ package io.legado.app.ui.widget.components
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -10,6 +11,10 @@ import androidx.compose.ui.unit.IntSize
 import io.legado.app.help.config.AppConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import splitties.init.appCtx
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -46,17 +51,54 @@ internal object CoverThumbnailCache {
     private fun keyOf(path: String, requestSize: IntSize, coverCrop: Boolean): String =
         "$path|${requestSize.width}x${requestSize.height}|${if (coverCrop) "crop" else "fit"}"
 
+    private val thumbRoot: File
+        get() = File(appCtx.filesDir, "shelf_assets/thumbs").apply { mkdirs() }
+
+    private fun pathDir(path: String): File = File(thumbRoot, md5(path)).apply { mkdirs() }
+
+    private fun thumbFile(path: String, requestSize: IntSize, coverCrop: Boolean): File =
+        File(pathDir(path), "${requestSize.width}x${requestSize.height}_${if (coverCrop) "crop" else "fit"}.png")
+
+    private fun md5(text: String): String = runCatching {
+        MessageDigest.getInstance("MD5").digest(text.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }.getOrDefault(text.hashCode().toString())
+
     /** 命中缓存时直接返回 1:1 缩略图；高清封面开启时不参与，走原图 + 高质量采样兜底 */
-    fun get(context: Context, path: String, requestSize: IntSize, coverCrop: Boolean): Drawable? {
+    suspend fun get(context: Context, path: String, requestSize: IntSize, coverCrop: Boolean): Drawable? {
         if (AppConfig.loadCoverHighQuality) return null
         if (requestSize.width <= 0 || requestSize.height <= 0) return null
         val key = keyOf(path, requestSize, coverCrop)
-        val bitmap = cache.get(key) ?: return null
-        if (bitmap.isRecycled) {
-            cache.remove(key)
+        cache.get(key)?.takeIf { !it.isRecycled }?.let {
+            return BitmapDrawable(context.resources, it)
+        }
+        if (cache.get(key)?.isRecycled == true) cache.remove(key)
+        val disk = thumbFile(path, requestSize, coverCrop)
+        if (!disk.isFile) return null
+        val densityDpi = context.resources.displayMetrics.densityDpi
+        val bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                BitmapFactory.decodeFile(disk.absolutePath)?.also { bm ->
+                    bm.setDensity(densityDpi)
+                }
+            }.getOrNull()
+        } ?: run {
+            runCatching { disk.delete() }
             return null
         }
+        cache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
+    }
+
+    /** 换封面 / 移出书架 / 换源：把该书对应封面生成的缩略图内存与磁盘副本全部删掉 */
+    fun evictPath(path: String) {
+        if (path.isBlank()) return
+        val prefix = "$path|"
+        runCatching {
+            val snapshot = cache.snapshot()
+            snapshot.keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
+        }
+        runCatching { pathDir(path).deleteRecursively() }
     }
 
     /**
@@ -87,6 +129,14 @@ internal object CoverThumbnailCache {
             runCatching { boxFilterDownsample(source, requestSize, coverCrop, densityDpi) }.getOrNull()
         } ?: return loaded
         cache.put(key, thumbnail)
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val file = thumbFile(path, requestSize, coverCrop)
+                FileOutputStream(file).use { out ->
+                    thumbnail.compress(Bitmap.CompressFormat.PNG, 100, out)
+                }
+            }
+        }
         return BitmapDrawable(context.resources, thumbnail)
     }
 

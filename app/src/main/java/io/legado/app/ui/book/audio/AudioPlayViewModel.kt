@@ -13,6 +13,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.help.book.getBookSource
 import io.legado.app.help.book.removeType
 import io.legado.app.help.book.simulatedTotalChapterNum
@@ -123,6 +124,7 @@ class AudioPlayViewModel(application: Application) : BaseViewModel(application) 
             AudioPlay.book?.let {
                 appDb.bookDao.delete(it)
                 // 移出书架要连缓存一起清，否则清单会让这份缓存一直留在磁盘上
+                ShelfCoverStore.evict(it.bookUrl)
                 BookHelp.clearCache(it)
             }
         }.onSuccess {

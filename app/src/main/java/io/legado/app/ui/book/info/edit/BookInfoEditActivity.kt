@@ -6,12 +6,14 @@ import android.view.Menu
 import android.view.MenuItem
 import androidx.activity.viewModels
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.BookType
 import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ActivityBookInfoEditBinding
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.help.book.addType
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
@@ -33,6 +35,7 @@ import splitties.init.appCtx
 import splitties.views.bottomPadding
 import java.io.FileOutputStream
 
+import kotlinx.coroutines.launch
 class BookInfoEditActivity :
     VMBaseActivity<ActivityBookInfoEditBinding, BookInfoEditViewModel>(),
     ChangeCoverDialog.CallBack {
@@ -139,6 +142,13 @@ class BookInfoEditActivity :
         book.customIntro = if (customIntro == book.intro) null else customIntro
         BookHelp.updateCacheFolder(oldBook, book)
         viewModel.saveBook(book) {
+            val oldSource = oldBook.customCoverUrl?.takeIf { it.isNotBlank() } ?: oldBook.coverUrl
+            val newSource = book.customCoverUrl?.takeIf { it.isNotBlank() } ?: book.coverUrl
+            if (oldSource != newSource) {
+                lifecycleScope.launch {
+                    ShelfCoverStore.refreshCover(book.bookUrl, oldSource, newSource, book.origin)
+                }
+            }
             setResult(RESULT_OK)
             finish()
         }

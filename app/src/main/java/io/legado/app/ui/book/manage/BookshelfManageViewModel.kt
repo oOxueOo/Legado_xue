@@ -11,6 +11,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
@@ -63,6 +64,7 @@ class BookshelfManageViewModel(application: Application) : BaseViewModel(applica
         execute {
             appDb.bookDao.delete(*books.toTypedArray())
             books.forEach {
+                ShelfCoverStore.evict(it.bookUrl)
                 if (it.isLocal) {
                     // 本地书由 LocalBook 一并清缓存与封面
                     LocalBook.deleteBook(it, deleteOriginal)
@@ -120,8 +122,14 @@ class BookshelfManageViewModel(application: Application) : BaseViewModel(applica
                     .onFailure {
                         AppLog.put("获取目录出错\n${it.localizedMessage}", it, true)
                     }.getOrNull()?.let { toc ->
+                        val oldUrl = book.bookUrl
                         book.migrateTo(newBook, toc)
                         book.removeType(BookType.updateError)
+                        if (oldUrl != newBook.bookUrl) {
+                            appDb.bookDao.delete(book)
+                            ShelfCoverStore.evict(oldUrl)
+                            BookHelp.clearCache(book)
+                        }
                         appDb.bookDao.insert(newBook)
                         appDb.bookChapterDao.insert(*toc.toTypedArray())
                     }

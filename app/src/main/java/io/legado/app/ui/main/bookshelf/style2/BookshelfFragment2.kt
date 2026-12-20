@@ -21,6 +21,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.FragmentBookshelf2Binding
 import io.legado.app.help.book.BookTagManagement
+import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.help.book.BookTagMatcher
 import io.legado.app.help.book.toSmartTagSnapshot
 import io.legado.app.help.config.AppConfig
@@ -80,6 +81,7 @@ class BookshelfFragment2() :
     private val binding by viewBinding(FragmentBookshelf2Binding::bind)
     private var bookGroups: List<BookGroup> = emptyList()
     private var booksFlowJob: Job? = null
+    private var coverPrefetchJob: Job? = null
     override var groupId = BookGroup.IdRoot
     override var books: List<Book> = emptyList()
     override var onlyUpdateRead = false
@@ -260,6 +262,17 @@ class BookshelfFragment2() :
             if (groupId != targetGroupId) return@launch
             shelfEntries = entries
             lastCommittedGroupId = targetGroupId
+            // 书架展示后后台把展示封面复制到私有目录并记录比例（换源/换封面/移出会同步清理）
+            coverPrefetchJob?.cancel()
+            coverPrefetchJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                displays.forEach { display ->
+                    ShelfCoverStore.ensureCached(
+                        display.bookUrl,
+                        display.getDisplayCover(),
+                        display.origin,
+                    )
+                }
+            }
             updateTagBarVisibility()
             val count = entries.size
             binding.tvEmptyMsg.isGone = count > 0
