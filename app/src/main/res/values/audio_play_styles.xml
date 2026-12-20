@@ -21,7 +21,6 @@
 
     <style name="AudioPlayPopupMenu" parent="Widget.AppCompat.PopupMenu">
         <item name="android:popupBackground">@drawable/bg_audio_popup_menu</item>
-        <item name="popupBackground">@drawable/bg_audio_popup_menu</item>
     </style>
 
     <style name="AudioPlayMenuItemText" parent="@android:style/TextAppearance.Widget.IconMenu.Item">
