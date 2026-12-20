@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.help.book.BookTagMatcher
+import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.help.book.SmartTag
 import io.legado.app.help.book.toSmartTagSnapshot
 import io.legado.app.utils.splitNotBlank
