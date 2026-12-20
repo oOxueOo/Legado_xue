@@ -31,7 +31,6 @@ object ShelfCoverStore {
     private const val MAX_ASPECT = 2.2f
 
     private val prefs by lazy { appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-    private val mutex = Mutex()
     private val items = HashMap<String, Entry>()
     private val inFlight = HashMap<String, kotlinx.coroutines.CompletableDeferred<Entry?>>()
     private var loaded = false
@@ -202,7 +201,9 @@ object ShelfCoverStore {
         return runCatching {
             val sourceObj = origin?.let { SourceHelp.getSource(it) }
             val analyzed = AnalyzeUrl(url, source = sourceObj).getGlideUrl()
-            val request = Request.Builder().url(analyzed.toStringUrl()).addHeaders(analyzed.headers).build()
+            val requestBuilder = Request.Builder().url(analyzed.toStringUrl())
+            requestBuilder.addHeaders(analyzed.headers)
+            val request = requestBuilder.build()
             okHttpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 val body = response.body ?: return null
