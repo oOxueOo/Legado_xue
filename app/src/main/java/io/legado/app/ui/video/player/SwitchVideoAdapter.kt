@@ -11,8 +11,8 @@ import io.legado.app.R
 class SwitchVideoAdapter<T>(
     context: Context,
     private val dataList: List<T>,
-    private val titleProvider: (T) -> String = { it.toString() },
     private val itemLayoutRes: Int = R.layout.switch_video_dialog_item,
+    private val titleProvider: (T) -> String = { it.toString() },
 ) : ArrayAdapter<T>(context, 0, dataList) {
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {

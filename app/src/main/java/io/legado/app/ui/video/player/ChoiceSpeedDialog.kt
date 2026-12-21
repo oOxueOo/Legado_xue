@@ -53,8 +53,8 @@ class ChoiceSpeedDialog(private val mContext: Context) :
         adapter = SwitchVideoAdapter(
             mContext,
             data,
-            { item -> item.toString() + "X" },
             R.layout.switch_video_dialog_item_plain,
+            { item -> item.toString() + "X" },
         )
         listView!!.setAdapter(adapter)
         listView!!.onItemClickListener = this@ChoiceSpeedDialog.OnItemClickListener()
