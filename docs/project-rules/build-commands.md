@@ -57,15 +57,16 @@ pnpm lint:fix       # eslint auto-fix
 pnpm format         # prettier
 ```
 
-## Build Variants（3 个 flavor）
+## Build Variants（4 个 flavor）
 
 product flavors 维度为 "app"：
 
-| flavor      | 包名                    | 说明                     |
-| ----------- | ----------------------- | ------------------------ |
-| `appLegacy` | `io.legado.app`         | 与原版 Legado 一致       |
-| `appMax`    | `io.legado.app.yuedu`   | 共存包，**主要开发目标** |
-| `appS`      | `io.legado.app.yuedu.a` | 另一个共存包             |
+| flavor      | 包名                          | 说明                     |
+| ----------- | ----------------------------- | ------------------------ |
+| `appLegacy` | `io.legado.app`               | 与原版 Legado 一致       |
+| `appMax`    | `io.legado.app.yuedu`         | 共存包，**主要开发目标** |
+| `appS`      | `io.legado.app.yuedu.a`       | 另一个共存包             |
+| `appTest`   | `io.legado.app.yuedu.test`    | 「阅读X测」共享测试包，不覆盖正式版，仅用于升级阶段验证 |
 
 - SDK 级别：minSdk 23 / targetSdk 37 / compileSdk 37 / JVM 17 toolchain。
 - `coreLibraryDesugaring` 开启 —— JVM 17 语法（records、text blocks、List.of）可兼容到 API 23。

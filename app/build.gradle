@@ -161,6 +161,11 @@ android {
             applicationId = "io.legado.app.yuedu"
             manifestPlaceholders = [app_name: "@string/app_name"]
         }
+        appTest {
+            dimension = "app"
+            applicationId = "io.legado.app.yuedu.test"
+            manifestPlaceholders = [app_name: "@string/app_name_test"]
+        }
     }
     buildTypes {
         release {
@@ -208,12 +213,14 @@ android {
             def flavorLabel = [
                     appS     : "正式版",
                     appMax   : "测试版",
-                    appLegacy: "兼容版"
+                    appLegacy: "兼容版",
+                    appTest  : "共享测试版"
             ][flavorName] ?: flavorName
             def flavorSuffix = [
                     appS     : "releaseS",
                     appMax   : "release",
-                    appLegacy: "legacy"
+                    appLegacy: "legacy",
+                    appTest  : "test"
             ][flavorName] ?: flavorName
             // ABI splits: 从输出目录名提取 ABI 标识
             // splits.abi 启用后，output.dirName 会是 "armeabi-v7a" / "arm64-v8a" / "" (universal)

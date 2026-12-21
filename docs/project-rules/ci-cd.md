@@ -15,6 +15,7 @@
 | `unit-test.yaml`       | Unit Test              | push / pull_request                                    | 单元测试                                                                                                    |
 | `build-onlyDebug.yaml` | Build Debug APK        | push / pull_request                                    | 构建 Debug APK                                                                                              |
 | `release.yml`          | Release Build 双包打包 | workflow_dispatch                                      | 手动触发，打双包发布（同样带自动生成的贡献者章节）                                                          |
+| `test-package.yml`     | 阅读X测 共享测试包     | workflow_dispatch                                      | 手动触发，只构建 `appTest` Release arm64 测试包并上传 Actions artifact；不发 Release、不推任何渠道，用于与正式阅读X共存验证 |
 | `stale.yml`            | closeStaleIssue        | schedule / workflow_dispatch                           | 清理 stale issue                                                                                            |
 
 ## 发布说明（Release Notes）的组成
