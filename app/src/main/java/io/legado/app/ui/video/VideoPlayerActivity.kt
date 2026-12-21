@@ -517,7 +517,7 @@ class VideoPlayerActivity :
             applyIntroExpandState()
         }
         tv.post {
-            if (!binding.tvIntroContainer.contains(tv)) return@post
+            if (binding.tvIntroContainer.indexOfChild(tv) < 0) return@post
             if (tv.lineCount > MAX_INTRO_LINES) {
                 toggle.visible()
                 applyIntroExpandState()
