@@ -1711,7 +1711,7 @@
     <string name="whitespace_selection">选中</string>
     <string name="press_speed">长按速度</string>
     <string name="press_speed_summary">长按速度 %.1f</string>
-    <string name="full_bottom_progress">全屏时显示底部进度条</string>
+    <string name="full_bottom_progress">全屏显示进度条</string>
     <string name="mute_play">静音播放</string>
     <string name="mute_play_enabled">当前静音播放已启用</string>
     <string name="json_format">JSON格式</string>

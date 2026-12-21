@@ -349,7 +349,7 @@ fun VideoSettingsBody(
             // 无分组标题两段平铺：上=无开关点击项，下=带开关项，各自按字数从少到多
             val (clickRows, switchRows) = rows.partition { it.onCheckedChange == null }
             AppSettingsPanel(modifier = Modifier.fillMaxWidth()) {
-                clickRows.sortedBy { it.title.length }.forEachIndexed { index, item ->
+                clickRows.sortedBy { it.title.count { ch -> ch.isLetterOrDigit() } }.forEachIndexed { index, item ->
                     key(item.title) {
                         VideoSettingRow(item = item, showDivider = index != clickRows.lastIndex)
                     }
@@ -359,7 +359,7 @@ fun VideoSettingsBody(
             Spacer(modifier = Modifier.height(AppDimens.panelSpacing))
 
             AppSettingsPanel(modifier = Modifier.fillMaxWidth()) {
-                switchRows.sortedBy { it.title.length }.forEachIndexed { index, item ->
+                switchRows.sortedBy { it.title.count { ch -> ch.isLetterOrDigit() } }.forEachIndexed { index, item ->
                     key(item.title) {
                         VideoSettingRow(item = item, showDivider = index != switchRows.lastIndex)
                     }
