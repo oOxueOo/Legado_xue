@@ -6,14 +6,15 @@ import android.util.TypedValue
 import android.view.View
 import android.view.animation.AnimationUtils
 import android.view.animation.DecelerateInterpolator
+import io.legado.app.ui.widget.components.dialog.DialogMotion
 
 /**
  * 三个音频弹窗（定时、倍速、更多）统一参考「跳过片头片尾」DialogFragment 的窗口动画：
  * 从当前 Activity 主题的 dialogTheme 解析 windowAnimationStyle，并读取其入场/退场时长。
  */
 internal object AudioDialogAnim {
-    private const val DEFAULT_ENTER_MS = 220L
-    private const val DEFAULT_EXIT_MS = 180L
+    private const val DEFAULT_ENTER_MS = DialogMotion.ENTER_MS
+    private const val DEFAULT_EXIT_MS = DialogMotion.EXIT_MS
 
     fun resolveWindowAnimations(context: Context): Int {
         // 用默认 Dialog 解析 dialogTheme（与 DialogFragment 默认主题走同一条路径）

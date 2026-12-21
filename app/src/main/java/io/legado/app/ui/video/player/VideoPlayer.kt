@@ -24,6 +24,7 @@ import com.shuyu.gsyvideoplayer.video.base.GSYVideoPlayer
 import io.legado.app.R
 import io.legado.app.model.VideoPlay
 import io.legado.app.ui.video.config.SettingsDialog
+import io.legado.app.ui.video.config.VideoSettingsPanelDialog
 import io.legado.app.utils.showDialogFragment
 import master.flame.danmaku.controller.DrawHandler
 import master.flame.danmaku.danmaku.loader.IllegalDataException
@@ -48,6 +49,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
     private var playSpeed: Float = 1.0f
     private var btnNext: ImageView? = null
     private var btnSettings: ImageView? = null
+    private var settingsPanelDialog: VideoSettingsPanelDialog? = null
     private var tipView: TextView? = null
     private var isChanging = false
     private var isLongPressSpeed = false
@@ -725,9 +727,20 @@ class VideoPlayer : StandardGSYVideoPlayer {
 
     private fun showSettingsDialog() {
         val activity = CommonUtil.scanForActivity(context)
-        if (activity is AppCompatActivity) {
-            activity.showDialogFragment(SettingsDialog(activity))
+        if (activity is AppCompatActivity && !activity.isFinishing && !activity.isDestroyed) {
+            val anchor = btnSettings ?: return
+            if (settingsPanelDialog?.isShowing == true) {
+                settingsPanelDialog?.dismiss()
+                return
+            }
+            settingsPanelDialog?.dismissImmediately()
+            settingsPanelDialog = VideoSettingsPanelDialog(activity, anchor).also { it.show() }
         }
+    }
+
+    fun dismissSettingsPanel() {
+        settingsPanelDialog?.dismissImmediately()
+        settingsPanelDialog = null
     }
 
     private fun showSpeedDialog() {
@@ -829,7 +842,13 @@ class VideoPlayer : StandardGSYVideoPlayer {
         }
     }
 
+    override fun onDetachedFromWindow() {
+        dismissSettingsPanel()
+        super.onDetachedFromWindow()
+    }
+
     override fun release() {
+        dismissSettingsPanel()
         super.release()
         releaseDanmaku(this)
     }

@@ -41,6 +41,27 @@ import kotlin.math.abs
 fun VideoSettingsContent(
     onDismiss: () -> Unit
 ) {
+    AppAdaptiveDialog(
+        title = stringResource(R.string.config_settings),
+        onDismiss = onDismiss,
+        buttons = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.ok))
+            }
+        }
+    ) {
+        VideoSettingsBody(onDismiss = onDismiss)
+    }
+}
+
+/**
+ * 视频播放器设置内容本体（不含外层弹窗），供侧边菜单式弹窗宿主复用。
+ */
+@Composable
+fun VideoSettingsBody(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
 
     var autoPlay by remember { mutableStateOf(VideoPlay.autoPlay) }
@@ -60,20 +81,11 @@ fun VideoSettingsContent(
     var skipIntroSeconds by remember { mutableIntStateOf(VideoPlay.skipIntroSeconds) }
     var skipOutroSeconds by remember { mutableIntStateOf(VideoPlay.skipOutroSeconds) }
 
-    AppAdaptiveDialog(
-        title = stringResource(R.string.config_settings),
-        onDismiss = onDismiss,
-        buttons = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.ok))
-            }
-        }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-        ) {
             AppSettingsPanel(modifier = Modifier.fillMaxWidth()) {
                 AppSettingsSectionTitle(title = stringResource(R.string.video_play_settings))
                 val rows = buildList {
@@ -327,7 +339,7 @@ fun VideoSettingsContent(
                         }
                     )
                 }
-                rows.forEachIndexed { index, item ->
+                rows.sortedBy { it.title }.forEachIndexed { index, item ->
                     //行数会随开关增减，用 key 固定身份，避免按压态/涟漪留在错位的行上
                     key(item.title) {
                         VideoSettingRow(item = item, showDivider = index != rows.lastIndex)
@@ -351,9 +363,28 @@ fun VideoSettingsContent(
                     showDivider = false
                 )
             }
-        }
     }
 }
+
+/** 菜单宽度估算用：当前视频设置页全部条目标题（与 [VideoSettingsBody] 保持一致）。 */
+fun videoSettingsMenuTitles(context: android.content.Context): List<String> = listOf(
+    R.string.auto_play,
+    R.string.start_full,
+    R.string.full_bottom_progress,
+    R.string.mute_play,
+    R.string.press_speed,
+    R.string.double_tap_seek_enabled,
+    R.string.double_tap_seek_seconds,
+    R.string.quick_jump_buttons_enabled,
+    R.string.quick_jump_minutes_a,
+    R.string.quick_jump_minutes_b,
+    R.string.skip_intro_outro_enabled,
+    R.string.skip_intro_seconds,
+    R.string.skip_outro_seconds,
+    R.string.left_slide_brightness_enabled,
+    R.string.right_slide_volume_enabled,
+    R.string.video_play_cache,
+).map { context.getString(it) }
 
 /**
  * 设置行的数据描述：开关行填 [onCheckedChange]，跳转行填 [onClick]，两者互斥。

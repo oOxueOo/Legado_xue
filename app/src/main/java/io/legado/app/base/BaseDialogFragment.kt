@@ -47,6 +47,8 @@ abstract class BaseDialogFragment(
 
     override fun onStart() {
         super.onStart()
+        // 全应用 DialogFragment 统一弹窗动效时长（对齐下载弹窗）
+        dialog?.window?.setWindowAnimations(R.style.DialogMotion)
         if (adaptationSoftKeyboard) {
             dialog?.window?.setBackgroundDrawableResource(R.color.transparent)
         }
