@@ -338,7 +338,7 @@ class BookInfoActivity :
         val portraitCover = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
         if (portraitCover) {
             // 详情页动态封面：外层固定框透明，内部按真实封面比例收缩，不铺黑底黑框
-            binding.flCoverBox.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            binding.flCoverBox?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             binding.ivCoverC.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
             binding.ivCover.setDynamicCoverMode(true)
         } else {
