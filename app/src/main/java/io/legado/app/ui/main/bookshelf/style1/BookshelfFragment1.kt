@@ -228,7 +228,7 @@ class BookshelfFragment1() :
             val view = super.getView(position, convertView, parent)
             if (view is TextView) {
                 // 分组名是用户自定义的（可能带表情符号），而 ListPopupWindow 也是另开的窗口（§7.10）
-                view.text = getItem(position)?
+                view.text = getItem(position) ?: ""
                 if (position == selectedPosition) {
                     view.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0)
                 } else {
