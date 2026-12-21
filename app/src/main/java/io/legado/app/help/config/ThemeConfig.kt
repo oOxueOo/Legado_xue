@@ -68,17 +68,12 @@ object ThemeConfig {
         "塔罗牌 女祭司 日间", "塔罗牌·女祭司", "黑白", "黑猫慢生活·夜", "A屏黑",
     )
 
-    /** 纯色自带主题名 → assets/defaultTheme/purecolor 下的素材前缀 */
-    private val BUILTIN_PURE_THEME_ASSETS = mapOf(
-        "竹影" to "zhuying",
-        "松烟" to "songyan",
-        "雾蓝" to "wulan",
-        "夜岚" to "yelan",
+    /** 旧系统内置主题曾复制到外部目录的素材名，只用于一次性清理，不触碰用户自定义图片 */
+    private val LEGACY_BUILTIN_THEME_ASSET_NAMES = setOf(
+        "zhuying_splash", "songyan_splash", "zhuying_cover", "songyan_cover",
+        "wulan_cover", "yelan_cover", "wulan_splash", "yelan_splash",
     )
-
-    /** 不做主题欢迎页的内置主题：竹影/松烟（原默认）与茶棕/墨茶 */
-    private val NO_WELCOME_BUILTIN_THEMES = setOf("竹影", "松烟", "茶棕", "墨茶")
-    private const val NO_WELCOME_SPLASH_CLEANED_KEY = "noWelcomeBuiltinSplashCleaned"
+    private const val LEGACY_BUILTIN_THEME_ASSETS_CLEANED_KEY = "builtinPureThemeImagesRemoved"
 
     val configList: ArrayList<Config> by lazy {
         val cList = ArrayList(getConfigs() ?: DefaultData.themeConfigs)
@@ -686,7 +681,6 @@ object ThemeConfig {
                     putInt(PreferKey.bgImageBlurring, backgroundBlur)
                 }
             }
-            applyBuiltinPureThemeAssets(context, config.themeName, isNightTheme)
             if (applyNow) {
                 AppConfig.isNightTheme = isNightTheme
                 applyDayNight(context)
@@ -793,24 +787,6 @@ object ThemeConfig {
     private const val LEGACY_DEFAULT_DAY_BOTTOM = 0xFFF0E8DF.toInt()
     private const val LEGACY_DEFAULT_NIGHT_BOTTOM = 0xFF1F1A16.toInt()
 
-    private fun copyBuiltinThemeAsset(
-        context: Context,
-        assetPath: String,
-        dirName: String,
-        fileName: String,
-    ): String? {
-        return runCatching {
-            val dir = context.externalFiles.getFile(dirName).apply { mkdirs() }
-            val target = File(dir, fileName)
-            if (!target.isFile || target.length() == 0L) {
-                context.assets.open(assetPath).use { input ->
-                    FileOutputStream(target).use { output -> input.copyTo(output) }
-                }
-            }
-            target.absolutePath
-        }.onFailure { it.printOnDebug() }.getOrNull()
-    }
-
     private fun isLegacyBuiltinAssetPath(path: String?): Boolean {
         if (path.isNullOrBlank()) return false
         return path.contains("nuantao_") || path.contains("暖陶暮陶-阅读")
@@ -828,89 +804,37 @@ object ThemeConfig {
         }
     }
 
-    /**
-     * 给某个内置纯色主题写入对应的「欢迎页 / 默认封面」素材。
-     * 每次应用内置纯色主题时调用，确保主题与欢迎页、封面成套一致。
-     */
-    private fun applyBuiltinPureThemeAssets(
-        context: Context,
-        themeName: String,
-        isNightTheme: Boolean,
-        prefsEditor: android.content.SharedPreferences.Editor? = null,
-    ) {
-        val key = BUILTIN_PURE_THEME_ASSETS[themeName]
-        val editor = prefsEditor ?: context.defaultSharedPreferences.edit()
-        if (themeName in NO_WELCOME_BUILTIN_THEMES) {
-            editor.putBoolean(PreferKey.customWelcome, false)
-            editor.putString(PreferKey.welcomeImage, null)
-            editor.putString(PreferKey.welcomeImageDark, null)
-            editor.putBoolean(PreferKey.welcomeShowText, false)
-            editor.putBoolean(PreferKey.welcomeShowTextDark, false)
-            editor.putBoolean(PreferKey.welcomeShowIcon, false)
-            editor.putBoolean(PreferKey.welcomeShowIconDark, false)
-        } else if (key != null) {
-            val splash = copyBuiltinThemeAsset(
-                context,
-                "defaultTheme/purecolor/${key}_splash.jpg",
-                "covers",
-                "${key}_splash.jpg",
-            ) ?: return
-            if (isNightTheme) {
-                editor.putString(PreferKey.welcomeImageDark, splash)
-                editor.putBoolean(PreferKey.welcomeShowTextDark, false)
-                editor.putBoolean(PreferKey.welcomeShowIconDark, false)
-            } else {
-                editor.putString(PreferKey.welcomeImage, splash)
-                editor.putBoolean(PreferKey.welcomeShowText, false)
-                editor.putBoolean(PreferKey.welcomeShowIcon, false)
-            }
-            editor.putBoolean(PreferKey.customWelcome, true)
-        }
-        if (key != null) {
-            copyBuiltinThemeAsset(
-                context,
-                "defaultTheme/purecolor/${key}_cover.jpg",
-                "covers",
-                "${key}_cover.jpg",
-            )?.let { cover ->
-                if (isNightTheme) {
-                    editor.putString(PreferKey.defaultCoverDark, cover)
-                } else {
-                    editor.putString(PreferKey.defaultCover, cover)
-                }
-            }
-        }
-        if (prefsEditor == null) {
-            editor.apply()
-        }
-    }
-
-    /** 老用户一次性清掉竹影/松烟遗留的欢迎页底图，避免升级后默认主题仍带欢迎页。 */
-    private fun cleanupNoWelcomeBuiltinSplash(context: Context) {
+    /** 一次性清理旧系统主题复制到外部目录的素材和偏好引用，只清理内置素材名 */
+    private fun cleanupLegacyBuiltinThemeAssets(context: Context) {
         val prefs = context.defaultSharedPreferences
-        if (prefs.getBoolean(NO_WELCOME_SPLASH_CLEANED_KEY, false)) return
-        val names = setOf("zhuying_splash", "songyan_splash")
-        fun isNoWelcomeSplash(path: String?): Boolean =
-            !path.isNullOrBlank() && names.any { path.contains(it) }
+        if (prefs.getBoolean(LEGACY_BUILTIN_THEME_ASSETS_CLEANED_KEY, false)) return
+        fun isBuiltinAsset(path: String?): Boolean =
+            !path.isNullOrBlank() && LEGACY_BUILTIN_THEME_ASSET_NAMES.any { path.contains(it) }
         var remainingWelcome = false
         prefs.edit {
             val day = prefs.getString(PreferKey.welcomeImage, null)
-            if (isNoWelcomeSplash(day)) {
+            if (isBuiltinAsset(day)) {
                 putString(PreferKey.welcomeImage, null)
                 putBoolean(PreferKey.welcomeShowText, false)
                 putBoolean(PreferKey.welcomeShowIcon, false)
             } else if (!day.isNullOrBlank()) remainingWelcome = true
             val night = prefs.getString(PreferKey.welcomeImageDark, null)
-            if (isNoWelcomeSplash(night)) {
+            if (isBuiltinAsset(night)) {
                 putString(PreferKey.welcomeImageDark, null)
                 putBoolean(PreferKey.welcomeShowTextDark, false)
                 putBoolean(PreferKey.welcomeShowIconDark, false)
             } else if (!night.isNullOrBlank()) remainingWelcome = true
             if (!remainingWelcome) putBoolean(PreferKey.customWelcome, false)
-            putBoolean(NO_WELCOME_SPLASH_CLEANED_KEY, true)
+            if (isBuiltinAsset(prefs.getString(PreferKey.defaultCover, null))) {
+                putString(PreferKey.defaultCover, null)
+            }
+            if (isBuiltinAsset(prefs.getString(PreferKey.defaultCoverDark, null))) {
+                putString(PreferKey.defaultCoverDark, null)
+            }
+            putBoolean(LEGACY_BUILTIN_THEME_ASSETS_CLEANED_KEY, true)
         }
         val coversDir = File(context.externalFiles, "covers")
-        names.forEach { name ->
+        LEGACY_BUILTIN_THEME_ASSET_NAMES.forEach { name ->
             val file = File(coversDir, "$name.jpg")
             if (file.exists()) runCatching { file.delete() }
         }
@@ -929,13 +853,6 @@ object ThemeConfig {
         val migrateDay = isFreshInstall || (dayName ?: "") in LEGACY_BUILTIN_THEME_NAMES || dayName == "默认"
         val migrateNight = isFreshInstall || (nightName ?: "") in LEGACY_BUILTIN_THEME_NAMES || nightName == "默认"
 
-        val dayCover = copyBuiltinThemeAsset(
-            context, "defaultTheme/purecolor/zhuying_cover.jpg", "covers", "zhuying_cover.jpg"
-        )
-        val nightCover = copyBuiltinThemeAsset(
-            context, "defaultTheme/purecolor/songyan_cover.jpg", "covers", "songyan_cover.jpg"
-        )
-
         prefs.edit {
             if (migrateDay) {
                 putString(PreferKey.dThemeName, "竹影")
@@ -946,7 +863,6 @@ object ThemeConfig {
                 putBoolean(PreferKey.tNavBar, false)
                 putString(PreferKey.bgImage, null)
                 putString(PreferKey.welcomeImage, null)
-                dayCover?.let { putString(PreferKey.defaultCover, it) }
                 putBoolean(PreferKey.welcomeShowText, false)
                 putBoolean(PreferKey.welcomeShowIcon, false)
             } else {
@@ -958,7 +874,7 @@ object ThemeConfig {
                     putString(PreferKey.welcomeImage, null)
                 }
                 if (isLegacyBuiltinAssetPath(prefs.getString(PreferKey.defaultCover, null))) {
-                    dayCover?.let { putString(PreferKey.defaultCover, it) } ?: putString(PreferKey.defaultCover, null)
+                    putString(PreferKey.defaultCover, null)
                 }
             }
             if (migrateNight) {
@@ -970,7 +886,6 @@ object ThemeConfig {
                 putBoolean(PreferKey.tNavBarN, false)
                 putString(PreferKey.bgImageN, null)
                 putString(PreferKey.welcomeImageDark, null)
-                nightCover?.let { putString(PreferKey.defaultCoverDark, it) }
                 putBoolean(PreferKey.welcomeShowTextDark, false)
                 putBoolean(PreferKey.welcomeShowIconDark, false)
             } else {
@@ -982,7 +897,7 @@ object ThemeConfig {
                     putString(PreferKey.welcomeImageDark, null)
                 }
                 if (isLegacyBuiltinAssetPath(prefs.getString(PreferKey.defaultCoverDark, null))) {
-                    nightCover?.let { putString(PreferKey.defaultCoverDark, it) } ?: putString(PreferKey.defaultCoverDark, null)
+                    putString(PreferKey.defaultCoverDark, null)
                 }
             }
             if (migrateDay || migrateNight) {
@@ -1033,7 +948,7 @@ object ThemeConfig {
      */
     fun applyTheme(context: Context) = with(context) {
         seedDefaultThemeIfNeeded(context)
-        cleanupNoWelcomeBuiltinSplash(context)
+        cleanupLegacyBuiltinThemeAssets(context)
         syncDefaultBottomBackgroundWithTopBar(context)
         when {
             AppConfig.isNightTheme -> {

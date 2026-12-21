@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -37,9 +38,11 @@ import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.model.BookCover
+import io.legado.app.utils.dpToPx
 import io.legado.app.utils.textHeight
 import io.legado.app.utils.toStringArray
 import android.view.ViewOutlineProvider
+import android.widget.ImageView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -105,6 +108,13 @@ class CoverImageView @JvmOverloads constructor(
 
         // Job 存储 tag key
         private const val TAG_KEY_JOB = "cover_job"
+
+        /** 详情页封面最大展示框（宽 270dp × 高 150dp） */
+        const val DETAIL_FRAME_WIDTH_DP = 270
+        const val DETAIL_FRAME_HEIGHT_DP = 150
+
+        /** 详情页封面比例上限：竖版 3:4（高:宽 = 4:3），超过则保留上半、裁底部 */
+        const val DETAIL_MAX_HEIGHT_RATIO = 4f / 3f
     }
     private var viewWidth: Float = 0f
     private var viewHeight: Float = 0f
@@ -120,8 +130,76 @@ class CoverImageView @JvmOverloads constructor(
     private val drawBookName = BookCover.drawBookName
     private val drawBookAuthor by lazy { BookCover.drawBookAuthor }
 
+    private var dynamicCoverMode = false
+    /** 真实封面原始高宽比，默认按竖版 3:4（高:宽 4:3）处理 */
+    private var dynamicCoverRawRatio = DETAIL_MAX_HEIGHT_RATIO
+    /** 实际展示框高宽比，不超过竖版 3:4 上限 */
+    private var dynamicCoverFrameRatio = DETAIL_MAX_HEIGHT_RATIO
+    private val detailMatrix = Matrix()
+
+    /**
+     * 详情页动态封面模式：按真实封面比例缩放展示，上限竖版 3:4，
+     * 超高时保留上半部分裁底部；未铺满区域保持透明。
+     */
+    fun setDynamicCoverMode(enabled: Boolean) {
+        if (dynamicCoverMode == enabled) return
+        dynamicCoverMode = enabled
+        if (enabled) {
+            dynamicCoverRawRatio = DETAIL_MAX_HEIGHT_RATIO
+            dynamicCoverFrameRatio = DETAIL_MAX_HEIGHT_RATIO
+            updateCoverBackground()
+            requestLayout()
+            post { applyDynamicCoverMatrix() }
+        } else {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            imageMatrix = Matrix()
+            updateCoverBackground()
+            requestLayout()
+        }
+    }
+
+    private fun updateDynamicCoverRatioFromDrawable(drawable: Drawable?) {
+        if (!dynamicCoverMode) return
+        val w = drawable?.intrinsicWidth ?: 0
+        val h = drawable?.intrinsicHeight ?: 0
+        val ratio = if (w > 0 && h > 0) h.toFloat() / w.toFloat() else DETAIL_MAX_HEIGHT_RATIO
+        val safeRatio = if (ratio.isFinite() && ratio > 0.1f) ratio else DETAIL_MAX_HEIGHT_RATIO
+        dynamicCoverRawRatio = safeRatio
+        dynamicCoverFrameRatio = safeRatio.coerceAtMost(DETAIL_MAX_HEIGHT_RATIO)
+        requestLayout()
+        post { applyDynamicCoverMatrix() }
+    }
+
+    private fun applyDynamicCoverMatrix() {
+        if (!dynamicCoverMode) return
+        val d = drawable ?: return
+        val vw = width.toFloat()
+        val vh = height.toFloat()
+        if (vw <= 0f || vh <= 0f) return
+        if (dynamicCoverRawRatio > DETAIL_MAX_HEIGHT_RATIO + 0.001f) {
+            val dw = d.intrinsicWidth.toFloat()
+            val dh = d.intrinsicHeight.toFloat()
+            if (dw <= 0f || dh <= 0f) return
+            val scale = maxOf(vw / dw, vh / dh)
+            val dx = (vw - dw * scale) / 2f
+            scaleType = ImageView.ScaleType.MATRIX
+            detailMatrix.setScale(scale, scale)
+            // 只保留上半部分：垂直方向顶边对齐，裁掉底部
+            detailMatrix.postTranslate(dx, 0f)
+            imageMatrix = detailMatrix
+        } else if (scaleType != ImageView.ScaleType.FIT_CENTER) {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            imageMatrix = Matrix()
+        }
+    }
+
+    override fun setImageDrawable(drawable: Drawable?) {
+        super.setImageDrawable(drawable)
+        updateDynamicCoverRatioFromDrawable(drawable)
+    }
+
     override fun setLayoutParams(params: ViewGroup.LayoutParams?) {
-        if (params != null) {
+        if (params != null && !dynamicCoverMode) {
             val width = params.width
             if (width >= 0) {
                 params.height = width * 4 / 3
@@ -133,6 +211,27 @@ class CoverImageView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (dynamicCoverMode) {
+            val defaultMaxW = DETAIL_FRAME_WIDTH_DP.dpToPx()
+            val defaultMaxH = DETAIL_FRAME_HEIGHT_DP.dpToPx()
+            val specW = MeasureSpec.getSize(widthMeasureSpec)
+            val specH = MeasureSpec.getSize(heightMeasureSpec)
+            val maxW = if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED && specW > 0) {
+                minOf(specW, defaultMaxW)
+            } else defaultMaxW
+            val maxH = if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED && specH > 0) {
+                minOf(specH, defaultMaxH)
+            } else defaultMaxH
+            val ratio = dynamicCoverFrameRatio
+            var measuredW = maxW
+            var measuredH = (measuredW * ratio).toInt()
+            if (measuredH > maxH) {
+                measuredH = maxH
+                measuredW = (measuredH / ratio).toInt()
+            }
+            setMeasuredDimension(measuredW.coerceAtLeast(1), measuredH.coerceAtLeast(1))
+            return
+        }
         val measuredWidth = MeasureSpec.getSize(widthMeasureSpec)
         val measuredHeight = measuredWidth * 4 / 3
         super.onMeasure(
@@ -150,6 +249,7 @@ class CoverImageView @JvmOverloads constructor(
             }
         }
         clipToOutline = true
+        if (dynamicCoverMode) applyDynamicCoverMatrix()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -289,7 +389,9 @@ class CoverImageView @JvmOverloads constructor(
      * 关闭时设为透明，避免透明区域出现灰色/深色底色。
      */
     fun updateCoverBackground() {
-        if (AppConfig.bookCoverShadow) {
+        if (dynamicCoverMode) {
+            setBackgroundColor(Color.TRANSPARENT)
+        } else if (AppConfig.bookCoverShadow) {
             setBackgroundColor(appCtx.backgroundColor)
         } else {
             setBackgroundColor(Color.TRANSPARENT)
@@ -438,9 +540,9 @@ class CoverImageView @JvmOverloads constructor(
         isHtmlCover = false
 
         if (AppConfig.useDefaultCover && galleryDefaultCover == null) {
-            ImageLoader.load(context, BookCover.defaultDrawable)
-                .centerCrop()
-                .into(this)
+            var defaultBuilder = ImageLoader.load(context, BookCover.defaultDrawable)
+            if (!dynamicCoverMode) defaultBuilder = defaultBuilder.centerCrop()
+            defaultBuilder.into(this)
         } else {
             if (galleryDefaultCover == null && drawBookName && currentName != null) {
                 val pathName = if (drawBookAuthor) {
@@ -490,7 +592,7 @@ class CoverImageView @JvmOverloads constructor(
             if (overrideWidth > 0 && overrideHeight > 0 && !AppConfig.loadCoverHighQuality) {
                 builder.override(overrideWidth, overrideHeight)
             }
-            builder.centerCrop()
+            if (!dynamicCoverMode) builder.centerCrop()
             builder
                 .into(this)
         }

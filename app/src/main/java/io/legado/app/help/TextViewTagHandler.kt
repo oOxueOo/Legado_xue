@@ -17,7 +17,11 @@ import io.legado.app.utils.dpToPx
 import org.xml.sax.XMLReader
 import splitties.init.appCtx
 
-class TextViewTagHandler(private val onButtonClickListener: OnButtonClickListener? = null) : Html.TagHandler {
+class TextViewTagHandler(
+    private val onButtonClickListener: OnButtonClickListener? = null,
+    private val buttonHorizontalPadding: Int = 8.dpToPx(),
+    private val buttonHorizontalMargin: Int = 8.dpToPx(),
+) : Html.TagHandler {
     companion object {
         private const val BUTTON_TAG = "button"
         private const val BUTTON_SPLIT = "@onclick:"
@@ -63,6 +67,8 @@ class TextViewTagHandler(private val onButtonClickListener: OnButtonClickListene
                         val buttonSpan = RoundedButtonSpan(
                             accentColor = accentColor,
                             textColor = textColor,
+                            horizontalPadding = buttonHorizontalPadding,
+                            horizontalMargin = buttonHorizontalMargin,
                             name = name,
                             click = click,
                             onClickListener = object : RoundedButtonSpan.OnClickListener {

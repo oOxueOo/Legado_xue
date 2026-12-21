@@ -150,11 +150,15 @@ class VideoPlayerActivity :
     }
 
     private val textViewTagHandler by lazy {
-        TextViewTagHandler(object : TextViewTagHandler.OnButtonClickListener {
-            override fun onButtonClick(name: String, click: String) {
-                viewModel.onButtonClick(this@VideoPlayerActivity, "info button $name", click)
-            }
-        })
+        TextViewTagHandler(
+            object : TextViewTagHandler.OnButtonClickListener {
+                override fun onButtonClick(name: String, click: String) {
+                    viewModel.onButtonClick(this@VideoPlayerActivity, "info button $name", click)
+                }
+            },
+            buttonHorizontalPadding = 6.dpToPx(),
+            buttonHorizontalMargin = 3.dpToPx(),
+        )
     }
     private var isNew = true
     private var isStartingNew = false
