@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import io.legado.app.R
@@ -19,6 +20,45 @@ import java.util.Locale
  * 当前档位暖金高亮，选择后立即生效。
  */
 class AudioSpeedDialog(private val context: Context) {
+
+    private var closing = false
+    private var currentRoot: View? = null
+    private inner class AnimatedDialog(context: Context) :
+        Dialog(context, android.R.style.Theme_Translucent_NoTitleBar) {
+        override fun dismiss() {
+            requestClose()
+        }
+        fun dismissNow() {
+            super.dismiss()
+        }
+    }
+
+    private fun requestClose(after: (() -> Unit)? = null) {
+        val d = dialog
+        if (d == null || !d.isShowing || closing) {
+            after?.invoke()
+            return
+        }
+        closing = true
+        val root = currentRoot
+        if (root == null || !root.isAttachedToWindow) {
+            dialog = null
+            currentRoot = null
+            closing = false
+            runCatching { (d as? AnimatedDialog)?.dismissNow() ?: d.dismiss() }
+            after?.invoke()
+            return
+        }
+        AudioDialogAnim.fadeOutContent(root, context) {
+            if (dialog === d) {
+                dialog = null
+                currentRoot = null
+            }
+            closing = false
+            runCatching { (d as? AnimatedDialog)?.dismissNow() ?: d.dismiss() }
+            after?.invoke()
+        }
+    }
 
     companion object {
         private const val MIN_SPEED = 0.5f
@@ -61,7 +101,9 @@ class AudioSpeedDialog(private val context: Context) {
             AudioPlay.setSpeed(speed)
         }
 
-        val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
+        closing = false
+        currentRoot = binding.root
+        val d = AnimatedDialog(context)
         d.setContentView(binding.root)
         d.setCanceledOnTouchOutside(true)
         binding.root.alpha = 0f
@@ -76,14 +118,18 @@ class AudioSpeedDialog(private val context: Context) {
         }
         binding.root.setOnClickListener { d.dismiss() }
         binding.llSpeedCard.setOnClickListener { }
-        d.setOnDismissListener { if (dialog === d) dialog = null }
+        d.setOnDismissListener {
+            if (dialog === d) {
+                dialog = null
+                currentRoot = null
+            }
+        }
         dialog = d
         d.show()
         AudioDialogAnim.fadeInContent(binding.root, context)
     }
 
     fun dismiss() {
-        runCatching { dialog?.dismiss() }
-        dialog = null
+        requestClose()
     }
 }

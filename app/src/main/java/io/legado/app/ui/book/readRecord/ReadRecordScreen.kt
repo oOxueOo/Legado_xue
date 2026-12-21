@@ -170,21 +170,11 @@ fun ReadRecordScreen(
 
 @Composable
 private fun RecentBookRow(book: Book, onClick: () -> Unit) {
-    val typeLabel = when {
-        book.type and BookType.audio != 0 -> "音频"
-        book.type and BookType.video != 0 -> "视频"
-        else -> "小说"
-    }
-    val percent = remember(book.durChapterIndex, book.totalChapterNum) {
-        if (book.totalChapterNum > 0) {
-            ((book.durChapterIndex + 1) * 100 / book.totalChapterNum).coerceIn(0, 100)
-        } else 0
-    }
-    val chapterUnit = if (typeLabel == "小说") "章" else "集"
+    val isNovel = book.type and BookType.audio == 0 && book.type and BookType.video == 0
+    val chapterUnit = if (isNovel) "章" else "集"
     val progress = buildString {
-        append("$typeLabel · 第${book.durChapterIndex + 1}$chapterUnit")
+        append("第${book.durChapterIndex + 1}$chapterUnit")
         if (book.totalChapterNum > 0) append("/${book.totalChapterNum}")
-        append(" · $percent%")
     }
     val chapterTitle = book.durChapterTitle?.takeIf { it.isNotBlank() }
 

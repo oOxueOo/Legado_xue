@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -23,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
@@ -114,6 +116,7 @@ class VideoPlayerActivity :
     companion object {
         @Volatile
         private var currentInstance: WeakReference<VideoPlayerActivity>? = null
+        private const val MAX_INTRO_LINES = 5
     }
     override val binding by viewBinding(ActivityVideoPlayerBinding::inflate)
     override val viewModel by viewModels<VideoPlayerViewModel>()
@@ -158,6 +161,8 @@ class VideoPlayerActivity :
     private var isFullScreen = false
     private var orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var menuCustomBtn: MenuItem? = null
+    private var videoTopMenuDialog: VideoTopMenuPanelDialog? = null
+    private var introExpanded = false
 
     // 标记当前实例正被新实例替换，跳过 finish 弹窗和 onDestroy 中的 saveRead
     private var isFinishingDueToReplacement = false
@@ -270,6 +275,7 @@ class VideoPlayerActivity :
         binding.root.setBackgroundColor(backgroundColor)
         val book = VideoPlay.book
         if (book == null) {
+            binding.detailScroll.gone()
             binding.data.invisible()
             binding.chaptersContainer.invisible()
             binding.quickJumpButtons.gone()
@@ -343,7 +349,6 @@ class VideoPlayerActivity :
 
     private fun showBook(book: Book) {
         binding.run {
-            showCover(book)
             tvName.text = book.name
             book.getRealAuthor().takeIf { it.isNotEmpty() }?.let {
                 tvAuthor.text = it
@@ -396,8 +401,11 @@ class VideoPlayerActivity :
     }
 
     private fun showBookIntro(book: Book) {
+        introExpanded = false
+        binding.tvIntroToggle.gone()
         val intro = book.getDisplayIntro()
         if (intro?.startsWith("<useweb>") == true) {
+            binding.tvIntroToggle.gone()
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 8) {
                 introTextView.text = intro
@@ -418,14 +426,18 @@ class VideoPlayerActivity :
             binding.tvIntroContainer.removeAllViews()
             binding.tvIntroContainer.addView(introTextView)
         }
+        val tvIntro = introTextView
+        tvIntro.maxLines = Int.MAX_VALUE
+        tvIntro.ellipsize = null
         if (intro.isNullOrBlank()) {
+            binding.tvIntroToggle.gone()
             return
         }
-        val tvIntro = introTextView
         if (intro.startsWith("<usehtml>")) {
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 9) {
                 tvIntro.text = intro
+                setupIntroExpandable()
                 return
             }
             val html = intro.substring(9, lastIndex)
@@ -440,10 +452,12 @@ class VideoPlayerActivity :
                     viewModel.onButtonClick(this@VideoPlayerActivity, "info image", it)
                 },
             )
+            setupIntroExpandable()
         } else if (intro.startsWith("<md>")) {
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 4) {
                 tvIntro.text = intro
+                setupIntroExpandable()
                 return
             }
             val mark = intro.substring(4, lastIndex)
@@ -482,10 +496,50 @@ class VideoPlayerActivity :
                         showDialogFragment(PhotoDialog(source, VideoPlay.source?.getKey()))
                     },
                 )
+                setupIntroExpandable()
             }
         } else {
             tvIntro.text = intro
+            setupIntroExpandable()
         }
+    }
+
+    /** 简介超过 5 行时折叠，并显示「展开全文 / 收起」。 */
+    private fun setupIntroExpandable() {
+        val tv = introTextView
+        val toggle = binding.tvIntroToggle
+        introExpanded = false
+        tv.maxLines = Int.MAX_VALUE
+        tv.ellipsize = null
+        tv.scrollTo(0, 0)
+        toggle.setOnClickListener {
+            introExpanded = !introExpanded
+            applyIntroExpandState()
+        }
+        tv.post {
+            if (!binding.tvIntroContainer.contains(tv)) return@post
+            if (tv.lineCount > MAX_INTRO_LINES) {
+                toggle.visible()
+                applyIntroExpandState()
+            } else {
+                toggle.gone()
+            }
+        }
+    }
+
+    private fun applyIntroExpandState() {
+        val tv = introTextView
+        if (introExpanded) {
+            tv.maxLines = Int.MAX_VALUE
+            tv.ellipsize = null
+        } else {
+            tv.maxLines = MAX_INTRO_LINES
+            tv.ellipsize = TextUtils.TruncateAt.END
+        }
+        tv.scrollTo(0, 0)
+        binding.tvIntroToggle.text = getString(
+            if (introExpanded) R.string.video_collapse_intro else R.string.video_expand_intro
+        )
     }
 
     /**
@@ -495,6 +549,7 @@ class VideoPlayerActivity :
      * 本方法内不再触碰 SharedJsScope 相关同步接口。
      */
     private fun bindUseWebIntro(html: String, source: io.legado.app.data.entities.BaseSource?) {
+        binding.tvIntroToggle.gone()
         val pooledWebView = this.pooledWebView ?: let {
             val pooledWebView = WebViewPool.acquire(this, Scope.INLINE)
             val webView = pooledWebView.realWebView
@@ -529,10 +584,6 @@ class VideoPlayerActivity :
         webView.loadDataWithBaseURL(bookUrl, html, "text/html", "utf-8", bookUrl)
     }
 
-    private fun showCover(book: Book) {
-        binding.ivCover.load(book, false)
-    }
-
     private fun showToc(toc: List<BookChapter>) {
         binding.ivChapter.setOnClickListener {
             VideoPlay.book?.bookUrl?.let {
@@ -540,8 +591,9 @@ class VideoPlayerActivity :
             }
         }
         val recyclerView = binding.chapters
-        val layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        recyclerView.layoutManager = layoutManager
+        recyclerView.layoutManager = GridLayoutManager(this, 4)
+        recyclerView.isNestedScrollingEnabled = false
+        binding.tvEpisodeCount.text = getString(R.string.video_episode_count, toc.size)
         val adapter = ChapterAdapter(toc, VideoPlay.chapterInVolumeIndex, false) { chapter, index ->
             if (index != VideoPlay.chapterInVolumeIndex) {
                 VideoPlay.chapterInVolumeIndex = index
@@ -624,6 +676,7 @@ class VideoPlayerActivity :
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE // 横屏
             }
             supportActionBar?.hide()
+            binding.detailScroll.gone()
             binding.chaptersContainer.gone()
             binding.data.gone()
             binding.quickJumpButtons.gone()
@@ -632,6 +685,7 @@ class VideoPlayerActivity :
             requestedOrientation = orientation
             supportActionBar?.show()
             if (VideoPlay.book != null) {
+                binding.detailScroll.visible()
                 binding.chaptersContainer.visible()
                 binding.data.visible()
                 if (VideoPlay.quickJumpButtonsEnabled) {
@@ -739,6 +793,18 @@ class VideoPlayerActivity :
             isVisible = VideoPlay.book != null
             icon?.setTintMutate(binding.titleBar.topBarContentColor())
         }
+        // 系统 overflow 菜单项全部隐藏，改由右上角自定义三点弹出音频同款侧边面板
+        listOf(
+            R.id.menu_config_settings,
+            R.id.menu_login,
+            R.id.menu_copy_video_url,
+            R.id.menu_open_other_video_player,
+            R.id.menu_edit_source,
+            R.id.menu_log,
+        ).forEach { menu.findItem(it)?.isVisible = false }
+        menu.findItem(R.id.menu_top_more)?.let { item ->
+            item.icon?.setTintMutate(binding.titleBar.topBarContentColor())
+        }
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -759,12 +825,40 @@ class VideoPlayerActivity :
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible = !VideoPlay.source?.loginUrl.isNullOrBlank()
         return super.onMenuOpened(featureId, menu)
     }
 
+    private fun showVideoTopMenu() {
+        videoTopMenuDialog?.dismissImmediately()
+        val items = buildList {
+            add(R.id.menu_config_settings to getString(R.string.config_settings))
+            if (!VideoPlay.source?.loginUrl.isNullOrBlank()) {
+                add(R.id.menu_login to getString(R.string.login))
+            }
+            add(R.id.menu_copy_video_url to getString(R.string.copy_play_url))
+            add(R.id.menu_open_other_video_player to getString(R.string.open_other_video_player))
+            add(R.id.menu_edit_source to getString(R.string.edit_book_source))
+            add(R.id.menu_log to getString(R.string.log))
+        }.sortedBy { it.second.length }
+        val dialog = VideoTopMenuPanelDialog(
+            this,
+            binding.titleBar,
+            items.map { VideoTopMenuPanelDialog.Item(it.first, it.second) },
+        ) { id -> handleVideoMenuAction(id) }
+        videoTopMenuDialog = dialog
+        dialog.show()
+    }
+
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
+        if (item.itemId == R.id.menu_top_more) {
+            showVideoTopMenu()
+            return true
+        }
+        return handleVideoMenuAction(item.itemId)
+    }
+
+    private fun handleVideoMenuAction(itemId: Int): Boolean {
+        when (itemId) {
             R.id.menu_custom_btn -> {
                 (VideoPlay.source as? BookSource)?.let { source ->
                     VideoPlay.book?.let { book ->
@@ -845,7 +939,7 @@ class VideoPlayerActivity :
 
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
         }
-        return super.onCompatOptionsItemSelected(item)
+        return true
     }
 
     /**
@@ -1008,6 +1102,8 @@ class VideoPlayerActivity :
     }
 
     override fun onDestroy() {
+        videoTopMenuDialog?.dismissImmediately()
+        videoTopMenuDialog = null
         destroyWeb()
         if (currentInstance?.get() == this) {
             currentInstance = null

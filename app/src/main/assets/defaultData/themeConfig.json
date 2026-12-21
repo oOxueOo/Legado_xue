@@ -30,5 +30,21 @@
     "accentColor": "#A7BDD0",
     "backgroundColor": "#11161B",
     "bottomBackground": "#1E2832"
+  },
+  {
+    "themeName": "茶棕",
+    "isNightTheme": false,
+    "primaryColor": "#DFCEB6",
+    "accentColor": "#855224",
+    "backgroundColor": "#F6EADA",
+    "bottomBackground": "#DFCEB6"
+  },
+  {
+    "themeName": "墨茶",
+    "isNightTheme": true,
+    "primaryColor": "#2B221A",
+    "accentColor": "#D2A46A",
+    "backgroundColor": "#1B1511",
+    "bottomBackground": "#2B221A"
   }
 ]

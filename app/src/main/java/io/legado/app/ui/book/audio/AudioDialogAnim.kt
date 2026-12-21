@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.TypedValue
 import android.view.View
 import android.view.animation.AnimationUtils
+import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import io.legado.app.ui.widget.components.dialog.DialogMotion
 
@@ -61,6 +62,18 @@ internal object AudioDialogAnim {
             .alpha(1f)
             .setDuration(enterDuration)
             .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
+    /** 退出时与原 dialogTheme 退场时长一致的纯淡出，结束后再真正关闭窗口。 */
+    fun fadeOutContent(view: View, context: Context, onEnd: () -> Unit) {
+        val (_, exitDuration) = durations(context)
+        view.animate().cancel()
+        view.animate()
+            .alpha(0f)
+            .setDuration(exitDuration)
+            .setInterpolator(AccelerateInterpolator())
+            .withEndAction(onEnd)
             .start()
     }
 }

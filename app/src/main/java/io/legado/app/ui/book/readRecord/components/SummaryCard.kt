@@ -51,13 +51,12 @@ fun SummaryCard(
         readRecordSummaryCardContainerColor()
     }
     val border = readRecordCardBorder()
-    val secondaryTextColor = readRecordSecondaryTextColor()
     val context = LocalContext.current
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .shadow(if (isDarkBackground) 0.dp else 8.dp, shape, clip = false),
         shape = shape,
         color = cardColor,
@@ -66,17 +65,8 @@ fun SummaryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Text(
-                text = stringResource(R.string.rr_total_read_achievement),
-                style = MaterialTheme.typography.labelSmall,
-                color = secondaryTextColor,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             // ===== 主指标：累计时长是核心成就，大字独占一行，避免长数值在网格中折行 =====
             StatItem(
                 label = stringResource(R.string.rr_total_read_time_label),
@@ -84,13 +74,13 @@ fun SummaryCard(
                 valueStyle = MaterialTheme.typography.headlineMedium
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // ===== 三项核心指标：最长连续 / 今日时长 / 本月时长 =====
             val stats = listOf(

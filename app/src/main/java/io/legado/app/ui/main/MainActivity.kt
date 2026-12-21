@@ -415,7 +415,7 @@ class MainActivity :
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
         // setSelectedItemId 会回调这里；同步阶段直接放行，让 BottomNavigationView 自行刷新选中项
-        if (syncingBottomNavSelection) return false
+        if (syncingBottomNavSelection) return true
         val target = when (item.itemId) {
             R.id.menu_bookshelf -> bookshelfPosition()
             R.id.menu_homepage -> realPositions.indexOf(idHomepage)
@@ -426,7 +426,7 @@ class MainActivity :
             else -> return false
         }
         switchTabWithFade(target)
-        return false
+        return true
     }
 
     /**

@@ -86,9 +86,7 @@ fun VideoSettingsBody(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
     ) {
-            AppSettingsPanel(modifier = Modifier.fillMaxWidth()) {
-                AppSettingsSectionTitle(title = stringResource(R.string.video_play_settings))
-                val rows = buildList {
+            val rows = buildList {
                     add(
                         switchSetting(
                             title = stringResource(R.string.auto_play),
@@ -338,11 +336,22 @@ fun VideoSettingsBody(
                             VideoPlay.rightSlideVolumeEnabled = it
                         }
                     )
-                }
-                rows.sortedBy { it.title }.forEachIndexed { index, item ->
-                    //行数会随开关增减，用 key 固定身份，避免按压态/涟漪留在错位的行上
+                    add(
+                        switchSetting(
+                            title = stringResource(R.string.video_play_cache),
+                            checked = playCacheEnabled
+                        ) {
+                            playCacheEnabled = it
+                            VideoPlay.playCacheEnabled = it
+                        }
+                    )
+            }
+            // 无分组标题两段平铺：上=无开关点击项，下=带开关项，各自按字数从少到多
+            val (clickRows, switchRows) = rows.partition { it.onCheckedChange == null }
+            AppSettingsPanel(modifier = Modifier.fillMaxWidth()) {
+                clickRows.sortedBy { it.title.length }.forEachIndexed { index, item ->
                     key(item.title) {
-                        VideoSettingRow(item = item, showDivider = index != rows.lastIndex)
+                        VideoSettingRow(item = item, showDivider = index != clickRows.lastIndex)
                     }
                 }
             }
@@ -350,18 +359,11 @@ fun VideoSettingsBody(
             Spacer(modifier = Modifier.height(AppDimens.panelSpacing))
 
             AppSettingsPanel(modifier = Modifier.fillMaxWidth()) {
-                AppSettingsSectionTitle(title = stringResource(R.string.video_cache_settings))
-                VideoSettingRow(
-                    item = switchSetting(
-                        title = stringResource(R.string.video_play_cache),
-                        checked = playCacheEnabled,
-                        summary = stringResource(R.string.video_play_cache_summary)
-                    ) {
-                        playCacheEnabled = it
-                        VideoPlay.playCacheEnabled = it
-                    },
-                    showDivider = false
-                )
+                switchRows.sortedBy { it.title.length }.forEachIndexed { index, item ->
+                    key(item.title) {
+                        VideoSettingRow(item = item, showDivider = index != switchRows.lastIndex)
+                    }
+                }
             }
     }
 }

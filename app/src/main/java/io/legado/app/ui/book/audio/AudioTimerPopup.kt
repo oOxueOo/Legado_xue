@@ -7,6 +7,7 @@ import android.graphics.drawable.ColorDrawable
 import android.text.InputType
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
@@ -26,6 +27,46 @@ import io.legado.app.utils.toastOnUi
  * 阅读X 服务端只有分钟定时，不做「章节结束时」。
  */
 class AudioTimerPopup(private val context: Context) {
+
+    private var closing = false
+    private var currentRoot: View? = null
+
+    private inner class AnimatedDialog(context: Context) :
+        Dialog(context, android.R.style.Theme_Translucent_NoTitleBar) {
+        override fun dismiss() {
+            requestClose()
+        }
+        fun dismissNow() {
+            super.dismiss()
+        }
+    }
+
+    private fun requestClose(after: (() -> Unit)? = null) {
+        val d = dialog
+        if (d == null || !d.isShowing || closing) {
+            after?.invoke()
+            return
+        }
+        closing = true
+        val root = currentRoot
+        if (root == null || !root.isAttachedToWindow) {
+            dialog = null
+            currentRoot = null
+            closing = false
+            runCatching { (d as? AnimatedDialog)?.dismissNow() ?: d.dismiss() }
+            after?.invoke()
+            return
+        }
+        AudioDialogAnim.fadeOutContent(root, context) {
+            if (dialog === d) {
+                dialog = null
+                currentRoot = null
+            }
+            closing = false
+            runCatching { (d as? AnimatedDialog)?.dismissNow() ?: d.dismiss() }
+            after?.invoke()
+        }
+    }
 
     companion object {
         private const val MAX_MINUTE = 180
@@ -102,11 +143,12 @@ class AudioTimerPopup(private val context: Context) {
             if (current > 0 && current !in listOf(5, 15, 30, 60)) accent else normalColor
         )
         binding.tvTimerCustom.setOnClickListener {
-            dismiss()
-            showCustomInput()
+            requestClose { showCustomInput() }
         }
 
-        val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
+        closing = false
+        currentRoot = binding.root
+        val d = AnimatedDialog(context)
         d.setContentView(binding.root)
         d.setCanceledOnTouchOutside(true)
         binding.root.alpha = 0f
@@ -129,8 +171,7 @@ class AudioTimerPopup(private val context: Context) {
     }
 
     fun dismiss() {
-        runCatching { dialog?.dismiss() }
-        dialog = null
+        requestClose()
     }
 
     private fun showCustomInput() {
@@ -153,7 +194,10 @@ class AudioTimerPopup(private val context: Context) {
             binding.etMinute.setSelection(binding.etMinute.text.length)
         }
 
-        val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
+        closing = false
+        currentRoot = binding.root
+        binding.root.alpha = 0f
+        val d = AnimatedDialog(context)
         d.setContentView(binding.root)
         d.setCanceledOnTouchOutside(true)
         d.window?.apply {
@@ -163,6 +207,7 @@ class AudioTimerPopup(private val context: Context) {
             setDimAmount(0.45f)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            setWindowAnimations(0)
         }
         binding.tvCancel.setOnClickListener { d.dismiss() }
         binding.tvOk.setOnClickListener {
@@ -175,8 +220,15 @@ class AudioTimerPopup(private val context: Context) {
             d.dismiss()
         }
         dialog = d
-        d.setOnDismissListener { if (dialog === d) dialog = null }
+        d.setOnDismissListener {
+            if (dialog === d) {
+                dialog = null
+                currentRoot = null
+            }
+        }
+        dialog = d
         d.show()
+        AudioDialogAnim.fadeInContent(binding.root, context)
         binding.etMinute.requestFocus()
     }
 
