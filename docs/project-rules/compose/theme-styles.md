@@ -13,6 +13,51 @@
 - **禁止**直接调用 `colorResource(R.color.xxx)` 绕过主题系统。（例外：`Color.Transparent`、`Color.Black`、`Color.White` 等标准色允许直用）
 - **禁止** 在 Composable 函数体内用 `Color(0xFFxxxxxx)` 硬编码，色值必须来自 `ThemeEntity` 或 `MaterialTheme`。
 
+#### 7.1.1 色板角色推导（P1 统一入口）
+
+`ui/theme/LegadoTheme.kt` 的 `buildLegadoColorScheme()` 负责把用户的「主色 / 强调色 / 背景色 / 文字色」映射成完整 `ColorScheme`，页面与组件不再自行拼颜色：
+
+- `primary = accentColor`、`secondary = tertiary = primaryColor`，保持现有主色/强调色关系不变；`onPrimary` / `onSecondary` 仍按原亮度判断取黑/白。
+- 表面层级以 `background` 为 0 层，`surfaceContainerLow → Container → High → Highest` 逐级递增：**浅色向正文色压深、深色向正文色提亮**（符合 M3 tonal elevation，深色弹层不会比背景更黑）。`surfaceVariant`（浅 8% / 深 14%）、`outline`（浅 12% / 深 24%）、`outlineVariant`（浅 9% / 深 18%，不透明弱描边）统一由 `background → onBackground` 插值；View 侧 `RecyclerPanelTokens` 与 Compose 侧保持同源。
+- `primaryContainer` / `secondaryContainer` / `tertiaryContainer` / `errorContainer` 由 `tonalContainer()` 从对应角色色与容器底色推导（浅色叠 16% 淡彩，深色先提亮再叠 30%），不再用 `surfaceVariant` 顶替或落回 M3 默认紫色。
+- `onPrimaryContainer` / `onSecondaryContainer` / `onTertiaryContainer` / `onErrorContainer` 由 `containerContentColor()` 按容器相对亮度（WCAG 对比度分界 0.179）选深浅并保留角色色相。
+- `inverseSurface` / `inverseOnSurface` / `inversePrimary`、`surfaceTint`、`surfaceDim` / `surfaceBright`、`scrim` 全部显式赋值，避免 `lightColorScheme()` / `darkColorScheme()` 默认色泄漏。
+- 色板是纯计算并经 `remember(ThemeStateStore.version, ...)` 缓存，不新增依赖、不引入逐帧计算。
+
+后续页面改造（P2+）取色遵循：主色只用于选中/进度/可交互；选中底用 `primaryContainer`，次级信息用 `onSurfaceVariant`，描边用 `outlineVariant`，弹层用对应 `surfaceContainer*`。
+
+#### 7.1.2 P1.5 默认主题「暖陶 / 暮陶」（低饱和 C 定稿）
+
+- 色值入口：`res/values/colors.xml` 的 `default_*`（昼「暖陶」/ 夜「暮陶」）；`defaultData/themeConfig.json` 顶部预置同名两项。
+- 昼「暖陶」：主色/topbar `#ECE2D8`，强调 `#8A5A44`，背景 `#FAF7F2`，底栏 `#F0E8DF`，正文 `#241E1A`，次文字 `#5C5048`，封面框线 `#A77860`。
+- 夜「暮陶」：主色/topbar `#2A2420`，强调 `#D9B5A2`，背景 `#161310`，底栏 `#1F1A16`，正文 `#ECE3DB`，次文字 `#C9BAB0`，封面框线 `#B08C7A`。
+- 内置素材：`assets/defaultTheme/nuantao/`（主页/封面/启动 昼夜 6 张）、`assets/bg/暖陶暮陶-阅读.jpg` 与 `暖陶暮陶-阅读Y.jpg`；首次安装由 `ThemeConfig.seedDefaultThemeIfNeeded()` 一次性写入偏好，老用户自定义主题不覆盖。
+- 素材规范沿用：主页/阅读/启动 1152×2048 9:16，封面 1330×1773 3:4，JPG q90/4:4:4；阅读背景仅上下装饰带、正文区无装饰无光源；启动页文字固定上部。
+
+#### 7.1.3 弹窗外壳统一（P2）
+
+- 圆角令牌：`res/values/dimens.xml` 的 `ui_dialog_radius = 24dp`，由 `UiCorner.dialogRadius()` 同时供 XML 与 Compose 取用；`ComposeShapes.composeDialogShape()` 输出 24dp 形状。
+- Compose：`LegadoTheme` 把 `MaterialTheme.shapes.extraLarge` 覆盖为 `composeDialogShape()`，因此直接使用的 Material3 `AlertDialog`（默认取 extraLarge）自动统一为 24dp；`AppAdaptiveDialog` / `AppConfirmDialog` / 公共选择弹窗统一用 `composeDialogShape()` + `surfaceContainerHigh` 底色，内边距 24dp 以 `AppAdaptiveDialog` 为基准。
+- XML / View：`MaterialValueHelper.dialogPanelColor` 按 `surfaceContainerHigh` 同口径（浅 6.5% / 深 10% 向正文色抬升）现算填充色，`dialogPanelBackground` 输出 24dp 圆角底；`BaseDialogFragment` 对居中浮层统一套该外壳并用圆角轮廓裁剪子视图；全宽/全高面板保持原样（底部面板已在 §7.1.4 处理）；听书固定深棕弹窗仅保留自定义底色，外壳仍为 24dp。`AlertDialog.applyTint()` 与三个偏好弹窗同步换成 24dp 外壳。
+
+#### 7.1.4 菜单与底部面板统一（P3）
+
+- 圆角令牌：`dimens.xml` 新增 `ui_menu_radius = 12dp`，由 `UiCorner.menuRadius()` / `ComposeShapes.composeMenuShape()` 取用；底部面板复用 `ui_dialog_radius = 24dp`，由 `composeBottomSheetShape()` / `dialogBottomSheetBackground()` 生成「顶部 24dp、底部直角」外壳。
+- Compose 菜单：所有 Material3 `DropdownMenu` / `ExposedDropdownMenu` 统一改走 `AppDropdownMenu` / `AppExposedDropdownMenu`（`ui/widget/components/menu/AppDropdownMenu.kt`），固定 12dp 圆角、`surfaceContainerHighest` 表面、`outlineVariant` 1dp 细描边、`tonalElevation=0`、`shadowElevation=2dp`；菜单内容与 item 顺序不变。调用点不再各自传 `containerColor`。
+- Compose 底部面板：`AppModalBottomSheet`、`BookBottomSheet`、`ExploreKindSelectSheet`、`HeatmapCalendarBottomSheet`、`BlockRuleConfigDialog` 的 `ModalBottomSheet` 统一 `shape = composeBottomSheetShape()`、`containerColor = surfaceContainerHigh`。
+- XML / View：`bg_popup_menu.xml` 由 2dp 改为 12dp 圆角 + 1dp 描边，表面色与描边取 `popup_menu_background` / `popup_menu_stroke`（昼 `#E2D5C9/#D2C5BA`，夜 `#352D27/#4F453D`）；`shape_highlight_rule_menu.xml` 同步 12dp + 1dp 描边，`shape_highlight_rule_sheet.xml` 顶部圆角 28dp→24dp。
+- XML 底部面板：`BaseDialogFragment` 对 `Gravity.BOTTOM && 非全高` 的面板统一套 `applyBottomSheetPanel`（顶部 24dp 圆角 + `dialogPanelColor` + 仅顶部圆角轮廓裁剪），覆盖阅读设置、自动阅读、朗读、下划线宽度、高亮规则等；`adaptationSoftKeyboard=true` 且无 `vw_bg` 的 `sheet_container` 结构（高亮规则编辑）单独套同款外壳；`BasePrefDialogFragment` 的 `MoreConfigDialog` / `MangaQuickSettingDialog` 同步底部面板外壳，`ReadAloudConfigDialog` 用居中 24dp 面板外壳；`SearchSourceStatusDialog` 的 Material BottomSheet 同步顶部 24dp 圆角 + 面板色。
+- 未改：听书播放页固定深棕暖金弹窗与音频 `bg_audio_popup_menu`（按约定保持原样）；`BottomWebViewDialog`（来源自定义圆角/高度）保留原逻辑；菜单内容、按钮、回调顺序未动，未新增依赖/运行时模糊。
+- P5 补收口：阅读页 `ReadWebSearchPanel` 在 P5 接入面板底色与顶部 24dp 圆角（见 §7.1.5）。
+
+#### 7.1.5 P4/P5 全页面视觉收口（设置面板、公共列表与放开页面）
+
+- P4 复核：设置页一/二/三级 Preference 页面统一由 `PreferenceFragment` 挂 `SettingsCardDecoration`（分组圆角卡片 + `RecyclerPanelTokens` 同源填充/描边）；Compose 设置与公共列表统一走 `AppSettingsPanel` / `AppPanelListSurface` / `AppPanelListRow`（60dp 行高、16/10dp 内边距、1dp 分隔线、`pageAccentColor()` 图标），不重排设置项与列表顺序，本轮无新增改动。
+- P5 阅读页及阅读主题：`ReadWebSearchPanel` 外壳改为 `dialogBottomSheetBackground` 顶部 24dp 圆角 + `dialogPanelColor`，文字取 `ThemeStore.textColorPrimary/Secondary`，搜索框与引擎标签统一 12dp 圆角；引擎管理 BottomSheet 套 `applyBottomSheetPanel`，引擎卡片 12dp 圆角，卡片/删除/编辑确认框改 `androidx.appcompat.app.AlertDialog` + `applyTint()`。`PageKeyDialog` 由直角 `backgroundColor` 改为 `applyRoundedDialogPanel`（24dp 圆角 + `dialogPanelColor`）。
+- P5 视频播放器：`QuickJumpButtons` 由直角半透明色带改为 `composePanelShape()` 圆角卡片 + `surfaceContainerHigh` + 1dp `outlineVariant` 描边，左右留 12dp；右侧选集/倍速悬浮面板保持固定暖黑暗色（盖在视频上需保可读性），统一左侧 20dp 圆角 + 1dp 暖金细描边（`bg_video_side_panel`），列表项统一 10dp 圆角暖黑半透明底（`bg_video_side_item`），不改布局、点击与数据逻辑。
+- P5 只读复核（已有实现满足，不重复改动）：书籍详情透明顶栏走 `TitleBar.refreshTopBarContentColor()` 重算前景；换源弹窗为全屏 `BaseDialogFragment`，沿用主题背景/顶栏/底栏；听书播放页固定深棕暖金弹窗保持原样（外壳由 P2 统一 24dp），书架书框/错落卡片未动；`BottomWebViewDialog` 的来源自定义圆角/高度逻辑保留。
+- P5 补漏（二次复核）：所有直接构造的 AppCompat `AlertDialog` 统一补 `applyTint()`（更新历史版本、主题删除确认、权限说明、朗读参数/章节定时、TTS 调试、网页查找、高亮规则排版范围/背景图/九宫格、内容搜索选项/字段详情、导航栏排序、阅读网搜引擎增删改），平台 `android.app.AlertDialog` 全部换 `androidx.appcompat.app.AlertDialog`；`WaitDialog`、`UrlOptionDialog` 两个裸 `Dialog` 补 24dp 圆角面板；Compose 端补漏 `SourceUsedApiScreen` 来源使用位置弹窗、`CacheChapterDialog`、`HttpDebugScreen` 请求源弹窗、`CustomHelpDocManageDialog` 主面板、`BackupSelectorDialog`（18dp/8dp 阴影→24dp/0dp）+ `surfaceContainerHigh`，`CoverGalleryScreen` 四个 0dp 直角弹窗、`ReadRecordScreen`/`DirectLinkUploadScreen`/`UrlRecordScreen`/`CheckSourceScreen` 显式 `surface` 弹窗统一改 `surfaceContainerHigh` + `composeDialogShape()`；日志详情弹窗内部标题带保留 `surfaceVariant` 作为层级区分。
+
 ### 7.2 魔法数字
 
 - 所有 dimens 必须集中定义在 `ui/theme/Dimensions.kt` 的 `AppDimens`（**已建立**，目录树见 `structure.md` §1；原就地定义的 `PageDimens` 已并入并删除，禁止再另起平行对象）。
@@ -174,7 +219,7 @@ TopAppBar(
 - **必须**走唯一入口 `resolveTopBarContentColor(context, topBarTheme, topBarBackground, topBarWallpaperColor)`（`ui/widget/TitleBarConfig.kt`）：View 侧由 `TitleBar.topBarContentColor()` 调用，Compose 侧由 `pageTopBarColors()` 调用；`topBarBackground` 传**顶栏自身底色（含 alpha）**，顶栏完全透明或底色解析不出来时传 `null`；`topBarWallpaperColor` 传**顶栏自带壁纸的平均色按 `wallpaperAlpha` 带过 alpha 的结果**（`TopBarConfig.wallpaperAverageColor(file)?.let { TopBarConfig.withOpacity(it, alpha) }`），没叠壁纸时传 `null`。
 - 取色规则（按可靠性排序，实现在 `resolveTopBarContentColor` 内）：① 顶栏底色与顶栏壁纸两层（**各自带透明度**）**逐层合成**成"前景实际压着的颜色"（合成顺序=绘制顺序，见 `resolveTopBarSurfaceColor`），再按该颜色的亮度取深浅，**优先于**页面写死的 `themeMode`。只按其中一层判定一定翻车：2026-10-10 ~ 12 的"顶栏文字看不清"就是只拿壁纸原图亮度判定，把"44% 透明壁纸 + 米白底色"判成深底而配了白字压浅底。② 顶栏完全没有底色（"顶栏颜色透明" / 未配顶栏背景）→ 页面显式声明的 `themeMode="dark/light"` 说了算（注意 `MenuExtensions.getMenuColor` 在"透明底栏"开启时会忽略该声明、改按 `context.backgroundColor` 亮度取色，这是既有行为）；③ 都没声明 → 按**顶栏背后实际显示的窗口背景**取色：有主界面壁纸时用壁纸的平均色（`ThemeConfig.getImageAverageColor`，不要退回"按亮度取纯黑白"——底色/壁纸是半透明压上去的，黑白近似会把中性色调的壁纸推偏而贴着阈值判反），没有壁纸时用主题背景色。
 - 亮度/颜色采样统一走 `ThemeConfig`（24×24 缩略图，失败也缓存，避免重组热路径反复解码；缓存键＝路径 + 修改时间 + 文件大小 + **裁切比例**，换个裁切口径不会误用旧结果）：`getImageLuminance(path)` 取整图平均亮度（窗口背景用），`getImageAverageColor(path, cropAspectRatio)` 取平均色、并可按宽高比只统计**居中裁切**后实际会显示的区域。顶栏壁纸的平均色**必须**走后者（`TopBarConfig.wallpaperAverageColor`，按顶栏约 5:1 估计可见条带）：顶栏又宽又扁，壁纸纵向只露出中间一条，宽图上下常见的留白/黑边从不出现在顶栏上，按整图平均会把它们一起算进去。
-- View 侧的取色依据直接来自顶栏那块背景 Drawable：`TitleBar.topBarContentColor()` 用 `Drawable.resolveSolidColor()` 把「圆角底色 + 顶栏壁纸」的 `LayerDrawable` **逐层合成**回一个代表色（`TopBarWallpaperDrawable.solidColor` 提供壁纸层的平均色 + 当前 alpha）。这样"顶栏背景被谁改过"（透明导航栏 / 墨水屏纸白 / 页面自己置透明）都能自动跟着走；**禁止**再在取色处按分支重算一遍底色。
+- View 侧的取色依据直接来自顶栏那块背景 Drawable：`TitleBar.topBarContentColor()` 用 `Drawable.resolveSolidColor()` 把「圆角底色 + 顶栏壁纸」的 `LayerDrawable` **逐层合成**回一个代表色（`TopBarWallpaperDrawable.solidColor` 提供壁纸层的平均色 + 当前 alpha）。这样"顶栏背景被谁改过"（透明导航栏 / 自定义顶栏背景色 / 页面自己置透明）都能自动跟着走；**禁止**再在取色处按分支重算一遍底色。
 - **禁止**新增第二处取色：图标着色（`TitleBar.attachToActivity`）、标签栏/搜索框（`applyTopBarChildConfig`）、顶栏内的自定义子视图（如书架的分组名与箭头，见 `BookshelfFragment1.updateTitleColor`）都**必须**复用 `topBarContentColor()`，不得再出现 `getMenuColor(context, topBarTheme)` 或 `context.primaryTextColor` 直连。
 - **必须**：页面顶栏的菜单（含 `SearchView` 形式的 actionView）用 `Menu.applyTopBarTint(context)`（`utils/MenuExtensions.kt`）着色，**不要**用 `applyTint(context)`——后者按"主题主色 / 背景色"取色，与标题不同源。"我的"里的子界面正是这种"标题在 Activity 的 TitleBar 上、菜单在 Fragment 的 MenuProvider 里"的结构，`applyTint(context)` 还会在 Activity 之后执行并盖掉正确取色，表现为"标题深色、图标与搜索框浅色"；只有对话框这类没有页面顶栏的场景才继续用 `applyTint`。
 - **例外**：`skipTopBarConfig` 的页面（阅读页 / 漫画页菜单，见 §7.7.5）**不吃**这套统一取色。`BaseActivity.onCreateOptionsMenu` 遇到这类顶栏会回退到按主题取色，顶栏与菜单的前景色由页面自己负责（阅读页用 `ReadMenu.titleBarContentColor`，并在 `onPrepareOptionsMenu` 里给菜单图标上色）；这类页面的状态栏图标也要跟随**它们自己的顶栏底色**（阅读页：正文态按阅读背景明暗，菜单态按菜单顶栏底色），不能套用全局顶栏配置。
@@ -205,7 +250,7 @@ TopAppBar(
 
 - **必须**：主题切换需要重建页面的，统一接管 `recreate()` 为「销毁 + 全新 `startActivity`」——新实例在前，再 `finish()` 旧实例，使新窗口以 **全新启动路径** 建立，规避系统原地重建带来的 Compose 重组冻结。**禁止**直接调用 `super.recreate()` / `Activity.recreate()`。
 - **必须**：接管 `recreate()` 时应保留防重入守卫（`recreatePending` + `isFinishing`/`isDestroyed`），并记录本次重启的时刻（接管点记在 `recreate()` 里，或在 `onCreate` 记录实例创建时刻）；重建广播（`ThemeConfig.notifyRecreate` 合并窗口后迟到的事件总线 `RECREATE`）必须被「重启时刻 + 2s 宽限」拦截，避免二次重建打断正在建立的窗口。
-- **必须**：宽限窗只对**主题状态未变**的请求生效——宽限窗内状态已变的请求是用户新的一次切换，必须放行。只按时间丢弃会把「配置已改、新窗口还是旧主题」的请求一并吞掉：回主界面时底栏与背景被 `onResume` 刷成新主题，内容区（Compose 页）却停在旧主题（表现为「底栏切换了、界面没切换」）。基线取「触发本次重启时生效的主题状态」，**模式 + 墨水屏开关 + 色板一起比对**：主题模式（日间/夜间/跟随系统）+ 墨水屏渲染开关 + 日夜 + 主题名 + 主色/强调色/背景/底栏色 + 背景图（含模糊）+ 透明底栏。墨水屏开关必须单列：它只改由 `ThemeConfig.applyTheme` 推导并写入 `ThemeStore` 的色板，不改 `getDurConfig()` 读到的日夜偏好，只比色板会把「开关墨水屏渲染」当成没变化而吞掉。
+- **必须**：宽限窗只对**主题状态未变**的请求生效——宽限窗内状态已变的请求是用户新的一次切换，必须放行。只按时间丢弃会把「配置已改、新窗口还是旧主题」的请求一并吞掉：回主界面时底栏与背景被 `onResume` 刷成新主题，内容区（Compose 页）却停在旧主题（表现为「底栏切换了、界面没切换」）。基线取「触发本次重启时生效的主题状态」，**模式 + 色板一起比对**：主题模式（日间/夜间/跟随系统）+ 日夜 + 主题名 + 主色/强调色/背景/底栏色 + 背景图（含模糊）+ 透明底栏。
   参考实现：`ui/main/MainActivity`（`recreate()` 接管 + `RECREATE_IGNORE_MS = 2000L` + `isLateRecreateEcho()` 状态比对）。
   例外（待补状态比对）：`ui/config/theme/manage/ThemeManageActivity` 有同样的接管与纯时间宽限，二次应用落在窗内时日夜切换仍由 AppCompat relaunch 生效，纯色变化会被延后重绘。
 - **必须**：接管 `recreate()` 的主界面**必须**在 manifest 上挂 `AppTheme.Main`（`windowDisablePreview = true`）。重启期间系统按**系统日夜模式**给启动窗口（预览窗口 / Android 12+ splash）铺底，而应用自身的日夜模式是用户单独设置、可与系统不一致（如系统亮色 + 应用暗色），启动窗口会闪一屏与当前主题无关的底色；关掉预览窗口后保留旧界面内容直到新实例画出第一帧。**禁止**当成"冗余属性"删掉（冷启动入口是 `WelcomeActivity`，不受此主题影响）。
@@ -230,26 +275,3 @@ TopAppBar(
 - 行级列表/设置行的按压反馈**优先 ripple**——轻点场景下经重组的缩放形变可能完全不可见（见本节引言）；缩放形变适合卡片等大面积、值得视觉强调的元素。
 - 触控目标 ≥ 48×48 dp 见 `accessibility.md` §15.3。
 - 基准实现：`AppSettingsRowDecoration`（ripple 取舍与原因）、`CategoryTabs` / `LoadMoreFooter` / `ExploreShowItems`（去 ripple 的既有场景）。
-
-### 7.10 墨水屏渲染（强制）
-
-> 「启用墨水屏渲染」是**渲染层**开关（`AppConfig.isEInkMode`），不是主题模式：它不改日/夜，只在当前日夜基础上把色板换成灰阶（`ThemeConfig.applyTheme` 的墨水屏分支）、去掉阴影与动画，并把界面里的一切彩色内容转灰阶。色板与 XML 主题的取用见 §7.8.1 的状态比对。
-
-- **必须**：统一在 **UI 根部罩一层灰阶**（`io.legado.app.lib.theme.EInkRender`），不要逐控件贴滤镜：
-  - Compose：`LegadoTheme` 内包一层 `Box(Modifier.eInkGrayscale())`。放在 `LegadoTheme` 内部是刻意的——页面、弹窗、底部面板、下拉菜单各自的窗口都进这一层，新写的 Compose 代码自动跟着灰阶。
-  - View：给窗口的**内容根**挂 `EInkRender.applyRootLayer(...)`。Activity 由 `LifecycleHelp.onActivityStarted` 统一挂（Compose 页面走 `BaseComposeActivity`、View 页面走 `BaseActivity`，两者没有公共基类）；`BaseDialogFragment` / `BasePrefDialogFragment` / `AndroidAlertBuilder` 各自给弹窗窗口挂一层（弹窗是独立窗口，Activity 的层盖不到）。**凡是自建 View 弹窗类都必须自己挂**——没走上面三个基类的（如 `BottomWebViewDialog`，它继承 `BottomSheetDialogFragment`）漏挂就是一整块彩色。
-  - 图层用 `LAYER_TYPE_HARDWARE` / `saveLayer`，内容不变时不重画；同类型 + 同一 Paint 的重复调用不会重建图层，所以可以安全带在每次 start 里调用。
-- **禁止**：在图片 / 文本上再逐个贴滤镜。每张图、每段文字各开一层离屏合成比整窗一层更贵，而且漏一处就是一处彩色残留（文字里的**表情符号**是字体里的彩色字形，给文本 paint 挂 `colorFilter`、`Text.color` 都改不了，只有把绘制落到离屏图层再合成的做法能覆盖：整窗一层，或拿不到窗口时用本节下面那条的 `CharSequence.eInkGrayscale()`）。
-- **禁止**：试图替换 `Activity.getSystemService(WINDOW_SERVICE)` 返回的 WindowManager 去兜住框架开的窗口（AppCompat 菜单弹窗等）。`Window.setWindowManager` 会把拿到的 WindowManager **强转成 `WindowManagerImpl`**，代理/包装一返回就是 `ClassCastException`（`Dialog` 构造期必崩）——这条已经踩过，不要重试。
-- **必须**：**拿不到窗口引用的 View 文本**（典型：AppCompat 的子菜单弹窗——「选择分组」下拉就是框架自己创建的窗口，应用连它的引用都没有）用 `CharSequence.eInkGrayscale()`（`EInkRender`）把标题本身按灰阶绘制。菜单项标题里的用户数据（分组名 `🎧有声`、标签名…）会带表情符号，不吃灰阶色板。**只贴标题文本、不要贴整行/整页**：它是 `ReplacementSpan` + `saveLayer`，作用于一段文字的绘制。
-  - **它只对含非 BMP 字符（代理对）的文本生效，这是硬约束不是优化**：换绘制方式的做法只在**非 boring 布局**下才会被调用。纯 BMP 的短标题（如「常用」「聚合书源」）会走 `BoringLayout`，那条路径**不调用替换 span 的 `draw`**，标题会整条变成空白——2026-10-13 实测：同一个「选择分组」下拉里带表情的项正常、不带表情的 6 项全部消失。所以 `eInkGrayscale()` 遇到不含非 BMP 字符的文本直接原样返回（这类文本本来就被灰阶色板变灰了，没什么要处理）；只含 BMP 表情（`❤️` 这类）的标题保持彩色，是刻意的稳妥取舍。
-  - **禁止**改用 `MetricAffectingSpan` + `paint.colorFilter` 来绕开上面这条：它确实不影响渲染（不会把标题画没），但**只把汉字变灰、彩色表情照旧彩色**（同日实测：菜单里 😈📻🔶 仍是彩色），等于白做。
-- **必须**：**Compose 自建窗口的弹层**要在自己的 `modifier` 上再贴一次 `Modifier.eInkGrayscale()`——`AlertDialog` / `BasicAlertDialog` / `DropdownMenu` 都会另开窗口，内容在**子组合**里：`MaterialTheme` 这类 CompositionLocal 会被继承，但根层那个 Modifier 挂在布局树上、**不会**被继承，于是这类弹层里全是彩色（书源名的 🍅🎵、条目元信息的 👍▶ 等）。项目自带的弹窗组件（`AppConfirmDialog` / `AppRadioChoiceDialog` / `AppSearchableChoiceDialog` / `AppTagGridDialog` / `AppModalBottomSheet` / `BookBottomSheet` / `ExploreKindSelectSheet`）已内置，新写的弹层优先用它们。
-- **必须**：`ModalBottomSheet` 的灰阶要贴在**内容根**（`content` 里最外层那个 `Column` 的 modifier），**禁止**贴在 `ModalBottomSheet(modifier = ...)` 上——sheet 的宿主自带 `offset { sheetState.requireOffset() }` 平移，而 `eInkGrayscale` 的 `saveLayer` 图层按节点尺寸从原点截取，贴在 modifier 上会让平移后的内容只剩上半截（表现为弹窗下半部分被裁掉、透出下层页面）。
-- **例外**：**窗口背景图**（`window.decorView.background`，如主界面壁纸）在内容根之外，根层盖不到，要按 `Drawable` 挂 paint 级滤镜（`ThemeConfig.getBgImage` 的 `withEInkFilter`）。这类滤镜不改解码结果、不额外开图层，代价可忽略；`CoverImageView` 等少量控件同样保留 paint 级滤镜作兜底。
-- **例外**：视频窗口（`VideoPlayerActivity`）走 Surface 输出层，不做整层合成（见 `EInkRender.rootLayerExcludedActivities`），画面保持彩色。
-- 滤镜作用在绘图层而不是解码结果上：同一个 Bitmap 关掉开关后仍是彩色的，不要为了墨水屏清 Glide 缓存，也不要在 Glide 请求上挂 `BitmapTransformation`（会多一份磁盘缓存副本）。
-- 日/夜都用同一套灰阶、**不做反相**：主流墨水屏设备前光开启时图片也仍是灰阶，反相会把封面变成底片。
-- 成本实测（1440×2560 模拟器、书架连续滚动 12 次）：平均帧耗时 12.78ms → 15.05ms（+2.27ms/帧），janky 帧仍为 0。整窗一层是这个开关的固有代价，改渲染方案前请重新测这条。
-
----

@@ -1,11 +1,16 @@
 package io.legado.app.base
 
+import android.content.Context
 import android.content.DialogInterface
 import android.content.DialogInterface.OnDismissListener
 import android.os.Build
+import android.graphics.Outline
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.view.Window
 import android.view.WindowManager
 import androidx.annotation.LayoutRes
 import androidx.fragment.app.DialogFragment
@@ -18,8 +23,11 @@ import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.lib.theme.ThemeStore
+import io.legado.app.lib.theme.UiCorner
+import io.legado.app.lib.theme.dialogPanelBackground
+import io.legado.app.lib.theme.dialogPanelColor
+import io.legado.app.utils.applyBottomSheetPanel
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.setBackgroundKeepPadding
 import kotlinx.coroutines.CoroutineScope
@@ -39,35 +47,8 @@ abstract class BaseDialogFragment(
 
     override fun onStart() {
         super.onStart()
-        // 墨水屏渲染：弹窗是独立窗口，Activity 的根层盖不到，这里单独挂一层
-        EInkRender.applyRootLayer(dialog?.window?.findViewById(android.R.id.content))
         if (adaptationSoftKeyboard) {
             dialog?.window?.setBackgroundDrawableResource(R.color.transparent)
-        } else if (AppConfig.isEInkMode) {
-            dialog?.window?.let {
-                it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                val attr = it.attributes
-                attr.dimAmount = 0.0f
-                attr.windowAnimations = 0
-                it.attributes = attr
-                it.decorView.setBackgroundKeepPadding(R.color.transparent)
-            }
-            // 修改gravity的时机一般在子类的onStart方法中, 因此需要在onStart之后执行.
-            lifecycle.addObserver(
-                LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_START) {
-                        when (dialog?.window?.attributes?.gravity) {
-                            Gravity.TOP -> view?.setBackgroundResource(R.drawable.bg_eink_border_bottom)
-                            Gravity.BOTTOM -> view?.setBackgroundResource(R.drawable.bg_eink_border_top)
-                            else -> {
-                                val padding = 2.dpToPx()
-                                view?.setPadding(padding, padding, padding, padding)
-                                view?.setBackgroundResource(R.drawable.bg_eink_border_dialog)
-                            }
-                        }
-                    }
-                },
-            )
         }
     }
 
@@ -81,14 +62,70 @@ abstract class BaseDialogFragment(
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        val context = requireContext()
         if (adaptationSoftKeyboard) {
-            view.findViewById<View>(R.id.vw_bg)?.setOnClickListener(null)
+            val panel = view.findViewById<View>(R.id.vw_bg)
+            panel?.setOnClickListener(null)
             view.setOnClickListener { dismiss() }
-        } else if (!AppConfig.isEInkMode) {
+            if (panel != null) {
+                applyDialogPanel(panel, null, dialogPanelColor(context))
+            } else {
+                // 少数 adaptation 弹窗是「全屏 CoordinatorLayout + sheet_container」结构
+                view.post {
+                    view.findViewById<View>(R.id.sheet_container)?.applyBottomSheetPanel(
+                        context,
+                        null,
+                        dialogPanelColor(context),
+                    )
+                }
+            }
+        } else {
             view.setBackgroundColor(ThemeStore.backgroundColor())
+            // 等子类 onStart 完成 setLayout/gravity 后再判断：
+            // 居中浮层套 24dp 弹窗外壳；底部面板套顶部 24dp 圆角外壳；全宽/全高面板保持原样
+            view.post {
+                val window = dialog?.window ?: return@post
+                val attrs = window.attributes
+                val dm = view.resources.displayMetrics
+                val fullWidth = attrs.width == ViewGroup.LayoutParams.MATCH_PARENT ||
+                    attrs.width >= dm.widthPixels
+                val fullHeight = attrs.height == ViewGroup.LayoutParams.MATCH_PARENT ||
+                    attrs.height >= dm.heightPixels
+                val isBottom = (attrs.gravity and Gravity.BOTTOM) == Gravity.BOTTOM
+                when {
+                    // P3：底部面板统一成顶部 24dp 圆角 + dialogPanelColor；全高面板仍留给沉浸页自行处理
+                    isBottom && !fullHeight -> {
+                        val color = dialogPanelColor(context)
+                        view.applyBottomSheetPanel(context, window, color)
+                        view.findViewById<View>(R.id.sheet_container)
+                            ?.applyBottomSheetPanel(context, null, color)
+                    }
+                    !fullWidth && !fullHeight && !isBottom -> {
+                        applyDialogPanel(view, window, dialogPanelColor(context))
+                    }
+                }
+            }
         }
         onFragmentCreated(view, savedInstanceState)
         observeLiveBus() // 模板方法：子类覆写 observeLiveBus() 注册事件订阅，自动在 onViewCreated 中调用
+    }
+
+    /** 允许固定配色弹窗（如听书深棕弹窗）保留自己的底色，但外壳仍走统一 24dp 圆角 */
+    protected open fun dialogPanelColor(context: Context): Int = context.dialogPanelColor
+
+    private fun applyDialogPanel(view: View, window: Window?, color: Int) {
+        val context = view.context
+        view.background = dialogPanelBackground(context, color)
+        window?.setBackgroundDrawable(dialogPanelBackground(context, color))
+        val radius = UiCorner.dialogRadius(context)
+        view.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: Outline) {
+                if (v.width > 0 && v.height > 0) {
+                    outline.setRoundRect(0, 0, v.width, v.height, radius)
+                }
+            }
+        }
+        view.clipToOutline = true
     }
 
     abstract fun onFragmentCreated(view: View, savedInstanceState: Bundle?)

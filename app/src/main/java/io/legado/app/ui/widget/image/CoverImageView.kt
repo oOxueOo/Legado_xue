@@ -34,7 +34,6 @@ import io.legado.app.help.glide.HtmlCoverRenderer
 import io.legado.app.ui.widget.components.CoverCacheSignal
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.model.BookCover
@@ -295,20 +294,8 @@ class CoverImageView @JvmOverloads constructor(
         } else {
             setBackgroundColor(Color.TRANSPARENT)
         }
-        applyEInkColorFilter()
     }
 
-    /**
-     * 墨水屏渲染：封面位图灰阶。
-     *
-     * 主链路是窗口内容根的整层合成（[EInkRender.applyRootLayer]），这里是**零成本的兜底**：
-     * `ImageView.colorFilter` 只是绘制时的 Paint 过滤，不额外开离屏图层，且能覆盖根层够不到的
-     * 弹层（如自绘的 PopupWindow）。跟着 [updateCoverBackground] 一起刷新
-     * （init / 尺寸变化 / 每次 [load]），保证条目复用与开关切换（会重建界面）后都不残留旧滤镜。
-     */
-    private fun applyEInkColorFilter() {
-        colorFilter = EInkRender.androidFilterOrNull()
-    }
 
     private val glideListener by lazy {
         object : RequestListener<Drawable> {

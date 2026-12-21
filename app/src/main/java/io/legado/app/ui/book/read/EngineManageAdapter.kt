@@ -1,6 +1,5 @@
 package io.legado.app.ui.book.read
 
-import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -8,6 +7,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
@@ -15,6 +15,7 @@ import io.legado.app.help.source.SourceRecycleBinHelp
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.ui.book.read.websearch.SearchEngine
 import io.legado.app.ui.book.read.websearch.SearchEngineHelper
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.dpToPx
 import java.util.Collections
 
@@ -87,7 +88,7 @@ class EngineManageAdapter(
             orientation = LinearLayout.VERTICAL
             setPadding(12.dpToPx(), 10.dpToPx(), 12.dpToPx(), 10.dpToPx())
             background = GradientDrawable().apply {
-                cornerRadius = 8.dpToPx().toFloat()
+                cornerRadius = context.resources.getDimension(R.dimen.ui_menu_radius)
                 setColor(panelControlColor)
             }
             layoutParams = RecyclerView.LayoutParams(
@@ -153,6 +154,7 @@ class EngineManageAdapter(
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .applyTint()
     }
 
     /** ViewHolder */
@@ -169,7 +171,7 @@ class EngineManageAdapter(
             gravity = Gravity.CENTER
             setPadding(8.dpToPx(), 2.dpToPx(), 8.dpToPx(), 2.dpToPx())
             background = GradientDrawable().apply {
-                cornerRadius = 8.dpToPx().toFloat()
+                cornerRadius = context.resources.getDimension(R.dimen.ui_panel_radius)
                 setColor(context.accentColor)
             }
         }

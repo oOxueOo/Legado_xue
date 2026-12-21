@@ -1,7 +1,7 @@
 package io.legado.app.ui.main.homepage.manage
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,8 +112,8 @@ fun BrowseRssSourcesPage(
                         contentDescription = stringResource(R.string.homepage_group_filter),
                     )
                 }
-                DropdownMenu(
-                    modifier = Modifier.eInkGrayscale(),
+                AppDropdownMenu(
+                    modifier = Modifier,
                     expanded = showGroupMenu,
                     onDismissRequest = { showGroupMenu = false },
                 ) {

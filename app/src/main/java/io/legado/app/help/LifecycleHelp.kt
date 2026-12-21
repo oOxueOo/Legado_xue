@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import io.legado.app.base.BaseService
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.ui.debuglog.DebugFloatingBallManager
 import io.legado.app.utils.LogUtils
 import java.lang.ref.WeakReference
@@ -116,13 +115,6 @@ object LifecycleHelp : Application.ActivityLifecycleCallbacks {
             enteredFromExternal = true
         }
         startedActivityCount++
-        // 墨水屏渲染：Activity 窗口统一按灰阶合成（见 EInkRender.applyRootLayer）。
-        // 挂在这里而不是某个基类上：Compose 页面走 BaseComposeActivity、View 页面走
-        // BaseActivity，两者没有公共基类。内容根是懒安装的，onCreate 回调时可能还不存在，
-        // onStart 时一定已建好；同类型 + 同一 Paint 的重复调用不会重建图层。
-        if (EInkRender.supportsRootLayer(activity)) {
-            EInkRender.applyRootLayer(activity.findViewById(android.R.id.content))
-        }
     }
 
     override fun onActivityDestroyed(activity: Activity) {

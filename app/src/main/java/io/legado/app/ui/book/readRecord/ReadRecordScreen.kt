@@ -1,7 +1,7 @@
 package io.legado.app.ui.book.readRecord
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import android.graphics.Bitmap
 import android.os.Build
 import android.graphics.drawable.Drawable
@@ -104,9 +104,9 @@ fun ReadRecordScreen(
 
     if (showDeleteConfirm && pendingDeleteAction != null) {
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { showDeleteConfirm = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(stringResource(R.string.rr_confirm_delete)) },
             text = {
                 Column {
@@ -149,9 +149,9 @@ fun ReadRecordScreen(
         }.value
 
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { showMergeDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(stringResource(R.string.rr_merge_same_name)) },
             text = {
                 if (candidates.isEmpty()) {
@@ -186,9 +186,9 @@ fun ReadRecordScreen(
 
     if (showMergeAllDialog) {
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { showMergeAllDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(stringResource(R.string.rr_merge_all_same_name)) },
             text = { Text(stringResource(R.string.rr_merge_all_confirm)) },
             confirmButton = {
@@ -297,8 +297,8 @@ fun ReadRecordScreen(
                             IconButton(onClick = { showOverflowMenu = true }) {
                                 Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_menu))
                             }
-                            DropdownMenu(
-                                modifier = Modifier.eInkGrayscale(),
+                            AppDropdownMenu(
+                                modifier = Modifier,
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false },
                             ) {
@@ -1234,11 +1234,10 @@ private fun LatestRecordItem(
                     IconButton(onClick = { showMenu = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = context.getString(R.string.rr_more), tint = readRecordMutedIconTint())
                     }
-                    DropdownMenu(
-                        modifier = Modifier.eInkGrayscale(),
+                    AppDropdownMenu(
+                        modifier = Modifier,
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
-                        containerColor = MaterialTheme.colorScheme.surface,
                     ) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.rr_merge_same_name)) },

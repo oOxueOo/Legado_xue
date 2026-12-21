@@ -552,21 +552,19 @@ object AppDimens {
     /** 拖柄上下内缩：拖柄不会贴到列表首尾 */
     val scrollbarVerticalPadding: Dp = 8.dp
 
-    /** 拖柄投阴影高度（墨水屏用 0） */
+    /** 拖柄投阴影高度 */
     val scrollbarHandleShadowElevation: Dp = 2.dp
-    val scrollbarHandleShadowElevationEInk: Dp = 0.dp
 
     /** 拖柄底色掺入主题主色的比例（日间 / 夜间），让拖柄比纯容器色更"活"一点 */
     const val SCROLLBAR_HANDLE_BLEND_LIGHT = 0.06f
     const val SCROLLBAR_HANDLE_BLEND_DARK = 0.12f
 
-    /** 拖柄整体透明度（日间 / 夜间；墨水屏不透明） */
+    /** 拖柄整体透明度（日间 / 夜间） */
     const val SCROLLBAR_HANDLE_ALPHA_LIGHT = 0.90f
     const val SCROLLBAR_HANDLE_ALPHA_DARK = 0.94f
 
-    /** 拖柄描边色透明度（常规 / 墨水屏） */
+    /** 拖柄描边色透明度 */
     const val SCROLLBAR_HANDLE_BORDER_ALPHA = 0.14f
-    const val SCROLLBAR_HANDLE_BORDER_ALPHA_EINK = 0.42f
 
     /** 拖柄阴影色透明度（日间 / 夜间） */
     const val SCROLLBAR_HANDLE_SHADOW_ALPHA_LIGHT = 0.12f

@@ -10,10 +10,10 @@
  */
 package io.legado.app.ui.urlRecord
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 // ==================== 导入部分 ====================
 // 动画相关
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.animation.AnimatedVisibility
 
 // 基础布局和交互
@@ -152,11 +152,10 @@ fun UrlRecordScreen(
                         IconButton(onClick = { showMenu = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more))
                         }
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
+                        AppDropdownMenu(
+                            modifier = Modifier,
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
                         ) {
                             DropdownMenuItem(
                                 text = {
@@ -776,9 +775,9 @@ private fun RecordDetailDialog(
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = "请求详情",

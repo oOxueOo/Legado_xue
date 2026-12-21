@@ -1,9 +1,15 @@
 package io.legado.app.utils
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.Outline
+import android.graphics.Path
+import android.graphics.RectF
 import android.app.Dialog
 import android.os.Build
 import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
@@ -16,11 +22,54 @@ import androidx.fragment.app.DialogFragment
 import io.legado.app.lib.theme.Selector
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.filletBackground
+import io.legado.app.lib.theme.UiCorner
+import io.legado.app.lib.theme.dialogBottomSheetBackground
+import io.legado.app.lib.theme.dialogPanelBackground
 import splitties.systemservices.windowManager
 
+/** P2/P3：给居中浮层套统一 24dp 圆角面板外壳 */
+fun View.applyRoundedDialogPanel(context: Context, window: Window?, color: Int) {
+    val radius = UiCorner.dialogRadius(context)
+    background = dialogPanelBackground(context, color)
+    window?.setBackgroundDrawable(dialogPanelBackground(context, color))
+    outlineProvider = object : ViewOutlineProvider() {
+        override fun getOutline(v: View, outline: Outline) {
+            if (v.width > 0 && v.height > 0) {
+                outline.setRoundRect(0, 0, v.width, v.height, radius)
+            }
+        }
+    }
+    clipToOutline = true
+}
+
+/**
+ * P3：给底部面板套统一外壳（顶部 24dp 圆角 + dialogPanelColor），
+ * 同时替换窗口背景并按「仅顶部圆角」的轮廓裁剪内容。
+ */
+fun View.applyBottomSheetPanel(context: Context, window: Window?, color: Int) {
+    val radius = UiCorner.dialogRadius(context)
+    val bg = dialogBottomSheetBackground(context, color)
+    background = bg
+    window?.setBackgroundDrawable(dialogBottomSheetBackground(context, color))
+    outlineProvider = object : ViewOutlineProvider() {
+        private val path = Path()
+        override fun getOutline(v: View, outline: Outline) {
+            if (v.width > 0 && v.height > 0) {
+                path.reset()
+                path.addRoundRect(
+                    RectF(0f, 0f, v.width.toFloat(), v.height.toFloat()),
+                    floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f),
+                    Path.Direction.CW,
+                )
+                outline.setPath(path)
+            }
+        }
+    }
+    clipToOutline = true
+}
+
 fun AlertDialog.applyTint(): AlertDialog {
-    window?.setBackgroundDrawable(context.filletBackground)
+    window?.setBackgroundDrawable(context.dialogPanelBackground)
     val colorStateList = Selector.colorBuild()
         .setDefaultColor(ThemeStore.accentColor(context))
         .setPressedColor(ColorUtils.darkenColor(ThemeStore.accentColor(context)))

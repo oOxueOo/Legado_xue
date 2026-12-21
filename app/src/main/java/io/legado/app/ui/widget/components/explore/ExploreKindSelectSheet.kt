@@ -21,8 +21,8 @@
  */
 package io.legado.app.ui.widget.components.explore
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.theme.composeBottomSheetShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -135,6 +135,8 @@ fun ExploreKindSelectSheet(
     }
 
     ModalBottomSheet(
+        shape = composeBottomSheetShape(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
@@ -151,7 +153,7 @@ fun ExploreKindSelectSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .eInkGrayscale()
+
                 .padding(top = statusBarTop)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 32.dp)

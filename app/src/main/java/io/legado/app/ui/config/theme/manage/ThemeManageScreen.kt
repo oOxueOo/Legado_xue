@@ -1,6 +1,5 @@
 package io.legado.app.ui.config.theme.manage
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -195,7 +194,7 @@ fun ThemeManageScreen(
 
     pendingDeleteItem?.let { item ->
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { pendingDeleteItem = null },
             title = { Text(stringResource(R.string.delete)) },
             text = {

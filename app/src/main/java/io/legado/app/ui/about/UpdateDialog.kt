@@ -1,6 +1,6 @@
 package io.legado.app.ui.about
 
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +13,7 @@ import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.Download
 import io.legado.app.utils.setLayout
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.help.InnerBrowserLinkResolver
@@ -118,6 +119,7 @@ class UpdateDialog() : BaseDialogFragment(R.layout.dialog_update) {
                         toastOnUi(R.string.download_start)
                     }
                     .show()
+                    .applyTint()
             }
             .onError {
                 toastOnUi("${getString(R.string.check_update)}\n${it.localizedMessage}")

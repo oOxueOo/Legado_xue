@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#80121212"
+    android:background="@drawable/bg_video_side_panel"
     android:orientation="vertical"
     android:paddingBottom="8dp">
 
@@ -14,7 +14,7 @@
         android:gravity="center"
         android:minEms="2"
         android:text="选集"
-        android:textColor="#88ffffff" />
+        android:textColor="#B3E6D9C4" />
 
     <ListView
         android:id="@+id/switch_dialog_list"

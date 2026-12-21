@@ -1,7 +1,7 @@
 package io.legado.app.ui.widget.components.modalBottomSheet
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.theme.composeBottomSheetShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -48,7 +48,8 @@ fun AppModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
             modifier = modifier,
-            containerColor = MaterialTheme.colorScheme.surface,
+            shape = composeBottomSheetShape(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
             // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
             // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
@@ -66,7 +67,7 @@ fun AppModalBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .eInkGrayscale()
+
                     .padding(top = statusBarTop)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp)

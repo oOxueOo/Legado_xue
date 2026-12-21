@@ -37,7 +37,7 @@ import io.legado.app.ui.book.storage.CacheChapterFilter
 import io.legado.app.ui.book.storage.CacheChapterItem
 import io.legado.app.ui.config.widget.SegmentedTabRow
 import io.legado.app.ui.theme.AppDimens
-import io.legado.app.ui.theme.composePanelShape
+import io.legado.app.ui.theme.composeDialogShape
 import io.legado.app.ui.widget.components.VerticalScrollbar
 
 /**
@@ -65,8 +65,8 @@ fun CacheChapterDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(DIALOG_HEIGHT_FRACTION),
-            shape = composePanelShape(),
-            color = MaterialTheme.colorScheme.surface
+            shape = composeDialogShape(),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Text(

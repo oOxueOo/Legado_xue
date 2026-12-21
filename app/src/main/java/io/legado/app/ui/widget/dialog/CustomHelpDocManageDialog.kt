@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.dialog
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import android.content.ClipData
 import android.content.Intent
@@ -39,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +59,7 @@ import io.legado.app.help.CustomHelpDocGroup
 import io.legado.app.help.CustomHelpDocManager
 import io.legado.app.help.HelpDocManager
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.theme.composeDialogShape
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
 import io.legado.app.utils.toastOnUi
 
@@ -237,14 +238,18 @@ private fun CustomHelpDocManageContent(
         ),
     ) {
         Surface(
-            // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = Modifier.eInkGrayscale()
+            // P5：与 P2 公共弹窗同口径——24dp 圆角 + surfaceContainerHigh
+            modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 620.dp),
-            color = MaterialTheme.colorScheme.surface,
+            shape = composeDialogShape(),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
                     title = {
                         Text(
                             text = selectedGroup?.displayName ?: "自定义分组",
@@ -433,7 +438,7 @@ private fun AddDocDialog(
     onSelectFolder: () -> Unit,
 ) {
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
         title = { Text("添加文件") },
         text = {
@@ -468,7 +473,7 @@ private fun NameInputDialog(
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

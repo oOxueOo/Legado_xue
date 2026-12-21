@@ -35,6 +35,23 @@ fun composePanelShape(): RoundedCornerShape = RoundedCornerShape(composePanelRad
 @Composable
 fun composeActionShape(): RoundedCornerShape = RoundedCornerShape(composeActionRadius())
 
+/** 弹窗外壳形状（24dp，与 XML 弹窗 / Material3 AlertDialog 同源） */
+@Composable
+fun composeDialogShape(): RoundedCornerShape =
+    RoundedCornerShape(rememberUiCornerDp { UiCorner.dialogRadius(this) })
+
+/** 弹出菜单 / 下拉菜单形状（12dp，P3 统一口径） */
+@Composable
+fun composeMenuShape(): RoundedCornerShape =
+    RoundedCornerShape(rememberUiCornerDp { UiCorner.menuRadius(this) })
+
+/** 底部面板形状（顶部 24dp 圆角，底部直角，与弹窗同源） */
+@Composable
+fun composeBottomSheetShape(): RoundedCornerShape {
+    val radius = rememberUiCornerDp { UiCorner.dialogRadius(this) }
+    return RoundedCornerShape(topStart = radius, topEnd = radius)
+}
+
 /**
  * 把 XML 侧的像素圆角换算成 Compose 的 [Dp]。
  *

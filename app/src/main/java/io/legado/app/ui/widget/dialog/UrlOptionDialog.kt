@@ -7,7 +7,9 @@ import android.view.ViewGroup
 import io.legado.app.R
 import io.legado.app.constant.AppConst
 import io.legado.app.databinding.DialogUrlOptionEditBinding
+import io.legado.app.lib.theme.dialogPanelColor
 import io.legado.app.model.analyzeRule.AnalyzeUrl
+import io.legado.app.utils.applyRoundedDialogPanel
 import io.legado.app.utils.GSON
 import io.legado.app.utils.setLayout
 
@@ -26,6 +28,8 @@ class UrlOptionDialog(context: Context, private val success: (String) -> Unit) :
         setContentView(binding.root)
         binding.root.setOnClickListener { dismiss() }
         binding.vwBg.setOnClickListener(null)
+        // P5：统一 24dp 弹窗外壳 + 弹窗面板色
+        binding.vwBg.applyRoundedDialogPanel(context, null, context.dialogPanelColor)
         binding.editMethod.setFilterValues("POST", "GET")
         binding.editCharset.setFilterValues(AppConst.charsets)
         binding.tvOk.setOnClickListener {

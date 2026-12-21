@@ -1,7 +1,9 @@
 package io.legado.app.ui.blockrule
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.theme.composeBottomSheetShape
+import io.legado.app.ui.widget.components.menu.AppExposedDropdownMenu
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -45,7 +47,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -202,7 +203,7 @@ private fun BlockRuleConfigContent(
     // Delete confirm dialog
     deletingRule?.let { rule ->
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { deletingRule = null },
             title = { Text(stringResource(R.string.explore_block_rule_delete_confirm, rule.name.ifBlank { rule.pattern })) },
             confirmButton = {
@@ -273,7 +274,8 @@ private fun BlockRuleConfigContent(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = pageCardContainerColor(),
+        shape = composeBottomSheetShape(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
         // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
         // 导致内容顶 padding → sheet 高度 → Expanded 锚点(fullHeight-sheetHeight) 联动。
@@ -288,7 +290,7 @@ private fun BlockRuleConfigContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .eInkGrayscale()
+
                 .padding(top = statusBarTop)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 32.dp),
@@ -318,8 +320,8 @@ private fun BlockRuleConfigContent(
                     IconButton(onClick = { showMoreMenu = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "更多")
                     }
-                    DropdownMenu(
-                        modifier = Modifier.eInkGrayscale(),
+                    AppDropdownMenu(
+                        modifier = Modifier,
                         expanded = showMoreMenu,
                         onDismissRequest = { showMoreMenu = false },
                     ) {
@@ -494,7 +496,7 @@ private fun BlockRuleConfigContent(
             BlockRuleStore.getMatchedRules(context, allBooks, sourceUrl)
         }
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { showActiveRules = false },
             title = { Text(stringResource(R.string.explore_block_rule_active_rules)) },
             text = {
@@ -789,7 +791,7 @@ private fun BlockRuleEditContent(
     }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -876,7 +878,7 @@ private fun BlockRuleEditContent(
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
                     )
-                    ExposedDropdownMenu(
+                    AppExposedDropdownMenu(
                         expanded = groupExpanded,
                         onDismissRequest = { groupExpanded = false },
                     ) {
@@ -1176,7 +1178,7 @@ private fun BlockRuleGroupManageContent(
     inputDialog?.let { dialog ->
         var inputName by remember { mutableStateOf(dialog.initialName) }
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { inputDialog = null },
             title = { Text(dialog.title) },
             text = {
@@ -1219,7 +1221,7 @@ private fun BlockRuleGroupManageContent(
     }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.explore_block_rule_group_manage)) },
         text = {
@@ -1333,7 +1335,7 @@ private fun BookSourceSelectorDialog(
     }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -1525,7 +1527,7 @@ private fun RssSourceSelectorDialog(
     }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

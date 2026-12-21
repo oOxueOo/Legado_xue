@@ -54,7 +54,6 @@ internal fun BookshelfShelfTreeContent(
     groupId: Long,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
-    immediateScrollToTopTick: Int,
     onScrollBackwardChange: (Boolean) -> Unit,
     onEntryClick: (BookshelfEntry) -> Unit,
     onEntryLongClick: (BookshelfEntry) -> Unit,
@@ -80,7 +79,6 @@ internal fun BookshelfShelfTreeContent(
             },
             bottomPaddingPx = bottomPaddingPx,
             scrollToTopTick = scrollToTopTick,
-            immediateScrollToTopTick = immediateScrollToTopTick,
             onScrollBackwardChange = onScrollBackwardChange,
             onEntryClick = onEntryClick,
             onEntryLongClick = onEntryLongClick,
@@ -95,7 +93,6 @@ internal fun BookshelfShelfTreeContent(
             },
             bottomPaddingPx = bottomPaddingPx,
             scrollToTopTick = scrollToTopTick,
-            immediateScrollToTopTick = immediateScrollToTopTick,
             onScrollBackwardChange = onScrollBackwardChange,
             onEntryClick = onEntryClick,
             onEntryLongClick = onEntryLongClick,
@@ -110,7 +107,6 @@ internal fun BookshelfShelfTreeContent(
             },
             bottomPaddingPx = bottomPaddingPx,
             scrollToTopTick = scrollToTopTick,
-            immediateScrollToTopTick = immediateScrollToTopTick,
             onScrollBackwardChange = onScrollBackwardChange,
             onEntryClick = onEntryClick,
             onEntryLongClick = onEntryLongClick,
@@ -126,7 +122,6 @@ private fun BookshelfListContent(
     listState: LazyListState,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
-    immediateScrollToTopTick: Int,
     onScrollBackwardChange: (Boolean) -> Unit,
     onEntryClick: (BookshelfEntry) -> Unit,
     onEntryLongClick: (BookshelfEntry) -> Unit,
@@ -146,13 +141,9 @@ private fun BookshelfListContent(
     LaunchedEffect(canScrollBack) {
         onScrollBackwardChange(canScrollBack)
     }
-    LaunchedEffect(immediateScrollToTopTick) {
-        if (immediateScrollToTopTick > 0) listState.scrollToItem(0)
-    }
     LaunchedEffect(scrollToTopTick) {
         if (scrollToTopTick > 0) {
-            if (AppConfig.isEInkMode) listState.scrollToItem(0)
-            else listState.animateScrollToItem(0)
+            listState.animateScrollToItem(0)
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
@@ -194,7 +185,6 @@ private fun BookshelfGridContent(
     listState: LazyGridState,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
-    immediateScrollToTopTick: Int,
     onScrollBackwardChange: (Boolean) -> Unit,
     onEntryClick: (BookshelfEntry) -> Unit,
     onEntryLongClick: (BookshelfEntry) -> Unit,
@@ -212,13 +202,9 @@ private fun BookshelfGridContent(
     LaunchedEffect(canScrollBack) {
         onScrollBackwardChange(canScrollBack)
     }
-    LaunchedEffect(immediateScrollToTopTick) {
-        if (immediateScrollToTopTick > 0) listState.scrollToItem(0)
-    }
     LaunchedEffect(scrollToTopTick) {
         if (scrollToTopTick > 0) {
-            if (AppConfig.isEInkMode) listState.scrollToItem(0)
-            else listState.animateScrollToItem(0)
+            listState.animateScrollToItem(0)
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
@@ -339,7 +325,6 @@ private fun BookshelfStaggeredContent(
     gridState: LazyStaggeredGridState,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
-    immediateScrollToTopTick: Int,
     onScrollBackwardChange: (Boolean) -> Unit,
     onEntryClick: (BookshelfEntry) -> Unit,
     onEntryLongClick: (BookshelfEntry) -> Unit,
@@ -354,13 +339,9 @@ private fun BookshelfStaggeredContent(
     LaunchedEffect(canScrollBack) {
         onScrollBackwardChange(canScrollBack)
     }
-    LaunchedEffect(immediateScrollToTopTick) {
-        if (immediateScrollToTopTick > 0) gridState.scrollToItem(0)
-    }
     LaunchedEffect(scrollToTopTick) {
         if (scrollToTopTick > 0) {
-            if (AppConfig.isEInkMode) gridState.scrollToItem(0)
-            else gridState.animateScrollToItem(0)
+            gridState.animateScrollToItem(0)
         }
     }
     Box(modifier = modifier.fillMaxSize()) {

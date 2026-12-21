@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.components.dialog
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,10 +22,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 通用 Compose 弹窗，外观与 Material3 的 AlertDialog 对齐（书架「智能标签管理」原本就是那个外观）：
- * extraLarge 圆角、surfaceContainerHigh 底色、24dp 内边距、headlineSmall 标题、按钮右对齐。
+ * 24dp 圆角、surfaceContainerHigh 底色、24dp 内边距、headlineSmall 标题、按钮右对齐。
  *
  * 窗口用平台默认的对话框宽度（本机实测 320dp / 88.9% 屏宽，居中），面板宽度在 280~560dp 之间自适应；
  * 高度按内容自适应、最高不超过窗口的 [maxHeightFraction]。**不要**改成 usePlatformDefaultWidth = false：
@@ -59,7 +59,7 @@ fun AppAdaptiveDialog(
         AppAdaptiveDialogPanel(
             title = title,
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = modifier.eInkGrayscale(),
+            modifier = modifier,
             description = description,
             minWidth = minWidth,
             maxWidth = maxWidth,
@@ -94,7 +94,7 @@ private fun AppAdaptiveDialogPanel(
                 .sizeIn(minWidth = minWidth, maxWidth = maxWidth)
                 .wrapContentHeight()
                 .heightIn(max = maxHeight * maxHeightFraction),
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = composeDialogShape(),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(modifier = Modifier.padding(24.dp)) {

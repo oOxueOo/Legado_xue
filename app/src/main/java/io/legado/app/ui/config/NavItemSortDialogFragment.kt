@@ -13,6 +13,7 @@ import io.legado.app.databinding.DialogNavItemSortBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.main.NavItemSortAdapter
 import io.legado.app.utils.postEvent
+import io.legado.app.utils.applyTint
 
 /**
  * 导航栏拖拽排序对话框。
@@ -22,6 +23,11 @@ import io.legado.app.utils.postEvent
  * 确认后保存配置并通知 MainActivity 立即刷新。
  */
 class NavItemSortDialogFragment : DialogFragment() {
+
+    override fun onStart() {
+        super.onStart()
+        (dialog as? AlertDialog)?.applyTint()
+    }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val context = requireContext()

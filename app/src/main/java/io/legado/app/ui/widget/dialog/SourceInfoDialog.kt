@@ -38,6 +38,7 @@ import io.legado.app.utils.ConvertUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 源信息弹窗。
@@ -136,8 +137,8 @@ private fun SourceInfoContent(
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 400.dp),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = composeDialogShape(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
             Text(

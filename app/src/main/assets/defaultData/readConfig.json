@@ -1,13 +1,10 @@
 [
   {
-    "bgStr": "#ffc0edc6",
-    "bgStrEInk": "#FFFFFF",
-    "bgStrNight": "#000000",
-    "bgType": 0,
-    "bgTypeEInk": 0,
-    "bgTypeNight": 0,
+    "bgStr": "暖陶暮陶-阅读.jpg",
+    "bgStrNight": "暖陶暮陶-阅读Y.jpg",
+    "bgType": 1,
+    "bgTypeNight": 1,
     "darkStatusIcon": true,
-    "darkStatusIconEInk": true,
     "darkStatusIconNight": false,
     "footerMode": 0,
     "footerPaddingBottom": 10,
@@ -31,9 +28,8 @@
     "showFooterLine": true,
     "showHeaderLine": true,
     "textBold": 0,
-    "textColor": "#ff0b0b0b",
-    "textColorEInk": "#000000",
-    "textColorNight": "#ADADAD",
+    "textColor": "#241E1A",
+    "textColorNight": "#ECE3DB",
     "textSize": 24,
     "tipColor": -10461088,
     "tipFooterLeft": 7,
@@ -45,7 +41,9 @@
     "titleBottomSpacing": 0,
     "titleMode": 0,
     "titleSize": 4,
-    "titleTopSpacing": 0
+    "titleTopSpacing": 0,
+    "textAccentColor": "#8A5A44",
+    "textAccentColorNight": "#D9B5A2"
   },
   {
     "name": "预设1",

@@ -1,10 +1,9 @@
 package io.legado.app.ui.main.rss.compose
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,8 +45,8 @@ internal fun RssSourceGridItem(
                 )
             },
         )
-        DropdownMenu(
-            modifier = Modifier.eInkGrayscale(),
+        AppDropdownMenu(
+            modifier = Modifier,
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
         ) {

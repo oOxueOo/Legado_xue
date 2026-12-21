@@ -1,7 +1,7 @@
 package io.legado.app.ui.book.explore.compose
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -171,8 +170,8 @@ private fun ExploreShowTopBar(
                         contentDescription = stringResource(R.string.more),
                     )
                 }
-                DropdownMenu(
-                    modifier = Modifier.eInkGrayscale(),
+                AppDropdownMenu(
+                    modifier = Modifier,
                     expanded = showOverflowMenu,
                     onDismissRequest = { showOverflowMenu = false },
                 ) {

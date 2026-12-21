@@ -547,10 +547,6 @@
     <string name="switch_display_style">Switch display styles</string>
     <string name="import_per">Import local books requires storage permission</string>
     <string name="night_theme">Night Theme</string>
-    <string name="eink_theme">E-Ink</string>
-    <string name="eink_theme_desc">Optimization for E-ink devices</string>
-    <string name="enable_eink_render">Enable E-Ink rendering</string>
-    <string name="enable_eink_render_summary">Apply the E-Ink display style in both day and night mode. The UI and images turn grayscale, which costs extra rendering performance while scrolling</string>
     <string name="get_storage_per">requires storage permission</string>
     <string name="double_click_exit">Tap again to exit the program</string>
     <string name="import_book_per">Import local books requires storage permission</string>
@@ -602,9 +598,6 @@
     <string name="source_tab_info">Information</string>
     <string name="source_tab_toc">Chapters</string>
     <string name="source_tab_content">Content</string>
-
-    <string name="e_ink_mode">E-Ink mode</string>
-    <string name="e_ink_mode_detail">Remove animations and optimize the experience of using E-paper books</string>
     <string name="web_menu">Web service</string>
     <string name="web_port_title">Web port</string>
     <string name="web_port_summary">Current port %s</string>

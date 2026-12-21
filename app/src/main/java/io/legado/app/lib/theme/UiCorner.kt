@@ -28,6 +28,16 @@ object UiCorner {
         return context.resources.getDimension(R.dimen.ui_action_radius)
     }
 
+    /** 获取弹窗外壳圆角值（24dp，P2 统一口径） */
+    fun dialogRadius(context: Context): Float {
+        return context.resources.getDimension(R.dimen.ui_dialog_radius)
+    }
+
+    /** 获取菜单浮层圆角值（12dp，P3 统一口径） */
+    fun menuRadius(context: Context): Float {
+        return context.resources.getDimension(R.dimen.ui_menu_radius)
+    }
+
     /** 生成纯色圆角矩形 Drawable */
     fun rounded(color: Int, radius: Float): GradientDrawable {
         return GradientDrawable().apply {

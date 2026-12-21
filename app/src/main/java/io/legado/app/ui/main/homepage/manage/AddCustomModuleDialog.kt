@@ -13,8 +13,8 @@
  */
 package io.legado.app.ui.main.homepage.manage
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppExposedDropdownMenu
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,7 +92,7 @@ fun AddCustomModuleDialog(
     }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
         title = {
             // 根据模式显示不同标题
@@ -145,7 +145,7 @@ fun AddCustomModuleDialog(
                             .menuAnchor()
                             .fillMaxWidth(),
                     )
-                    ExposedDropdownMenu(
+                    AppExposedDropdownMenu(
                         expanded = typeMenuExpanded,
                         onDismissRequest = { typeMenuExpanded = false },
                     ) {

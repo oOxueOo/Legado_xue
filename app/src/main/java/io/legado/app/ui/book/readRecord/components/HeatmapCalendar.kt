@@ -1,7 +1,7 @@
 package io.legado.app.ui.book.readRecord.components
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.theme.composeBottomSheetShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -600,7 +600,8 @@ fun HeatmapCalendarBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        shape = composeBottomSheetShape(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
         // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
         // 导致内容顶 padding → 内容高度(fillMaxHeight) → Expanded 锚点 联动，滚动时整个弹窗抖动；
@@ -614,7 +615,7 @@ fun HeatmapCalendarBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .eInkGrayscale()
+
                 .padding(top = statusBarTop)
                 .fillMaxHeight(0.88f)
                 .verticalScroll(rememberScrollState())

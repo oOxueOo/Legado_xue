@@ -1,7 +1,7 @@
 package io.legado.app.ui.main.explore.compose
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -124,8 +123,8 @@ internal fun ExploreSourceRow(
                     modifier = Modifier.size(AppDimens.exploreTitleIconSize),
                 )
             }
-            DropdownMenu(
-                modifier = Modifier.eInkGrayscale(),
+            AppDropdownMenu(
+                modifier = Modifier,
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
             ) {

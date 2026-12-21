@@ -1,7 +1,7 @@
 package io.legado.app.ui.book.read.config
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -35,6 +35,7 @@ import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
 import io.legado.app.utils.GSON
 import io.legado.app.utils.StringUtils
 import io.legado.app.utils.applyNavigationBarPadding
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.applyStatusBarPadding
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.fromJsonObject
@@ -287,6 +288,7 @@ class ReadAloudActivity : BaseActivity<ActivityReadAloudBinding>(imageBg = false
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .applyTint()
     }
 
     private fun showTimerDialog() {
@@ -342,6 +344,7 @@ class ReadAloudActivity : BaseActivity<ActivityReadAloudBinding>(imageBg = false
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .applyTint()
     }
     
     private fun validateAndSetChapterTimer(inputText: String, remainingChapters: Int) {

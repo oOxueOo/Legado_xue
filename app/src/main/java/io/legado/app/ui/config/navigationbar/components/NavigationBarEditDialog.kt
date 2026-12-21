@@ -1,11 +1,11 @@
 package io.legado.app.ui.config.navigationbar.components
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import io.legado.app.R
 import io.legado.app.help.config.NavigationBarConfig
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.ui.widget.components.dialog.AppRadioChoiceDialog
 import io.legado.app.ui.config.widget.ConfigDialogRow
 import io.legado.app.ui.config.widget.ConfigEditDialogFrame
@@ -358,10 +357,10 @@ private fun NavBarIconButton(
                 modifier = Modifier.size(AppDimens.panelRowIconSize),
             )
         }
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.select_image)) },

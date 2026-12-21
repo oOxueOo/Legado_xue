@@ -48,9 +48,7 @@ class HighlightPresetRuleDialog @JvmOverloads constructor(
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, 0.85f)
         dialog?.window?.setGravity(Gravity.BOTTOM)
         dialog?.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        if (!AppConfig.isEInkMode) {
-            view?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        }
+        view?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {

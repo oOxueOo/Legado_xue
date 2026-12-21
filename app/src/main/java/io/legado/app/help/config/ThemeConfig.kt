@@ -18,7 +18,6 @@ import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.constant.Theme
 import io.legado.app.help.DefaultData
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.lib.theme.ThemeStateStore
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.ThemeTransition
@@ -64,8 +63,14 @@ object ThemeConfig {
     private val ioSerialDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     val configList: ArrayList<Config> by lazy {
-        val cList = getConfigs() ?: DefaultData.themeConfigs
-        ArrayList(cList)
+        val cList = ArrayList(getConfigs() ?: DefaultData.themeConfigs)
+        // P1.5：老用户已有本地主题列表时，也把新的内置「暖陶 / 暮陶」补到列表顶部
+        val missingPresets = DefaultData.themeConfigs.filter { preset ->
+            preset.themeName in setOf("暖陶", "暮陶") &&
+                cList.none { it.themeName == preset.themeName }
+        }
+        missingPresets.forEachIndexed { index, preset -> cList.add(index, preset) }
+        cList
     }
 
     private var needClearImg = true
@@ -140,11 +145,7 @@ object ThemeConfig {
     }
 
     /**
-     * 当前基础主题（日/夜）。
-     *
-     * 墨水屏渲染不再是独立主题：它只覆盖色板与交互（见 [AppConfig.isEInkMode]），
-     * 日/夜的 XML 主题与 `values-night` 资源限定符仍由这里决定，
-     * 因此墨水屏渲染在夜间同样走暗色资源，而不是永远当作白天。
+     * 当前基础主题（日/夜），由 [AppConfig.isNightTheme] 决定。
      */
     fun getTheme() = if (AppConfig.isNightTheme) Theme.Dark else Theme.Light
 
@@ -232,7 +233,7 @@ object ThemeConfig {
             }
         }
         if (path.endsWith(".9.png")) {
-            return BitmapUtils.decodeNinePatchDrawable(path)?.withEInkFilter()
+            return BitmapUtils.decodeNinePatchDrawable(path)
         }
         val bgImgBlu = when (themeMode) {
             Theme.Light -> context.getPrefInt(PreferKey.bgImageBlurring, 0)
@@ -245,23 +246,11 @@ object ThemeConfig {
         val bgImage = BitmapUtils
             .decodeBitmap(path, safeWidth, safeHeight)
         if (bgImgBlu == 0) {
-            return bgImage?.toDrawable(context.resources)?.withEInkFilter()
+            return bgImage?.toDrawable(context.resources)
         }
-        return bgImage?.stackBlur(bgImgBlu)?.toDrawable(context.resources)?.withEInkFilter()
+        return bgImage?.stackBlur(bgImgBlu)?.toDrawable(context.resources)
     }
 
-    /**
-     * 墨水屏渲染下的背景图滤镜（不开启时返回原 Drawable，并清掉可能残留的旧滤镜）。
-     *
-     * 滤镜挂在 Drawable 实例上而不是把位图重画一遍：`BitmapDrawable.setColorFilter` 存的是
-     * state 里的 Paint，`constantState?.newDrawable()?.mutate()` 会连着 Paint 一起复制，
-     * 所以 [getCachedBgImage] 取出的副本、以及主界面 content_container 的玻璃采样副本都带着滤镜，
-     * 每帧不需要再加一次离屏合成。签名里带了墨水屏开关（见 [getBackgroundSignature]），
-     * 缓存不会在开关两态之间混用。
-     */
-    private fun Drawable.withEInkFilter(): Drawable = apply {
-        colorFilter = EInkRender.androidFilterOrNull()
-    }
 
     // ==================== 背景图进程级缓存（消除重建时的纯色闪烁） ====================
 
@@ -274,7 +263,7 @@ object ThemeConfig {
 
     /**
      * 计算当前主题背景的签名，取图逻辑与 [getBgImage] 保持一致。
-     * 纳入主题模式（日/夜）、背景路径、文件最后修改时间与大小、模糊强度与**墨水屏渲染开关**，
+     * 纳入主题模式（日/夜）、背景路径、文件最后修改时间与大小、模糊强度，
      * 任一变化都会使签名不同而触发重新解码。
      * 未配置背景图、或配置的图片文件不存在时返回 null（此时应显示纯色底，
      * 不得使用占位图）。
@@ -288,7 +277,7 @@ object ThemeConfig {
             0,
         )
         val file = File(path)
-        return "bg:$prefKey:${file.absolutePath}:${file.lastModified()}:${file.length()}:$blurring:${AppConfig.isEInkMode}"
+        return "bg:$prefKey:${file.absolutePath}:${file.lastModified()}:${file.length()}:$blurring"
     }
 
     /**
@@ -773,27 +762,110 @@ object ThemeConfig {
         addConfig(config)
     }
 
+    /** 首次安装时把内置暖陶/暮陶素材复制到应用目录后写入偏好（只执行一次，不覆盖已有用户数据） */
+    private const val DEFAULT_THEME_SEEDED_KEY = "defaultThemeNuantaoSeeded"
+
+    private fun copyBuiltinThemeAsset(
+        context: Context,
+        assetPath: String,
+        dirName: String,
+        fileName: String,
+    ): String? {
+        return runCatching {
+            val dir = context.externalFiles.getFile(dirName).apply { mkdirs() }
+            val target = File(dir, fileName)
+            if (!target.isFile || target.length() == 0L) {
+                context.assets.open(assetPath).use { input ->
+                    FileOutputStream(target).use { output -> input.copyTo(output) }
+                }
+            }
+            target.absolutePath
+        }.onFailure { it.printOnDebug() }.getOrNull()
+    }
+
+    private fun seedDefaultThemeIfNeeded(context: Context) {
+        val prefs = context.defaultSharedPreferences
+        if (prefs.getBoolean(DEFAULT_THEME_SEEDED_KEY, false)) return
+        val isFreshInstall = !prefs.contains(PreferKey.dThemeName) &&
+            !prefs.contains(PreferKey.dNThemeName) &&
+            !prefs.contains(PreferKey.cPrimary) &&
+            !prefs.contains(PreferKey.bgImage) &&
+            !prefs.contains(PreferKey.bgImageN)
+        val isLegacyDefault =
+            prefs.getInt(PreferKey.cPrimary, 0) == 0xFFF5F5F5.toInt() &&
+                prefs.getInt(PreferKey.cAccent, 0) == 0xFFF44336.toInt() &&
+                prefs.getInt(PreferKey.cNPrimary, 0) == 0xFF000000.toInt() &&
+                prefs.getInt(PreferKey.cNAccent, 0) == 0xFFFFFFFF.toInt()
+        if (!isFreshInstall && !isLegacyDefault) {
+            prefs.edit { putBoolean(DEFAULT_THEME_SEEDED_KEY, true) }
+            return
+        }
+        val dayHome = copyBuiltinThemeAsset(
+            context, "defaultTheme/nuantao/day_home.jpg", PreferKey.bgImage, "nuantao_home_day.jpg"
+        )
+        val nightHome = copyBuiltinThemeAsset(
+            context, "defaultTheme/nuantao/night_home.jpg", PreferKey.bgImageN, "nuantao_home_night.jpg"
+        )
+        val dayCover = copyBuiltinThemeAsset(
+            context, "defaultTheme/nuantao/day_cover.jpg", "covers", "nuantao_cover_day.jpg"
+        )
+        val nightCover = copyBuiltinThemeAsset(
+            context, "defaultTheme/nuantao/night_cover.jpg", "covers", "nuantao_cover_night.jpg"
+        )
+        val daySplash = copyBuiltinThemeAsset(
+            context, "defaultTheme/nuantao/day_splash.jpg", "covers", "nuantao_splash_day.jpg"
+        )
+        val nightSplash = copyBuiltinThemeAsset(
+            context, "defaultTheme/nuantao/night_splash.jpg", "covers", "nuantao_splash_night.jpg"
+        )
+        prefs.edit {
+            putString(PreferKey.dThemeName, "暖陶")
+            putInt(PreferKey.cPrimary, context.getCompatColor(R.color.default_primary))
+            putInt(PreferKey.cAccent, context.getCompatColor(R.color.default_accent))
+            putInt(PreferKey.cBackground, context.getCompatColor(R.color.default_background))
+            putInt(PreferKey.cBBackground, context.getCompatColor(R.color.default_bottom_background))
+            putString(PreferKey.dNThemeName, "暮陶")
+            putInt(PreferKey.cNPrimary, context.getCompatColor(R.color.default_night_primary))
+            putInt(PreferKey.cNAccent, context.getCompatColor(R.color.default_night_accent))
+            putInt(PreferKey.cNBackground, context.getCompatColor(R.color.default_night_background))
+            putInt(PreferKey.cNBBackground, context.getCompatColor(R.color.default_night_bottom_background))
+            if (isFreshInstall) {
+                putBoolean(PreferKey.tNavBar, false)
+                putBoolean(PreferKey.tNavBarN, false)
+            }
+            if (isFreshInstall || !prefs.contains(PreferKey.bgImage)) {
+                dayHome?.let { putString(PreferKey.bgImage, it) }
+            }
+            if (isFreshInstall || !prefs.contains(PreferKey.bgImageN)) {
+                nightHome?.let { putString(PreferKey.bgImageN, it) }
+            }
+            if (isFreshInstall || !prefs.contains(PreferKey.defaultCover)) {
+                dayCover?.let { putString(PreferKey.defaultCover, it) }
+            }
+            if (isFreshInstall || !prefs.contains(PreferKey.defaultCoverDark)) {
+                nightCover?.let { putString(PreferKey.defaultCoverDark, it) }
+            }
+            if ((isFreshInstall || !prefs.contains(PreferKey.welcomeImage)) &&
+                daySplash != null && nightSplash != null
+            ) {
+                putString(PreferKey.welcomeImage, daySplash)
+                putString(PreferKey.welcomeImageDark, nightSplash)
+                putBoolean(PreferKey.customWelcome, true)
+                putBoolean(PreferKey.welcomeShowText, false)
+                putBoolean(PreferKey.welcomeShowTextDark, false)
+                putBoolean(PreferKey.welcomeShowIcon, false)
+                putBoolean(PreferKey.welcomeShowIconDark, false)
+            }
+            putBoolean(DEFAULT_THEME_SEEDED_KEY, true)
+        }
+    }
+
     /**
      * 更新主题
      */
     fun applyTheme(context: Context) = with(context) {
+        seedDefaultThemeIfNeeded(context)
         when {
-            AppConfig.isEInkMode -> {
-                // 墨水屏渲染：与日夜模式解耦，日间"纸白 + 墨黑"、夜间"墨黑底 + 浅灰字"，
-                // 对应主流墨水屏设备在自然光与前光（夜间）下的观感；纯色平面、无透明底栏，
-                // 不引入任何彩色。primary 取纸色（供 XML 主题按明度判定日/暗），accent 即"墨水"色。
-                val night = AppConfig.isNightTheme
-                val paper = if (night) 0xFF000000.toInt() else Color.WHITE
-                val ink = if (night) 0xFFC8C8C8.toInt() else Color.BLACK
-                ThemeStore.editTheme(this)
-                    .primaryColor(paper)
-                    .accentColor(ink)
-                    .backgroundColor(paper)
-                    .bottomBackground(paper)
-                    .transparentNavBar(false)
-                    .apply()
-            }
-
             AppConfig.isNightTheme -> {
                 val primary =
                     getPrefInt(PreferKey.cNPrimary, getCompatColor(R.color.default_night_primary))

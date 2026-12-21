@@ -178,7 +178,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             binding.llRetry.isGone = true
             ReadManga.loadOrUpContent()
         }
-        binding.pbLoading.isVisible = !AppConfig.isEInkMode
+        binding.pbLoading.isVisible = true
         mAdapter.addFooterView {
             ViewLoadMoreBinding.bind(loadMoreView)
         }

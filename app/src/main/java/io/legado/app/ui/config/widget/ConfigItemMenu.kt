@@ -1,12 +1,12 @@
 package io.legado.app.ui.config.widget
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import io.legado.app.R
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.composePanelShape
 
@@ -104,10 +103,10 @@ fun ConfigActionIconMenu(
     IconButton(onClick = { expanded = true }, modifier = modifier) {
         Icon(imageVector = icon, contentDescription = contentDescription)
     }
-    DropdownMenu(
+    AppDropdownMenu(
         expanded = expanded,
         onDismissRequest = { expanded = false },
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
     ) {
         items.forEach { item ->
             DropdownMenuItem(
@@ -146,11 +145,11 @@ fun RowScope.ConfigItemMoreButton(
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
-    DropdownMenu(
+    AppDropdownMenu(
         expanded = expanded,
         onDismissRequest = { expanded = false },
         // 下拉菜单是独立窗口，页面那层灰阶罩不到，这里再贴一次
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
     ) {
         items.forEach { item ->
             DropdownMenuItem(

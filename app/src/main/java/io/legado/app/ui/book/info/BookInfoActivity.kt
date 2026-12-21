@@ -47,7 +47,6 @@ import io.legado.app.help.WebCacheManager
 import io.legado.app.help.book.ShelfCoverStore
 import io.legado.app.help.book.addType
 import io.legado.app.help.book.getRemoteUrl
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isLocal
@@ -888,9 +887,6 @@ class BookInfoActivity :
     }
 
     private fun showCover(book: Book) {
-        // 墨水屏渲染：整屏封面底图照常加载（此前在墨水屏下直接不加载，详情页看起来是空的），
-        // 由 ImageView 的 colorFilter 转灰阶
-        binding.bgBook.colorFilter = EInkRender.androidFilterOrNull()
         binding.ivCover.load(book, false) {
             BookCover.loadBlur(this, BookCover.getDisplayCover(book), false, book.origin)
                 .into(binding.bgBook)

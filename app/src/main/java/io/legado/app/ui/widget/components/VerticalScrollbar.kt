@@ -343,11 +343,9 @@ private fun ScrollbarHandle(
     val currentOnScrollFractionChange by rememberUpdatedState(onScrollFractionChange)
     val density = LocalDensity.current
     val isDark = AppConfig.isNightTheme
-    val isEInk = AppConfig.isEInkMode
     val primary = MaterialTheme.colorScheme.primary
-    // 底色对齐参考实现的取色口径：浅色主题用白、深色主题用比背景更亮的容器色
-    // （本仓库深色主题的 surfaceContainer* 是往黑调、比书架卡片还暗，拖柄会糊在卡片里，
-    // 所以这里取 surfaceVariant 这档"往上调"的容器色），再掺一点主色避免死灰
+    // 底色对齐参考实现的取色口径：浅色主题用白、深色主题用比背景更亮的 surfaceVariant 容器色，
+    // 再掺一点主色避免死灰
     val baseColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color.White
     val containerColor = Color(
         ColorUtils.blendColors(
@@ -356,18 +354,10 @@ private fun ScrollbarHandle(
             if (isDark) AppDimens.SCROLLBAR_HANDLE_BLEND_DARK else AppDimens.SCROLLBAR_HANDLE_BLEND_LIGHT
         )
     ).copy(
-        alpha = when {
-            isEInk -> 1f
-            isDark -> AppDimens.SCROLLBAR_HANDLE_ALPHA_DARK
-            else -> AppDimens.SCROLLBAR_HANDLE_ALPHA_LIGHT
-        }
+        alpha = if (isDark) AppDimens.SCROLLBAR_HANDLE_ALPHA_DARK else AppDimens.SCROLLBAR_HANDLE_ALPHA_LIGHT
     )
     val borderColor = primary.copy(
-        alpha = if (isEInk) {
-            AppDimens.SCROLLBAR_HANDLE_BORDER_ALPHA_EINK
-        } else {
-            AppDimens.SCROLLBAR_HANDLE_BORDER_ALPHA
-        }
+        alpha = AppDimens.SCROLLBAR_HANDLE_BORDER_ALPHA
     )
     val shadowColor = Color.Black.copy(
         alpha = if (isDark) {
@@ -433,11 +423,7 @@ private fun ScrollbarHandle(
                     .height(AppDimens.scrollbarHandleHeight)
                     .graphicsLayer { this.alpha = alpha }
                     .shadow(
-                        elevation = if (isEInk) {
-                            AppDimens.scrollbarHandleShadowElevationEInk
-                        } else {
-                            AppDimens.scrollbarHandleShadowElevation
-                        },
+                        elevation = AppDimens.scrollbarHandleShadowElevation,
                         shape = handleShape,
                         clip = false,
                         ambientColor = shadowColor,

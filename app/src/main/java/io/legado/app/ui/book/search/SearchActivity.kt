@@ -37,7 +37,6 @@ import io.legado.app.domain.model.BookShelfState
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.Selector
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
@@ -184,7 +183,7 @@ class SearchActivity :
                     R.id.menu_group_1,
                     Menu.NONE,
                     Menu.NONE,
-                    getString(R.string.custom_source_scope, searchScopeNames.size).eInkGrayscale(),
+                    getString(R.string.custom_source_scope, searchScopeNames.size),
                 ).apply {
                     isChecked = true
                 }
@@ -206,11 +205,11 @@ class SearchActivity :
             // 菜单只显示已启用分组
             groups?.forEach {
                 if (searchScopeNames.contains(it)) {
-                    menu.add(R.id.menu_group_1, Menu.NONE, Menu.NONE, it.eInkGrayscale()).apply {
+                    menu.add(R.id.menu_group_1, Menu.NONE, Menu.NONE, it).apply {
                         isChecked = true
                     }
                 } else {
-                    menu.add(R.id.menu_group_2, Menu.NONE, Menu.NONE, it.eInkGrayscale())
+                    menu.add(R.id.menu_group_2, Menu.NONE, Menu.NONE, it)
                 }
             }
             if (!hasChecked) {

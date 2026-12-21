@@ -21,12 +21,14 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.lib.prefs.fragment.PreferenceFragment
 import io.legado.app.lib.theme.bottomBackground
+import io.legado.app.lib.theme.dialogPanelColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.read.TextMenuConfigDialog
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.ui.widget.number.NumberPickerDialog
+import io.legado.app.utils.applyBottomSheetPanel
 import io.legado.app.utils.canvasrecorder.CanvasRecorderFactory
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.postEvent
@@ -64,6 +66,7 @@ class MoreConfigDialog : BasePrefDialogFragment() {
             val height = (size.y * 0.6).toInt()
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, height)
         }
+        view?.applyBottomSheetPanel(requireContext(), dialog?.window, requireContext().dialogPanelColor)
     }
 
     override fun onCreateView(

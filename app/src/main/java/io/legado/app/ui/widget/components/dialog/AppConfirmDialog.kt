@@ -1,7 +1,6 @@
 package io.legado.app.ui.widget.components.dialog
 
 import androidx.compose.ui.Modifier
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -9,9 +8,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import io.legado.app.R
+import io.legado.app.ui.theme.composeDialogShape
 // 确认弹窗
 @Composable
 fun AppConfirmDialog(
@@ -22,14 +21,14 @@ fun AppConfirmDialog(
     onDismissRequest: () -> Unit,
     destructive: Boolean = false,
     dismissText: String = stringResource(R.string.cancel),
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
         // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         containerColor = containerColor,
-        shape = RectangleShape,
+        shape = composeDialogShape(),
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         title = { Text(title) },

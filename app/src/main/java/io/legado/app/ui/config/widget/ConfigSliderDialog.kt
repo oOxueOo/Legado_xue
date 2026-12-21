@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import io.legado.app.R
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.ui.theme.AppDimens
 
 /**
@@ -46,7 +45,7 @@ fun ConfigSliderDialog(
         mutableIntStateOf(value.coerceIn(range.first, range.last))
     }
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismissRequest,
         title = { Text(title) },
         text = {

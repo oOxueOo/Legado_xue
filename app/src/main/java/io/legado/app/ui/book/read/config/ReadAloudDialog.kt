@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.read.config
 
 import android.annotation.SuppressLint
+import androidx.appcompat.app.AlertDialog
 import android.content.DialogInterface
 import android.os.Bundle
 import android.view.Gravity
@@ -314,7 +315,7 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud),
             setPadding(40, 20, 40, 20)
         }
         
-        android.app.AlertDialog.Builder(requireContext())
+        AlertDialog.Builder(requireContext())
             .setTitle(R.string.set_timer_by_chapter)
             .setMessage("当前章节: ${currentChapterIndex + 1}/$totalChapters\n剩余: $remainingChapters 章")
             .setView(inputEdit)
@@ -323,6 +324,7 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud),
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .applyTint()
     }
     
     private fun validateAndSetChapterTimer(inputText: String, remainingChapters: Int) {

@@ -14,12 +14,11 @@ import io.legado.app.utils.canvasrecorder.recordIfNeeded
 /**
  * 自动翻页
  */
-class AutoPager(private val readView: ReadView) : Runnable {
+class AutoPager(private val readView: ReadView) {
     private var progress = 0
     var isRunning = false
         private set
     private var isPausing = false
-    private var isEInkMode = false
     private var scrollOffsetRemain = 0.0
     private var scrollOffset = 0
     private var lastTimeMillis = 0L
@@ -29,15 +28,10 @@ class AutoPager(private val readView: ReadView) : Runnable {
 
     fun start() {
         isRunning = true
-        isEInkMode = AppConfig.isEInkMode
         readView.curPage.upSelectAble(false)
-        if (isEInkMode) {
-            readView.postDelayed(this, ReadBookConfig.autoReadSpeed * 1000L)
-        } else {
-            paint.color = ThemeStore.accentColor
-            lastTimeMillis = SystemClock.uptimeMillis()
-            readView.invalidate()
-        }
+        paint.color = ThemeStore.accentColor
+        lastTimeMillis = SystemClock.uptimeMillis()
+        readView.invalidate()
     }
 
     fun stop() {
@@ -46,8 +40,6 @@ class AutoPager(private val readView: ReadView) : Runnable {
         }
         isRunning = false
         isPausing = false
-        isEInkMode = false
-        readView.removeCallbacks(this)
         readView.curPage.upSelectAble(AppConfig.textSelectAble)
         readView.invalidate()
         reset()
@@ -59,7 +51,6 @@ class AutoPager(private val readView: ReadView) : Runnable {
             return
         }
         isPausing = true
-        readView.removeCallbacks(this)
     }
 
     fun resume() {
@@ -67,24 +58,15 @@ class AutoPager(private val readView: ReadView) : Runnable {
             return
         }
         isPausing = false
-        if (isEInkMode) {
-            readView.postDelayed(this, ReadBookConfig.autoReadSpeed * 1000L)
-        } else {
-            lastTimeMillis = SystemClock.uptimeMillis()
-            readView.invalidate()
-        }
+        lastTimeMillis = SystemClock.uptimeMillis()
+        readView.invalidate()
     }
 
     fun reset() {
-        if (isEInkMode) {
-            readView.removeCallbacks(this)
-            readView.postDelayed(this, ReadBookConfig.autoReadSpeed * 1000L)
-        } else {
-            progress = 0
-            scrollOffsetRemain = 0.0
-            scrollOffset = 0
-            canvasRecorder.invalidate()
-        }
+        progress = 0
+        scrollOffsetRemain = 0.0
+        scrollOffset = 0
+        canvasRecorder.invalidate()
     }
 
     fun upRecorder() {
@@ -93,7 +75,7 @@ class AutoPager(private val readView: ReadView) : Runnable {
     }
 
     fun onDraw(canvas: Canvas) {
-        if (!isRunning || isEInkMode) {
+        if (!isRunning) {
             return
         }
 
@@ -124,7 +106,7 @@ class AutoPager(private val readView: ReadView) : Runnable {
     }
 
     fun computeOffset() {
-        if (!isRunning || isPausing || isEInkMode) {
+        if (!isRunning || isPausing) {
             return
         }
 
@@ -149,18 +131,6 @@ class AutoPager(private val readView: ReadView) : Runnable {
                     reset()
                 }
             }
-        }
-    }
-
-    override fun run() {
-        if (!isRunning || isPausing) {
-            return
-        }
-
-        if (!readView.fillPage(PageDirection.NEXT)) {
-            stop()
-        } else {
-            readView.postDelayed(this, ReadBookConfig.autoReadSpeed * 1000L)
         }
     }
 

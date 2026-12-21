@@ -5,6 +5,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -18,6 +19,7 @@ import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.code.CodeEditLauncher
 import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.utils.applyNavigationBarPadding
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
@@ -279,7 +281,7 @@ class TtsDebugActivity : VMBaseActivity<ActivityTtsDebugBinding, TtsDebugModel>(
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
         }
 
-        android.app.AlertDialog.Builder(this)
+        AlertDialog.Builder(this)
             .setTitle(title)
             .setView(inputView)
             .setPositiveButton("确定") { _, _ ->
@@ -287,6 +289,7 @@ class TtsDebugActivity : VMBaseActivity<ActivityTtsDebugBinding, TtsDebugModel>(
             }
             .setNegativeButton("取消", null)
             .show()
+            .applyTint()
     }
 
 }

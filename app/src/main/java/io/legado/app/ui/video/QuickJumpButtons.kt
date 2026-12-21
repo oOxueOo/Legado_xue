@@ -1,5 +1,6 @@
 package io.legado.app.ui.video
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.R
+import io.legado.app.ui.theme.composePanelShape
 
 /**
  * 快捷跳转按钮组件
@@ -43,11 +45,16 @@ fun QuickJumpButtons(
 ) {
     if (!enabled) return
 
+    // P5：与全局面板统一为圆角卡片 + 1dp outlineVariant 描边，不再使用直角半透明色带
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 12.dp)
             .height(60.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        shape = composePanelShape(),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        tonalElevation = 0.dp
     ) {
         Row(
             modifier = Modifier

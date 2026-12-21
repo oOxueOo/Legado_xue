@@ -22,9 +22,11 @@ import io.legado.app.lib.prefs.NameListPreference
 import io.legado.app.lib.prefs.SwitchPreference
 import io.legado.app.lib.prefs.fragment.PreferenceFragment
 import io.legado.app.lib.theme.bottomBackground
+import io.legado.app.lib.theme.dialogPanelColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.utils.GSON
+import io.legado.app.utils.applyBottomSheetPanel
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.postEvent
@@ -47,6 +49,7 @@ class MangaQuickSettingDialog : BasePrefDialogFragment() {
             windowManager.defaultDisplay.getSize(size)
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (size.y * 0.55).toInt())
         }
+        view?.applyBottomSheetPanel(requireContext(), dialog?.window, requireContext().dialogPanelColor)
     }
 
     override fun onCreateView(

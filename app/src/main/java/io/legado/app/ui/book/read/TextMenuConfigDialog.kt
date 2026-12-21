@@ -1,6 +1,5 @@
 package io.legado.app.ui.book.read
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import android.content.Context
 import android.content.Intent
@@ -39,6 +38,7 @@ import io.legado.app.ui.widget.components.dialog.BaseComposeDialogFragment
 import io.legado.app.utils.toastOnUi
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 文本菜单项配置对话框 - Compose实现
@@ -129,8 +129,7 @@ fun TextMenuConfigDialogContent(
             ),
         ) {
             Surface(
-                // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-                modifier = Modifier.eInkGrayscale()
+                modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight(),
                 shape = MaterialTheme.shapes.large,
@@ -332,9 +331,9 @@ fun EditMenuTitleDialog(
     var value by remember(title) { mutableStateOf(title) }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = composeDialogShape(),
         title = {
             Text(text = stringResource(R.string.text_menu_edit_title))
         },
@@ -420,8 +419,7 @@ fun ProcessTextConfigContent(
         ),
     ) {
         Surface(
-            // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = Modifier.eInkGrayscale()
+            modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight(),
             shape = MaterialTheme.shapes.large,

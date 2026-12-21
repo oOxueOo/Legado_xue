@@ -98,7 +98,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     private var bottomPaddingPx by mutableIntStateOf(0)
     private var canScrollBackward by mutableStateOf(false)
     private var scrollToTopTick by mutableIntStateOf(0)
-    private var immediateScrollToTopTick by mutableIntStateOf(0)
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         arguments?.let {
@@ -137,7 +136,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
                     groupId = groupId,
                     bottomPaddingPx = bottomPaddingPx,
                     scrollToTopTick = scrollToTopTick,
-                    immediateScrollToTopTick = immediateScrollToTopTick,
                     onScrollBackwardChange = { canScrollBackward = it },
                     onBookClick = ::onBookClick,
                     onBookLongClick = ::onBookLongClick,
@@ -256,11 +254,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     fun getBooks(): List<Book> = shelfDisplays.map { it.toMinimalBook() }
 
     fun gotoTop() {
-        if (AppConfig.isEInkMode) {
-            immediateScrollToTopTick++
-        } else {
-            scrollToTopTick++
-        }
+        scrollToTopTick++
     }
 
     fun getBooksCount(): Int = shelfItems.size

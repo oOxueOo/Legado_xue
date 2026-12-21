@@ -110,7 +110,6 @@ class BookshelfFragment2() :
     private var bottomPaddingPx by mutableIntStateOf(0)
     private var canScrollBackward by mutableStateOf(false)
     private var scrollToTopTick by mutableIntStateOf(0)
-    private var immediateScrollToTopTick by mutableIntStateOf(0)
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         setSupportToolbar(binding.titleBar.toolbar)
@@ -149,7 +148,6 @@ class BookshelfFragment2() :
                     groupId = groupId,
                     bottomPaddingPx = bottomPaddingPx,
                     scrollToTopTick = scrollToTopTick,
-                    immediateScrollToTopTick = immediateScrollToTopTick,
                     onScrollBackwardChange = { canScrollBackward = it },
                     onEntryClick = ::onEntryClick,
                     onEntryLongClick = ::onEntryLongClick,
@@ -308,11 +306,7 @@ class BookshelfFragment2() :
     override fun onQueryTextChange(newText: String?): Boolean = false
 
     override fun gotoTop() {
-        if (AppConfig.isEInkMode) {
-            immediateScrollToTopTick++
-        } else {
-            scrollToTopTick++
-        }
+        scrollToTopTick++
     }
 
     private fun onEntryClick(entry: BookshelfEntry) {

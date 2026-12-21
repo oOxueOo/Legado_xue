@@ -37,7 +37,6 @@ import io.legado.app.help.ConcurrentRateLimiter
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.model.CacheBook
 import io.legado.app.service.ExportBookService
@@ -199,7 +198,7 @@ class CacheActivity :
                     R.id.menu_group,
                     bookGroup.order,
                     Menu.NONE,
-                    bookGroup.groupName.eInkGrayscale(),
+                    bookGroup.groupName,
                 )
             }
         }

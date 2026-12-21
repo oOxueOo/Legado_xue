@@ -1,7 +1,6 @@
 package io.legado.app.ui.config
 
 import androidx.compose.ui.Modifier
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +14,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import io.legado.app.R
 import io.legado.app.help.storage.ValidationResult
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 备份文件验证详情弹窗。
@@ -50,10 +50,10 @@ fun ValidationErrorDetailDialog(
     }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = composeDialogShape(),
         title = {
             Text(text = result.fileName)
         },

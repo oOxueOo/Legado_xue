@@ -109,9 +109,7 @@ class HighlightRuleConfigDialog : BaseDialogFragment(R.layout.dialog_highlight_r
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, 0.85f)
         dialog?.window?.setGravity(Gravity.BOTTOM)
         dialog?.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        if (!AppConfig.isEInkMode) {
-            view?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        }
+        view?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
     }
 
     /** Fragment 视图创建完毕：初始化主题、RecyclerView、按钮监听并加载规则。 */

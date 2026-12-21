@@ -151,6 +151,35 @@ val Context.filletBackground: GradientDrawable
         return background
     }
 
+/** 弹层面板填充色：与 Compose 侧 surfaceContainerHigh 推导同口径（浅 6.5% / 深 10% 向正文色抬升） */
+val Context.dialogPanelColor: Int
+    get() {
+        val bg = backgroundColor
+        val text = ThemeStore.textColorPrimary(this)
+        val ratio = if (ColorUtils.isColorLight(bg)) 0.065f else 0.10f
+        return ColorUtils.blendColors(bg, text, ratio)
+    }
+
+/** 弹窗外壳底色（P2：24dp 圆角，颜色取 dialogPanelColor） */
+val Context.dialogPanelBackground: GradientDrawable
+    get() = dialogPanelBackground(this, dialogPanelColor)
+
+fun dialogPanelBackground(context: Context, color: Int): GradientDrawable {
+    return GradientDrawable().apply {
+        cornerRadius = UiCorner.dialogRadius(context)
+        setColor(color)
+    }
+}
+
+/** 底部面板外壳（P3：顶部 24dp 圆角，颜色取 dialogPanelColor） */
+fun dialogBottomSheetBackground(context: Context, color: Int): GradientDrawable {
+    val radius = UiCorner.dialogRadius(context)
+    return GradientDrawable().apply {
+        cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+        setColor(color)
+    }
+}
+
 /**
  * 书架"显示外边框"卡片背景：填充色取主题背景色（保留半透明以透出背景图），
  * 描边色由背景色与其明暗反色混合推导，使边框随主题背景颜色自适应。

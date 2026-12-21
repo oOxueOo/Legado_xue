@@ -1,6 +1,5 @@
 package io.legado.app.ui.debuglog.components
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,7 +36,7 @@ fun DebugCategoryVisibilityDialog(
     val categories = DebugCategory.entries.filter { it != DebugCategory.ALL }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
         title = { Text("调试专属日志") },
         text = {

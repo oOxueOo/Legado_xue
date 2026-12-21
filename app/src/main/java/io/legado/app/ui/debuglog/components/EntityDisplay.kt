@@ -1,5 +1,6 @@
 package io.legado.app.ui.debuglog.components
 
+import io.legado.app.ui.widget.components.menu.AppExposedDropdownMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -90,7 +91,7 @@ fun EntityDisplay(
                     .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                     .fillMaxWidth()
             )
-            ExposedDropdownMenu(
+            AppExposedDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
@@ -468,7 +469,7 @@ fun RssSourceEntityDisplay(
                     .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                     .fillMaxWidth()
             )
-            ExposedDropdownMenu(
+            AppExposedDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {

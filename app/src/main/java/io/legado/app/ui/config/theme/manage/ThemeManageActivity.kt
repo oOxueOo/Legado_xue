@@ -19,6 +19,7 @@ import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getFile
 import io.legado.app.utils.share
 import io.legado.app.utils.toastOnUi
+import io.legado.app.utils.applyTint
 import io.legado.app.constant.EventBus
 import io.legado.app.utils.observeEvent
 import kotlinx.coroutines.Dispatchers
@@ -187,6 +188,7 @@ class ThemeManageActivity :
                         viewModel.executeDeleteSelected()
                     }
                     .show()
+                    .applyTint()
             },
             onToast = { toastOnUi(it) },
             onToastMsg = { toastOnUi(it) },

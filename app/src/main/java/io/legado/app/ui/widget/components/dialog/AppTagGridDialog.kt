@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.components.dialog
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.FlexWrapItemSpec
 import io.legado.app.ui.widget.components.FlexWrapLayout
 import io.legado.app.ui.widget.components.VerticalScrollbar
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 分类选择弹窗：胶囊项网格、选中态主色高亮、内容可滚动带拖拽滚动块。
@@ -71,8 +71,8 @@ fun AppTagGridDialog(
     BasicAlertDialog(onDismissRequest = onDismissRequest) {
         Surface(
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = modifier.fillMaxWidth().eInkGrayscale(),
-            shape = MaterialTheme.shapes.large,
+            modifier = modifier.fillMaxWidth(),
+            shape = composeDialogShape(),
             // 半透明：透出底层内容（对齐参考分支 tag picker 的磨砂观感），
             // 取 surfaceContainerHigh 保证深浅色主题下都与背景有对比
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(

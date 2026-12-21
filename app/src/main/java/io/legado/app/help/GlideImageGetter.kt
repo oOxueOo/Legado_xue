@@ -32,7 +32,6 @@ import android.graphics.Color
 import com.bumptech.glide.request.RequestOptions
 import io.legado.app.data.appDb
 import io.legado.app.help.glide.OkHttpModelLoader
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 
 class GlideImageGetter(
@@ -81,16 +80,12 @@ class GlideImageGetter(
                 ?: return emptyDrawable
             val rect = getDrawableRect(size, urlOption)
             pictureDrawable.bounds = rect
-            // 墨水屏渲染：简介内嵌图一并灰阶
-            pictureDrawable.colorFilter = EInkRender.androidFilterOrNull()
             return pictureDrawable
         }
         cacheDrawable[source]?.let {
             return it
         }
         val urlDrawable = GlideUrlDrawable()
-        // 先落滤镜：真正的位图是异步回调进来后才有的（见 GlideUrlDrawable.setDrawable）
-        urlDrawable.colorFilter = EInkRender.androidFilterOrNull()
         cacheDrawable[source] = urlDrawable
         pendingImages.add(source)
         val urlMatcher = paramPattern.matcher(source)
@@ -173,7 +168,7 @@ class GlideImageGetter(
         private var mDrawable: Drawable? = null
         private var gDrawable: GifDrawable? = null
 
-        /** 记下外部设置的滤镜，异步到位的内层 Drawable 也要带上（墨水屏灰阶） */
+        /** 记下外部设置的滤镜，异步到位的内层 Drawable 也要带上 */
         private var pendingColorFilter: ColorFilter? = null
 
         fun setDrawable(drawable: Drawable?) {

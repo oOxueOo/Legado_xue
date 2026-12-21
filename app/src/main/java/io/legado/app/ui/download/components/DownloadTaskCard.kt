@@ -1,7 +1,7 @@
 package io.legado.app.ui.download.components
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -237,8 +236,8 @@ fun DownloadTaskCard(
             }
 
             // 操作菜单（仅已完成状态）
-            DropdownMenu(
-                modifier = Modifier.eInkGrayscale(),
+            AppDropdownMenu(
+                modifier = Modifier,
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false },
             ) {

@@ -44,16 +44,12 @@ import java.io.File
  * TitleBar 顶栏配置应用扩展函数集。
  *
  * 将 [TopBarConfig] 的配置应用到 TitleBar 控件及其子 View（TabLayout、SearchView）。
- * 根据配置样式（默认/常规）、E-Ink 模式、透明导航栏等条件，
+ * 根据配置样式（默认/常规）、透明导航栏等条件，
  * 分别设置背景色/壁纸/圆角、文字颜色、标签栏颜色和搜索框样式。
  */
 
 fun TitleBar.applyTopBarConfig() {
     if (skipTopBarConfig) return
-    if (AppConfig.isEInkMode) {
-        applyEInkTopBarConfig()
-        return
-    }
     if (!opaque && context.transparentNavBar) {
         setBackgroundColor(Color.TRANSPARENT)
         applyTopBarContentColor()
@@ -69,33 +65,6 @@ fun TitleBar.applyTopBarConfig() {
     }
     val config = TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
     applyTopBarConfig(config)
-}
-
-/**
- * 墨水屏渲染下的顶栏落地。
- *
- * 墨水屏只该把彩色换成灰阶，不该改写用户配好的顶栏外观——用户设了「顶栏颜色透明」
- * 或顶栏壁纸时照旧生效（此前一律换成不透明色带，表现为"顶栏透明没起作用"）；
- * 只有配置本身就是不透明纯色时，才换成墨水屏描边变体（纸白/墨黑平面 + 1dp 分隔线）。
- */
-private fun TitleBar.applyEInkTopBarConfig() {
-    val config = TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
-    val backgroundAlpha = if (config.style == TopBarConfig.STYLE_REGULAR) {
-        config.wallpaperAlpha
-    } else {
-        config.tagBarAlpha
-    }
-    val hasWallpaper = config.style == TopBarConfig.STYLE_REGULAR &&
-        TopBarConfig.currentWallpaperFile(context, AppConfig.isNightTheme) != null
-    if (hasWallpaper || (!opaque && !ignoreTopBarOpacity && backgroundAlpha < 100)) {
-        // 透明/半透明或带壁纸：交给通用落地，保留用户配置（其中的阴影已按墨水屏去掉）
-        applyTopBarConfig(config)
-        return
-    }
-    setBackgroundResource(R.drawable.bg_eink_border_bottom)
-    elevation = 0f
-    applyTopBarContentColor()
-    applyTopBarChildConfig()
 }
 
 private fun TitleBar.applyTopBarConfig(config: TopBarConfig.Config) {
@@ -128,14 +97,9 @@ private fun TitleBar.applyTopBarConfig(config: TopBarConfig.Config) {
     } else {
         LayerDrawable(arrayOf(shape, wallpaper))
     }
-    // 墨水屏渲染去掉阴影：半透明顶栏原本靠 0.1dp 阴影勾边，墨水屏不需要这层
-    elevation = if (AppConfig.isEInkMode) {
-        0f
-    } else {
-        when {
-            backgroundAlpha < 100 -> 0.1f
-            else -> context.elevation
-        }
+    elevation = when {
+        backgroundAlpha < 100 -> 0.1f
+        else -> context.elevation
     }
     val contentColor = topBarContentColor()
     applyTopBarContentColor(contentColor)
@@ -241,7 +205,7 @@ private fun windowBackgroundLuminance(context: Context): Float = ThemeConfig.get
  *
  * 取色依据直接来自 [background] 这块 Drawable——底色与壁纸各自带透明度、以 LayerDrawable
  * 逐层叠好，由 [resolveSolidColor] 逐层合成回一块代表色（见该函数说明）。这样"顶栏背景被谁
- * 改过"（透明导航栏、墨水屏纸白、页面自己置透明）都能自动跟着走，不必在这里再认一遍分支。
+ * 改过"（透明导航栏、自定义顶栏背景色、页面自己置透明）都能自动跟着走，不必在这里再认一遍分支。
  *
  * internal 而非 private：`TitleBar.attachToActivity` 在窗口附加后还要给返回/菜单图标上色，
  * 书架的顶栏分组选择器等自定义子视图也要按同一规则取色，它们都必须复用这个函数，

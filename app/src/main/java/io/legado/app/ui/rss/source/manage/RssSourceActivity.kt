@@ -30,7 +30,6 @@ import io.legado.app.utils.getPrefInt
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefInt
 import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
 import splitties.init.appCtx
@@ -418,9 +417,7 @@ class RssSourceActivity :
     private fun upGroupMenu() = groupMenu?.transaction { menu ->
         menu.removeGroup(R.id.source_group)
         groups.forEach {
-            // 分组名是用户自定义的（可能带表情符号），且这个下拉是 AppCompat 自己开的窗口，
-            // 挂不了整层灰阶，只能把标题本身按灰阶绘制（见 CharSequence.eInkGrayscale）
-            menu.add(R.id.source_group, Menu.NONE, Menu.NONE, it.eInkGrayscale())
+            menu.add(R.id.source_group, Menu.NONE, Menu.NONE, it)
         }
     }
 

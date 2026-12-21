@@ -1,6 +1,5 @@
 package io.legado.app.ui.config.backup
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import android.os.Bundle
 import androidx.compose.foundation.layout.*
@@ -37,6 +36,7 @@ import io.legado.app.ui.widget.components.dialog.MultiSelectGroup
 import io.legado.app.ui.widget.components.dialog.MultiSelectItem
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 恢复文件选择器 DialogFragment。
@@ -244,11 +244,11 @@ private fun RestoreProgressDialog(
     ) {
         Card(
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = Modifier.eInkGrayscale()
+            modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = composeDialogShape(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             Column(
                 modifier = Modifier

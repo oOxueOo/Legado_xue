@@ -11,6 +11,7 @@ import io.legado.app.utils.setLayout
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.data.entities.Book
 import java.lang.ref.WeakReference
+import android.content.Context
 import android.content.DialogInterface
 
 class AudioSkipCredits : BaseDialogFragment(R.layout.dialog_audio_skip_credits) {
@@ -30,8 +31,10 @@ class AudioSkipCredits : BaseDialogFragment(R.layout.dialog_audio_skip_credits) 
         bookRef?.get() ?: throw IllegalStateException("Book reference lost")
     }
  
+    override fun dialogPanelColor(context: Context): Int = 0xFF1C1814.toInt()
+
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        // 播放页弹窗固定深棕暖金配色，不跟随主题
+        // 播放页弹窗固定深棕暖金配色，不跟随主题（外壳圆角仍走统一 24dp）
         val cream = 0xFFF7F2E8.toInt()
         val gold = 0xFFDDA96E.toInt()
         view.setBackgroundColor(0xFF1C1814.toInt())

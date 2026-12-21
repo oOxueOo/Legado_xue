@@ -17,6 +17,7 @@
  */
 package io.legado.app.ui.debug
 
+import io.legado.app.ui.widget.components.menu.AppExposedDropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -205,7 +206,7 @@ fun TimestampConvertScreen(
                             }
                         )
                         
-                        ExposedDropdownMenu(
+                        AppExposedDropdownMenu(
                             expanded = formatExpanded,
                             onDismissRequest = { formatExpanded = false }
                         ) {

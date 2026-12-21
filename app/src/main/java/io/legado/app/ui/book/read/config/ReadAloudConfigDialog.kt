@@ -19,10 +19,12 @@ import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.prefs.SwitchPreference
 import io.legado.app.lib.prefs.fragment.PreferenceFragment
 import io.legado.app.lib.theme.backgroundColor
+import io.legado.app.lib.theme.dialogPanelColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.ReadAloud
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.utils.GSON
+import io.legado.app.utils.applyRoundedDialogPanel
 import io.legado.app.utils.StringUtils
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.postEvent
@@ -39,6 +41,7 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
             setBackgroundDrawableResource(R.color.transparent)
             setLayout(0.9f, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+        view?.applyRoundedDialogPanel(requireContext(), dialog?.window, requireContext().dialogPanelColor)
     }
 
     override fun onCreateView(

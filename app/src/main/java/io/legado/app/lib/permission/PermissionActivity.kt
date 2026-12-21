@@ -16,6 +16,7 @@ import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.utils.registerForActivityResult
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.launch
 import androidx.core.content.edit
@@ -239,6 +240,7 @@ class PermissionActivity : AppCompatActivity() {
                 finish()
             }
             .show()
+            .applyTint()
     }
 
     private fun incrementDenyCount(permission: String): Int {

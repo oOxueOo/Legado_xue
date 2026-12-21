@@ -219,7 +219,7 @@ data class TextLine(
     }
 
     /**
-     * 绘制行内文本和列内容，包含搜索高亮、墨水屏下划线、自定义下划线等
+     * 绘制行内文本和列内容，包含搜索高亮、自定义下划线等
      */
     private fun drawTextLine(view: ContentTextView, canvas: Canvas) {
         drawCurrentSearchResultBackgrounds(canvas)
@@ -230,16 +230,6 @@ data class TextLine(
             for (i in columns.indices) {
                 columns[i].draw(view, canvas)
             }
-        }
-
-        // 墨水屏模式下的朗读和搜索下划线
-        if (AppConfig.isEInkMode && (isReadAloud || searchResultColumnCount > 0)) {
-            val underlinePaint = PaintPool.obtain()
-            underlinePaint.set(ChapterProvider.contentPaint)
-            underlinePaint.strokeWidth = einkUnderlineWidth
-            val lineY = height - einkUnderlineWidth
-            canvas.drawLine(lineStart + indentWidth, lineY, lineEnd, lineY, underlinePaint)
-            PaintPool.recycle(underlinePaint)
         }
 
         drawStyledUnderlines(canvas)
@@ -940,7 +930,6 @@ data class TextLine(
         private val doubleLineGap = 3.dpToPx().toFloat()
         private val searchRadius = 5.dpToPx().toFloat()
         private val searchPadding = 1.dpToPx().toFloat()
-        private val einkUnderlineWidth = 1.dpToPx().toFloat()
         private val bgBitmapCache = android.util.LruCache<String, Bitmap>(16 * 1024 * 1024)
         private val bgScaledBitmapCache = android.util.LruCache<String, Bitmap>(8 * 1024 * 1024)
 

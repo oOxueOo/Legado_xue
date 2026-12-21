@@ -1,7 +1,7 @@
 package io.legado.app.ui.debug
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -67,7 +67,7 @@ fun CurlTestScreen(
 
     if (showParsedDialog && parsedCurl != null) {
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { showParsedDialog = false },
             title = { Text(stringResource(R.string.debug_curl_parsed)) },
             text = {
@@ -135,7 +135,7 @@ fun CurlTestScreen(
 
     if (showResponseHeadersDialog && responseHeaders.isNotEmpty()) {
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { showResponseHeadersDialog = false },
             title = { Text(stringResource(R.string.debug_response_headers)) },
             text = {
@@ -387,8 +387,8 @@ fun CurlTestScreen(
                                 IconButton(onClick = { expanded = true }) {
                                     Icon(Icons.Default.MoreVert, contentDescription = "更多")
                                 }
-                                DropdownMenu(
-                                    modifier = Modifier.eInkGrayscale(),
+                                AppDropdownMenu(
+                                    modifier = Modifier,
                                     expanded = expanded,
                                     onDismissRequest = { expanded = false },
                                 ) {

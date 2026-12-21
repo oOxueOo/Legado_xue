@@ -114,7 +114,7 @@ class MangaMenu @JvmOverloads constructor(
 
     /**
      * 顶栏（书名、返回/更多按钮、菜单项图标）的实际前景色。
-     * 与 [initView] 给顶栏上色时是同一个值（非墨水屏按主题主色取深浅）。
+     * 与 [initView] 给顶栏上色时是同一个值（按主题主色取深浅）。
      * 漫画页顶栏是 `skipTopBarConfig` 的有意例外，菜单图标要跟它同色，不能吃"顶栏统一取色"。
      */
     val titleBarContentColor: Int
@@ -125,17 +125,12 @@ class MangaMenu @JvmOverloads constructor(
         val brightnessBackground = GradientDrawable()
         brightnessBackground.cornerRadius = 5F.dpToPx()
         brightnessBackground.setColor(ColorUtils.adjustAlpha(bgColor, 0.5f))
-        if (AppConfig.isEInkMode) {
-            titleBar.setBackgroundResource(R.drawable.bg_eink_border_bottom)
-            bottomMenu.setBackgroundResource(R.drawable.bg_eink_border_top)
-        } else {
-            val titleBgColor = context.primaryColor
-            val titleTextColor = context.primaryTextColor
-            titleBar.setBackgroundColor(titleBgColor)
-            titleBar.setTextColor(titleTextColor)
-            titleBar.setColorFilter(titleTextColor)
-            bottomMenu.setBackgroundColor(bgColor)
-        }
+        val titleBgColor = context.primaryColor
+        val titleTextColor = context.primaryTextColor
+        titleBar.setBackgroundColor(titleBgColor)
+        titleBar.setTextColor(titleTextColor)
+        titleBar.setColorFilter(titleTextColor)
+        bottomMenu.setBackgroundColor(bgColor)
         if (AppConfig.showReadTitleBarAddition) {
             titleBarAddition.visible()
         } else {
@@ -182,7 +177,7 @@ class MangaMenu @JvmOverloads constructor(
         menuTopOut.setAnimationListener(menuOutListener)
     }
 
-    fun runMenuOut(anim: Boolean = !AppConfig.isEInkMode) {
+    fun runMenuOut(anim: Boolean = true) {
         if (isMenuOutAnimating) {
             return
         }
@@ -197,7 +192,7 @@ class MangaMenu @JvmOverloads constructor(
         }
     }
 
-    fun runMenuIn(anim: Boolean = !AppConfig.isEInkMode) {
+    fun runMenuIn(anim: Boolean = true) {
         this.visible()
         binding.titleBar.visible()
         binding.bottomMenu.visible()

@@ -1,5 +1,6 @@
 package io.legado.app.ui.main.rss.compose
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -293,7 +294,7 @@ private fun ModernRssSourceRow(
                     tint = topBarColors.contentColor
                 )
             }
-            androidx.compose.material3.DropdownMenu(
+            AppDropdownMenu(
                 expanded = showMoreMenu,
                 onDismissRequest = { showMoreMenu = false }
             ) {

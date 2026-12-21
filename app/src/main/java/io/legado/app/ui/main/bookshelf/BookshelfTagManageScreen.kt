@@ -1,7 +1,7 @@
 package io.legado.app.ui.main.bookshelf
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -135,8 +134,8 @@ internal fun BookshelfTagManageScreen(
                                 contentDescription = stringResource(R.string.more),
                             )
                         }
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
+                        AppDropdownMenu(
+                            modifier = Modifier,
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                         ) {
@@ -226,7 +225,7 @@ internal fun BookshelfTagManageScreen(
         }
         is BookshelfTagDialogState.DeleteConfirm -> {
             AlertDialog(
-                modifier = Modifier.eInkGrayscale(),
+                modifier = Modifier,
                 onDismissRequest = callbacks.onDismissDialog,
                 title = { Text(stringResource(R.string.bookshelf_tag_delete_title)) },
                 text = {

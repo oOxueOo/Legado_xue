@@ -14,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.legado.app.R
-import io.legado.app.lib.theme.eInkGrayscale
 
 /**
  * 配置名称输入弹窗（主题/顶栏/底栏/气泡/应用主题共用）。
@@ -39,7 +38,7 @@ fun ConfigNameDialog(
     val trimmed = name.trim()
     AlertDialog(
         // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismissRequest,
         title = { Text(title) },
         text = {

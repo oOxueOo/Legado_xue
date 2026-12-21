@@ -1,7 +1,7 @@
 package io.legado.app.ui.main.explore.compose
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,8 +118,8 @@ internal fun ExploreKindSelectField(
                 modifier = Modifier.width(AppDimens.exploreTitleIconSize),
             )
         }
-        DropdownMenu(
-            modifier = Modifier.eInkGrayscale(),
+        AppDropdownMenu(
+            modifier = Modifier,
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {

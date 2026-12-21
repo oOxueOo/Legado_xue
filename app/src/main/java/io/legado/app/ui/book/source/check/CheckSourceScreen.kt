@@ -15,7 +15,6 @@
  */
 package io.legado.app.ui.book.source.check
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -1241,12 +1240,11 @@ fun ResultDetailDialog(
     onEdit: () -> Unit,
     onDebug: () -> Unit,
 ) {
-    val dialogContainerColor = checkSourceCardContainerColor()
     val dialogTextColor = MaterialTheme.colorScheme.onSurface
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
-        containerColor = dialogContainerColor,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         titleContentColor = dialogTextColor,
         textContentColor = dialogTextColor,
         title = {
@@ -1300,13 +1298,12 @@ fun SourcePickerDialog(
     onClear: () -> Unit,
     onStart: () -> Unit,
 ) {
-    val sourceDialogContainerColor = checkSourceCardContainerColor()
     val sourceDialogTextColor = MaterialTheme.colorScheme.onSurface
     val sourceDialogSecondaryTextColor = pageSecondaryTextColor()
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
-        containerColor = sourceDialogContainerColor,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         titleContentColor = sourceDialogTextColor,
         textContentColor = sourceDialogTextColor,
         title = {

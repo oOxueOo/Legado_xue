@@ -1,7 +1,7 @@
 package io.legado.app.ui.widget.components
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.theme.composeBottomSheetShape
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,7 +99,8 @@ fun BookBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
             modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surface,
+            shape = composeBottomSheetShape(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
             // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
             // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
@@ -117,7 +118,7 @@ fun BookBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .eInkGrayscale()
+
                     .padding(top = statusBarTop)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp)

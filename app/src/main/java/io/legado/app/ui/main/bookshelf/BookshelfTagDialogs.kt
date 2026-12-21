@@ -1,6 +1,5 @@
 package io.legado.app.ui.main.bookshelf
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +41,7 @@ import io.legado.app.R
 import io.legado.app.data.dao.BookTagInfo
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.book.BookTagManagement
+import io.legado.app.ui.theme.composeDialogShape
 
 private enum class BookSelectionFilter { All, Selected, Unselected }
 
@@ -80,12 +80,12 @@ internal fun BookTagAddDialog(
     ) {
         Surface(
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = modifier.eInkGrayscale()
+            modifier = modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.82f)
                 .widthIn(max = 620.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
+            shape = composeDialogShape(),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
@@ -259,12 +259,12 @@ internal fun BookTagAssignmentDialog(
     ) {
         Surface(
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = modifier.eInkGrayscale()
+            modifier = modifier
                 .fillMaxWidth(0.96f)
                 .fillMaxHeight(0.90f)
                 .widthIn(max = 700.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
+            shape = composeDialogShape(),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(

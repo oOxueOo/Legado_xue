@@ -25,7 +25,6 @@ import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.ui.book.group.GroupManageDialog
@@ -312,7 +311,7 @@ class BookshelfManageActivity :
                     R.id.menu_group,
                     bookGroup.order,
                     Menu.NONE,
-                    bookGroup.groupName.eInkGrayscale(),
+                    bookGroup.groupName,
                 )
             }
         }

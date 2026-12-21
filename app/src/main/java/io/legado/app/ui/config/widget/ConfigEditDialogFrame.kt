@@ -27,9 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import io.legado.app.R
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.VerticalScrollbar
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 配置编辑弹窗的统一外框：标题 + 内容（超高才滚动）+ 取消/保存。
@@ -61,10 +61,10 @@ fun ConfigEditDialogFrame(
     BasicAlertDialog(
         onDismissRequest = onDismissRequest,
         // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-        modifier = modifier.eInkGrayscale(),
+        modifier = modifier,
     ) {
         Surface(
-            shape = MaterialTheme.shapes.large,
+            shape = composeDialogShape(),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             // 弹窗高度按内容收缩，最多到屏幕 85%。

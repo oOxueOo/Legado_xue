@@ -69,6 +69,7 @@ import io.legado.app.model.debug.ToastRuleType
 import io.legado.app.model.debug.ToastSourceType
 import io.legado.app.model.debug.highlightText
 import io.legado.app.utils.toastOnUi
+import io.legado.app.ui.theme.composeDialogShape
 
 @Composable
 fun DebugLogDetailDialog(
@@ -84,9 +85,9 @@ fun DebugLogDetailDialog(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .heightIn(max = 600.dp),
-            shape = MaterialTheme.shapes.large,
+            shape = composeDialogShape(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             )
         ) {
             Column(

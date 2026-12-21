@@ -1,6 +1,5 @@
 package io.legado.app.ui.config
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -43,6 +41,7 @@ import androidx.compose.ui.window.DialogProperties
 import io.legado.app.R
 import io.legado.app.help.storage.BackupInfoHelper
 import io.legado.app.help.storage.BackupSelectorConfig
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 备份选择器对话框（Compose）。
@@ -75,7 +74,7 @@ fun BackupSelectorDialog(
     ) {
         Box(
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = Modifier.eInkGrayscale()
+            modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
@@ -85,11 +84,11 @@ fun BackupSelectorDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.88f),
-                shape = RoundedCornerShape(18.dp),
+                shape = composeDialogShape(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     BackupSelectorHeader(

@@ -77,6 +77,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.utils.toastOnUi
+import io.legado.app.ui.theme.composeDialogShape
 
 @Composable
 fun FlowLogDetailDialog(
@@ -92,9 +93,9 @@ fun FlowLogDetailDialog(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .heightIn(max = 600.dp),
-            shape = MaterialTheme.shapes.large,
+            shape = composeDialogShape(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             )
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {

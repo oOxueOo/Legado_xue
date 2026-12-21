@@ -1,7 +1,7 @@
 package io.legado.app.ui.config.covergallery
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -39,7 +39,6 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -77,6 +76,7 @@ import io.legado.app.data.entities.CoverGalleryGroupWithImages
 import io.legado.app.data.entities.CoverGalleryImage
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.theme.composeDialogShape
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.theme.pageCardElevatedContainerColor
@@ -100,7 +100,6 @@ fun CoverGalleryScreen(
     val messageDialog by viewModel.messageDialog.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val elevatedContainerColor = pageCardElevatedContainerColor()
-    val secondaryTextColor = pageSecondaryTextColor()
 
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -156,12 +155,12 @@ fun CoverGalleryScreen(
 
     messageDialog?.let { dialog ->
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { viewModel.dismissMessageDialog() },
-            containerColor = elevatedContainerColor,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = secondaryTextColor,
-            shape = RoundedCornerShape(0.dp),
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            shape = composeDialogShape(),
             title = { Text(dialog.title) },
             text = { Text(dialog.message) },
             confirmButton = {
@@ -190,12 +189,12 @@ fun CoverGalleryScreen(
 
     deleteGroup?.let { groupWithImages ->
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { deleteGroup = null },
-            containerColor = elevatedContainerColor,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = secondaryTextColor,
-            shape = RoundedCornerShape(0.dp),
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            shape = composeDialogShape(),
             title = { Text("删除分组") },
             text = { Text("确定删除“${groupWithImages.group.name}”及其中 ${groupWithImages.images.size} 张图片吗？") },
             confirmButton = {
@@ -218,12 +217,12 @@ fun CoverGalleryScreen(
 
     deleteImage?.let { image ->
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { deleteImage = null },
-            containerColor = elevatedContainerColor,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = secondaryTextColor,
-            shape = RoundedCornerShape(0.dp),
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            shape = composeDialogShape(),
             title = { Text("删除图片") },
             text = { Text("确定从图集中删除这张图片吗？") },
             confirmButton = {
@@ -532,11 +531,10 @@ private fun CoverGalleryGroupCard(
                             tint = pageMutedIconTint(),
                         )
                     }
-                    DropdownMenu(
-                        modifier = Modifier.eInkGrayscale(),
+                    AppDropdownMenu(
+                        modifier = Modifier,
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
-                        containerColor = pageCardElevatedContainerColor(),
                     ) {
                         DropdownMenuItem(
                             text = { Text(if (group.isDefault) "取消默认" else "设为默认") },
@@ -679,12 +677,12 @@ private fun GroupNameDialog(
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
-        containerColor = pageCardElevatedContainerColor(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         titleContentColor = MaterialTheme.colorScheme.onSurface,
-        textContentColor = pageSecondaryTextColor(),
-        shape = RoundedCornerShape(0.dp),
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = composeDialogShape(),
         title = { Text(title) },
         text = {
             OutlinedTextField(

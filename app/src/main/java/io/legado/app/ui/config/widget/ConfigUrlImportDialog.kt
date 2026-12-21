@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import io.legado.app.R
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.utils.isAbsUrl
 
@@ -45,7 +44,7 @@ fun ConfigUrlImportDialog(
     var url by rememberSaveable { mutableStateOf(history.firstOrNull().orEmpty()) }
     var showError by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismissRequest,
         title = { Text(title) },
         text = {

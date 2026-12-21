@@ -1,7 +1,6 @@
 package io.legado.app.ui.book.read
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -27,6 +26,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.net.toUri
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -37,11 +37,15 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import io.legado.app.R
 import io.legado.app.help.webView.PooledWebView
 import io.legado.app.help.webView.WebViewPool
+import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.backgroundColor
+import io.legado.app.lib.theme.dialogBottomSheetBackground
+import io.legado.app.lib.theme.dialogPanelColor
 import io.legado.app.ui.book.read.websearch.SearchEngine
 import io.legado.app.ui.book.read.websearch.SearchEngineHelper
 import io.legado.app.utils.ColorUtils
+import io.legado.app.utils.applyBottomSheetPanel
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.gone
 import io.legado.app.utils.openUrl
@@ -61,13 +65,13 @@ class ReadWebSearchPanel @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
 
-    // 颜色属性
+    // 颜色属性：与 P2/P3 弹窗/底部面板同口径，不再另起一套纯黑纯白
     private val panelBackgroundColor: Int
-        get() = context.backgroundColor
+        get() = context.dialogPanelColor
     private val panelTextColor: Int
-        get() = if (ColorUtils.isColorLight(panelBackgroundColor)) Color.BLACK else Color.WHITE
+        get() = ThemeStore.textColorPrimary(context)
     private val panelSecondaryTextColor: Int
-        get() = if (ColorUtils.isColorLight(panelBackgroundColor)) Color.DKGRAY else Color.LTGRAY
+        get() = ThemeStore.textColorSecondary(context)
     private val panelControlColor: Int
         get() = if (ColorUtils.isColorLight(panelBackgroundColor)) {
             Color.argb(18, 0, 0, 0)
@@ -77,14 +81,24 @@ class ReadWebSearchPanel @JvmOverloads constructor(
     private val accentTextColor: Int
         get() = if (ColorUtils.isColorLight(context.accentColor)) Color.BLACK else Color.WHITE
 
+    /** 小件控件统一取 ui_menu_radius（12dp，P3 菜单同源口径） */
+    private val menuRadiusPx: Float
+        get() = context.resources.getDimension(R.dimen.ui_menu_radius)
+
+    private fun roundedBackground(color: Int, radius: Float = menuRadiusPx): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(color)
+        }
+
     // UI 组件
     private val sheet = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(panelBackgroundColor)
+        background = dialogBottomSheetBackground(context, panelBackgroundColor)
         isClickable = true
     }
     private val handle = View(context).apply {
-        setBackgroundColor(Color.argb(96, 128, 128, 128))
+        background = roundedBackground(Color.argb(96, 128, 128, 128), 2.dpToPx().toFloat())
     }
     private val searchEdit = EditText(context).apply {
         setSingleLine(true)
@@ -94,7 +108,7 @@ class ReadWebSearchPanel @JvmOverloads constructor(
         hint = context.getString(R.string.web_search)
         textSize = 16f
         setPadding(14.dpToPx(), 0, 14.dpToPx(), 0)
-        setBackgroundColor(panelControlColor)
+        background = roundedBackground(panelControlColor)
     }
     private val backButton = ImageButton(context).apply {
         setImageResource(R.drawable.ic_arrow_back)
@@ -387,7 +401,9 @@ class ReadWebSearchPanel @JvmOverloads constructor(
             val selected = index == selectedEngineIndex
             child.setTextColor(if (selected) accentTextColor else panelTextColor)
             child.setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
-            child.setBackgroundColor(if (selected) context.accentColor else panelControlColor)
+            child.background = roundedBackground(
+                if (selected) context.accentColor else panelControlColor
+            )
         }
     }
 
@@ -445,7 +461,7 @@ class ReadWebSearchPanel @JvmOverloads constructor(
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16.dpToPx(), 12.dpToPx(), 16.dpToPx(), 12.dpToPx())
-            setBackgroundColor(panelBackgroundColor)
+            setBackgroundColor(Color.TRANSPARENT)
             addView(
                 TextView(context).apply {
                     text = "搜索引擎"
@@ -488,8 +504,11 @@ class ReadWebSearchPanel @JvmOverloads constructor(
         dialog.setContentView(content)
         dialog.setOnShowListener {
             val bottomSheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            bottomSheet?.layoutParams = bottomSheet?.layoutParams?.apply {
-                height = (resources.displayMetrics.heightPixels * 0.82f).roundToInt()
+            bottomSheet?.apply {
+                applyBottomSheetPanel(context, dialog.window, panelBackgroundColor)
+                layoutParams = layoutParams?.apply {
+                    height = (resources.displayMetrics.heightPixels * 0.82f).roundToInt()
+                }
             }
             bottomSheet?.let { sheetView ->
                 BottomSheetBehavior.from(sheetView).state = BottomSheetBehavior.STATE_EXPANDED
@@ -566,6 +585,7 @@ class ReadWebSearchPanel @JvmOverloads constructor(
             builder.setNeutralButton(R.string.delete, null)
         }
         val dialog = builder.show()
+        dialog.applyTint()
 
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val newEngine = SearchEngine(
@@ -617,6 +637,7 @@ class ReadWebSearchPanel @JvmOverloads constructor(
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
+                .applyTint()
         }
     }
 

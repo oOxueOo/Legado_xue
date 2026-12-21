@@ -1,5 +1,21 @@
 [
   {
+    "themeName": "暖陶",
+    "isNightTheme": false,
+    "primaryColor": "#ECE2D8",
+    "accentColor": "#8A5A44",
+    "backgroundColor": "#FAF7F2",
+    "bottomBackground": "#F0E8DF"
+  },
+  {
+    "themeName": "暮陶",
+    "isNightTheme": true,
+    "primaryColor": "#2A2420",
+    "accentColor": "#D9B5A2",
+    "backgroundColor": "#161310",
+    "bottomBackground": "#1F1A16"
+  },
+  {
     "themeName": "红柚白",
     "isNightTheme": false,
     "primaryColor": "#fff5f5f5",

@@ -1,7 +1,7 @@
 package io.legado.app.ui.main.homepage
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -236,8 +235,8 @@ fun HomepageScreen(
                                 tint = topBarColors.contentColor,
                             )
                         }
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
+                        AppDropdownMenu(
+                            modifier = Modifier,
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false },
                         ) {
@@ -286,8 +285,8 @@ fun HomepageScreen(
                             )
                         }
                         // 布局选择子菜单
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
+                        AppDropdownMenu(
+                            modifier = Modifier,
                             expanded = showLayoutMenu,
                             onDismissRequest = { showLayoutMenu = false },
                         ) {

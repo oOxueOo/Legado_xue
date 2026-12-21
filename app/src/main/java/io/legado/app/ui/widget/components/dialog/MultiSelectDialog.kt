@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.components.dialog
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,6 +19,7 @@ import androidx.compose.ui.window.DialogProperties
 import io.legado.app.R
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.theme.pageTopBarColors
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 澶氶€夐」鐩暟鎹ā鍨?
@@ -94,13 +94,13 @@ fun MultiSelectDialogContent(
         ),
     ) {
         // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-        BoxWithConstraints(Modifier.fillMaxWidth().eInkGrayscale()) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight()
                     .heightIn(max = maxHeight * 0.92f),
-                shape = MaterialTheme.shapes.large,
+                shape = composeDialogShape(),
                 color = cardColor,
             ) {
                 Column(

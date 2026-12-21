@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import io.legado.app.R
-import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.ui.theme.AppDimens
 
 /**
@@ -60,7 +59,7 @@ fun ThemeComponentOptionsDialog(
 ) {
     var current by remember(selection) { mutableStateOf(selection) }
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismissRequest,
         title = { Text(title) },
         text = {

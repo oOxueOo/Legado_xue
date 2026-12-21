@@ -1,5 +1,6 @@
 package io.legado.app.ui.debug
 
+import io.legado.app.ui.widget.components.menu.AppExposedDropdownMenu
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,7 +111,7 @@ fun EncodeToolsScreen(
                             )
                         )
 
-                        ExposedDropdownMenu(
+                        AppExposedDropdownMenu(
                             expanded = expanded,
                             onDismissRequest = { expanded = false }
                         ) {

@@ -887,6 +887,7 @@ abstract class BaseContentSearchDialog : BaseDialogFragment(R.layout.dialog_rule
             dialog.dismiss()
         }
         dialog.show()
+        dialog.applyTint()
     }
 
     private fun redoSearchIfNeeded() {

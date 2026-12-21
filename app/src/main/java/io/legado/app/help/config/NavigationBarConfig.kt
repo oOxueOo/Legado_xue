@@ -22,7 +22,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import io.legado.app.R
 import io.legado.app.constant.EventBus
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.getSecondaryTextColor
 import io.legado.app.utils.ColorUtils
@@ -421,9 +420,9 @@ data class NavigationBarConfig(
                 val selected = loadIconDrawable(context, config.icons[iconKey(item.key, STATE_SELECTED)])
                 if (normal != null || selected != null) hasCustom = true
                 menu.findItem(item.menuId)?.icon = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_checked), (selected ?: normal ?: defaultDrawable(context, item.defaultIconRes, true, bgColor)).withEInkGrayscale())
-                    addState(intArrayOf(android.R.attr.state_selected), (selected ?: normal ?: defaultDrawable(context, item.defaultIconRes, true, bgColor)).withEInkGrayscale())
-                    addState(intArrayOf(), (normal ?: defaultDrawable(context, item.defaultIconRes, false, bgColor)).withEInkGrayscale())
+                    addState(intArrayOf(android.R.attr.state_checked), (selected ?: normal ?: defaultDrawable(context, item.defaultIconRes, true, bgColor)))
+                    addState(intArrayOf(android.R.attr.state_selected), (selected ?: normal ?: defaultDrawable(context, item.defaultIconRes, true, bgColor)))
+                    addState(intArrayOf(), (normal ?: defaultDrawable(context, item.defaultIconRes, false, bgColor)))
                 }
             }
             return hasCustom
@@ -435,23 +434,9 @@ data class NavigationBarConfig(
             val icon = loadIconDrawable(context, config.icons[iconKey(item.key, state)])
                 ?: loadIconDrawable(context, config.icons[iconKey(item.key, STATE_NORMAL)])
                 ?: defaultDrawable(context, item.defaultIconRes, selected, bgColor)
-            // 预览与底栏实际效果保持一致（墨水屏渲染下同样是灰阶）
-            return icon.withEInkGrayscale()
+            return icon
         }
 
-        /**
-         * 墨水屏渲染：让自定义图标也走灰阶。
-         *
-         * 包一层共享同一张底图的 [BitmapDrawable]，而不是直接改传入实例的 `colorFilter`——
-         * 自定义图标来自 [iconDrawableCache]，改它会污染缓存（关掉开关后图标仍是灰的）。
-         * 包一层不重新解码，代价只有一次对象分配；非位图（内置图标由主题色染色，本身已无彩）
-         * 原样返回。
-         */
-        private fun Drawable.withEInkGrayscale(): Drawable {
-            val filter = EInkRender.androidFilterOrNull() ?: return this
-            val bitmap = (this as? BitmapDrawable)?.bitmap ?: return this
-            return BitmapDrawable(appCtx.resources, bitmap).apply { colorFilter = filter }
-        }
 
         /** 生成图标存储 key："{itemKey}_{state}" */
         fun iconKey(itemKey: String, state: String): String = "${itemKey}_$state"

@@ -42,7 +42,7 @@ class ThemeBottomNavigationVIew(context: Context, attrs: AttributeSet) :
         val colorStateList = createThemeColorStateList()
         itemIconTintList = colorStateList
         itemTextColor = colorStateList
-        if (AppConfig.isEInkMode || transparentNavBar) {
+        if (transparentNavBar) {
             isItemHorizontalTranslationEnabled = false
             itemBackground = Color.TRANSPARENT.toDrawable()
         }
@@ -69,10 +69,8 @@ class ThemeBottomNavigationVIew(context: Context, attrs: AttributeSet) :
      * 应用底栏导航栏配置（NavigationBarConfig）。
      *
      * 根据当前激活的配置项设置底栏背景色/透明度、图标和文字颜色。
-     * E-Ink 模式下跳过，保持 E-Ink 专用背景。
      */
     fun applyNavigationBarConfig() {
-        if (AppConfig.isEInkMode) return
         val config = NavigationBarConfig.activeConfig(context, AppConfig.isNightTheme)
         val baseColor = context.bottomBackground
         val bgColor = NavigationBarConfig.resolveBottomColor(baseColor, config)

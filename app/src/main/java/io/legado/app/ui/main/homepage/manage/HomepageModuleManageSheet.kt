@@ -1,6 +1,5 @@
 package io.legado.app.ui.main.homepage.manage
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -324,7 +323,7 @@ fun HomepageModuleManageSheet(
         if (showCreateSetDialog) {
             var newSetName by remember { mutableStateOf("") }
             AlertDialog(
-                modifier = Modifier.eInkGrayscale(),
+                modifier = Modifier,
                 onDismissRequest = {
                     showCreateSetDialog = false
                     newSetName = ""
@@ -369,7 +368,7 @@ fun HomepageModuleManageSheet(
         if (renameSetId != null) {
             var newName by remember(renameSetId) { mutableStateOf("") }
             AlertDialog(
-                modifier = Modifier.eInkGrayscale(),
+                modifier = Modifier,
                 onDismissRequest = {
                     renameSetId = null
                 },
@@ -406,7 +405,7 @@ fun HomepageModuleManageSheet(
         // 删除集确认对话框
         if (deleteSetConfirmId != null) {
             AlertDialog(
-                modifier = Modifier.eInkGrayscale(),
+                modifier = Modifier,
                 onDismissRequest = { deleteSetConfirmId = null },
                 title = { Text(stringResource(R.string.homepage_delete_set)) },
                 text = { Text(stringResource(R.string.homepage_delete_set_msg)) },
@@ -431,7 +430,7 @@ fun HomepageModuleManageSheet(
         // 删除模块确认对话框
         if (deleteModuleConfirmId != null) {
             AlertDialog(
-                modifier = Modifier.eInkGrayscale(),
+                modifier = Modifier,
                 onDismissRequest = { deleteModuleConfirmId = null },
                 title = { Text(stringResource(R.string.homepage_delete_module)) },
                 text = { Text(stringResource(R.string.homepage_delete_module_msg)) },
@@ -487,7 +486,7 @@ fun HomepageModuleManageSheet(
         if (customSetTitleEdit != null) {
             var customTitle by remember(customSetTitleEdit) { mutableStateOf("") }
             AlertDialog(
-                modifier = Modifier.eInkGrayscale(),
+                modifier = Modifier,
                 onDismissRequest = {
                     customSetTitleEdit = null
                 },

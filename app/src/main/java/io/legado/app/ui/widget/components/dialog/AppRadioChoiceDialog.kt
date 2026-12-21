@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.components.dialog
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.legado.app.R
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.composeActionRadius
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 单选列表弹窗，用于「主题模式」这类从固定枚举里挑一项的设置。
@@ -56,10 +56,10 @@ fun AppRadioChoiceDialog(
     BasicAlertDialog(
         onDismissRequest = onDismissRequest,
         // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-        modifier = modifier.eInkGrayscale(),
+        modifier = modifier,
     ) {
         Surface(
-            shape = MaterialTheme.shapes.large,
+            shape = composeDialogShape(),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {

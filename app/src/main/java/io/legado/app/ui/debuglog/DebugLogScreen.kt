@@ -1,7 +1,7 @@
 package io.legado.app.ui.debuglog
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -204,11 +203,10 @@ fun DebugLogScreen(
                                     contentDescription = stringResource(R.string.more),
                                 )
                             }
-                            DropdownMenu(
-                                modifier = Modifier.eInkGrayscale(),
+                            AppDropdownMenu(
+                                modifier = Modifier,
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false },
-                                containerColor = cardColor,
                             ) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.export_log)) },

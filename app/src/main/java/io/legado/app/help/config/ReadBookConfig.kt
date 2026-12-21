@@ -11,7 +11,6 @@ import io.legado.app.constant.PageAnim
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.DefaultData
 import io.legado.app.help.coroutine.Coroutine
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.utils.BitmapUtils
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
@@ -681,15 +680,11 @@ object ReadBookConfig {
         var bgTypeNight: Int = 0, // 夜间背景类型
         private var darkStatusIcon: Boolean = true, // 白天是否暗色状态栏
         private var darkStatusIconNight: Boolean = false, // 晚上是否暗色状态栏
-        private var darkStatusIconEInk: Boolean = true,
         private var textColor: String = "#3E3D3B", // 白天文字颜色
         private var textColorNight: String = "#ADADAD", // 夜间文字颜色
-        private var textColorEInk: String = "#000000",
         private var textAccentColor: String = "#E53935", // 白天强调文字颜色
         private var textAccentColorNight: String = "#FE4D55", // 夜间强调文字颜色
-        private var textAccentColorEInk: String = "#000000",
         private var pageAnim: Int = 0, // 翻页动画
-        private var pageAnimEInk: Int = 4,
         var textFont: String = "", // 字体
         var textBold: Int = 0, // 正文字重 粗略模式: 0=正常, 1=粗体, 2=细体; 精细模式: 100~900
         var titleBold: Int = 0, // 标题字重 精细模式专用: 100~900，粗略模式下忽略此值
@@ -749,9 +744,6 @@ object ReadBookConfig {
     ) {
 
         @Transient
-        private var textColorIntEInk = -1
-
-        @Transient
         private var textColorIntNight = -1
 
         @Transient
@@ -760,24 +752,12 @@ object ReadBookConfig {
         @Transient
         private var initColorInt = false
 
-        /**
-         * 墨水屏渲染是否使用独立的 EInk 配置槽。
-         *
-         * 墨水屏渲染与日夜解耦：日间用 EInk 槽（纸白底/墨黑字），夜间回到夜间槽
-         * （墨黑底/浅灰字），与主流墨水屏设备夜间开启前光后的观感一致。
-         * 翻页动画例外，只要开着墨水屏渲染一律走 EInk 槽（见 [curPageAnim]）。
-         */
-        private fun useEInkSlot(): Boolean = AppConfig.isEInkMode && !AppConfig.isNightTheme
 
         private fun initColorInt() {
-            textColorIntEInk = textColorEInk.toColorIntOrDefault(0xFF000000.toInt())
             textColorIntNight = textColorNight.toColorIntOrDefault(0xFFADADAD.toInt())
             textColorInt = textColor.toColorIntOrDefault(0xFF3E3D3B.toInt())
             initColorInt = true
         }
-
-        @Transient
-        private var textAccentColorIntEInk = -1
 
         @Transient
         private var textAccentColorIntNight = -1
@@ -789,7 +769,6 @@ object ReadBookConfig {
         private var initAccentColorInt = false
 
         private fun initAccentColorInt() {
-            textAccentColorIntEInk = textAccentColorEInk.toColorIntOrDefault(0xFF000000.toInt())
             textAccentColorIntNight = textAccentColorNight.toColorIntOrDefault(0xFFFE4D55.toInt())
             textAccentColorInt = textAccentColor.toColorIntOrDefault(0xFFE53935.toInt())
             initAccentColorInt = true
@@ -805,11 +784,6 @@ object ReadBookConfig {
         fun setCurTextColor(color: Int) {
             val hex = color.argbHexString
             when {
-                useEInkSlot() -> {
-                    textColorEInk = hex
-                    textColorIntEInk = color
-                }
-
                 AppConfig.isNightTheme -> {
                     textColorNight = hex
                     textColorIntNight = color
@@ -826,21 +800,12 @@ object ReadBookConfig {
             if (!initColorInt) {
                 initColorInt()
             }
-            return when {
-                useEInkSlot() -> textColorIntEInk
-                AppConfig.isNightTheme -> textColorIntNight
-                else -> textColorInt
-            }
+            return if (AppConfig.isNightTheme) textColorIntNight else textColorInt
         }
 
         fun setCurTextAccentColor(color: Int) {
             val hex = color.argbHexString
             when {
-                useEInkSlot() -> {
-                    textAccentColorEInk = hex
-                    textAccentColorIntEInk = color
-                }
-
                 AppConfig.isNightTheme -> {
                     textAccentColorNight = hex
                     textAccentColorIntNight = color
@@ -857,62 +822,35 @@ object ReadBookConfig {
             if (!initAccentColorInt) {
                 initAccentColorInt()
             }
-            return when {
-                useEInkSlot() -> textAccentColorIntEInk
-                AppConfig.isNightTheme -> textAccentColorIntNight
-                else -> textAccentColorInt
-            }
+            return if (AppConfig.isNightTheme) textAccentColorIntNight else textAccentColorInt
         }
 
         fun setCurUnderlineColor(color: Int) {
             val hex = color.argbHexString
-            when {
-                useEInkSlot() -> underlineColor = hex
-                AppConfig.isNightTheme -> underlineColorNight = hex
-                else -> underlineColor = hex
-            }
+            if (AppConfig.isNightTheme) underlineColorNight = hex else underlineColor = hex
         }
 
         /**
          * 返回当前模式下划线颜色；为空或非法时回退到当前文字颜色。
          */
         fun curUnderlineColor(): Int {
-            val hex = when {
-                useEInkSlot() -> underlineColor
-                AppConfig.isNightTheme -> underlineColorNight
-                else -> underlineColor
-            }
+            val hex = if (AppConfig.isNightTheme) underlineColorNight else underlineColor
             return if (hex.isBlank()) curTextColor() else hex.toColorIntOrDefault(curTextColor())
         }
 
         fun setCurStatusIconDark(isDark: Boolean) {
-            when {
-                useEInkSlot() -> darkStatusIconEInk = isDark
-                AppConfig.isNightTheme -> darkStatusIconNight = isDark
-                else -> darkStatusIcon = isDark
-            }
+            if (AppConfig.isNightTheme) darkStatusIconNight = isDark else darkStatusIcon = isDark
         }
 
-        fun curStatusIconDark(): Boolean = when {
-            useEInkSlot() -> darkStatusIconEInk
-            AppConfig.isNightTheme -> darkStatusIconNight
-            else -> darkStatusIcon
-        }
+        fun curStatusIconDark(): Boolean = if (AppConfig.isNightTheme) darkStatusIconNight else darkStatusIcon
 
         fun setCurPageAnim(@PageAnim.Anim anim: Int) {
-            when {
-                AppConfig.isEInkMode -> pageAnimEInk = anim
-                else -> pageAnim = anim
-            }
+            pageAnim = anim
         }
 
-        fun curPageAnim(): Int = when {
-            AppConfig.isEInkMode -> pageAnimEInk
-            else -> pageAnim
-        }
+        fun curPageAnim(): Int = pageAnim
 
         fun setCurBg(bgType: Int, bg: String) {
-            // 背景只分日/夜两槽：墨水屏渲染沿用日/夜背景再转灰阶（见 [curBgDrawable]）
             when {
                 AppConfig.isNightTheme -> {
                     bgTypeNight = bgType
@@ -926,13 +864,7 @@ object ReadBookConfig {
             }
         }
 
-        /**
-         * 当前背景槽：日/夜。
-         *
-         * 墨水屏渲染沿用它们（在 [curBgDrawable] 里转灰阶），不再单独取 EInk 槽——
-         * 旧实现在墨水屏下用一个纯色顶掉了用户配的日/夜背景（含背景图），
-         * 看起来像"背景被清空了"。
-         */
+        /** 当前背景槽：日/夜。 */
         fun curBgStr(): String = if (AppConfig.isNightTheme) bgStrNight else bgStr
 
         fun curBgType(): Int = if (AppConfig.isNightTheme) bgTypeNight else bgType
@@ -975,10 +907,7 @@ object ReadBookConfig {
             } catch (e: Exception) {
                 e.printOnDebug()
             }
-            return (bgDrawable ?: appCtx.getCompatColor(R.color.background).toDrawable())
-                // 墨水屏渲染：背景（颜色或图片）转为灰阶，而不是换成一块纯色；
-                // 这里每次都新建 Drawable，改它自己的 colorFilter 不会污染别的读者
-                .apply { colorFilter = EInkRender.androidFilterOrNull() }
+            return bgDrawable ?: appCtx.getCompatColor(R.color.background).toDrawable()
         }
 
         fun getBgPath(bgIndex: Int): String? {
@@ -1012,21 +941,15 @@ object ReadBookConfig {
             "bgTypeNight" to bgTypeNight,
             "darkStatusIcon" to darkStatusIcon,
             "darkStatusIconNight" to darkStatusIconNight,
-            "darkStatusIconEInk" to darkStatusIconEInk,
             "textColor" to textColor,
             "textColorNight" to textColorNight,
-            "textColorEInk" to textColorEInk,
             "textColorInt" to textColorInt,
             "textColorIntNight" to textColorIntNight,
-            "textColorIntEInk" to textColorIntEInk,
             "textAccentColor" to textAccentColor,
             "textAccentColorNight" to textAccentColorNight,
-            "textAccentColorEInk" to textAccentColorEInk,
             "textAccentColorInt" to textAccentColorInt,
             "textAccentColorIntNight" to textAccentColorIntNight,
-            "textAccentColorIntEInk" to textAccentColorIntEInk,
             "pageAnim" to pageAnim,
-            "pageAnimEInk" to pageAnimEInk,
             "textFont" to textFont,
             "textBold" to textBold,
             "titleBold" to titleBold,

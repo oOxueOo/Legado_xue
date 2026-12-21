@@ -166,7 +166,7 @@ abstract class BaseActivity<VB : ViewBinding>(
         val bool = onCompatCreateOptionsMenu(menu)
         // 顶栏菜单图标必须与标题同色：这里传入顶栏的内容色（按顶栏实际底色取），而不是只传主题——
         // 只传主题时图标按"主题主色 / 背景色"取色，于是"我的"里的各个子界面（书源管理、目录规则、
-        // 替换净化、字典规则、主题设置、其它设置等）在自定义顶栏背景色、深色壁纸、墨水屏纸白顶栏
+        // 替换净化、字典规则、主题设置、其它设置等）在自定义顶栏背景色、深色壁纸、自定义顶栏背景色
         // 下会出现"标题深色、图标浅色"这类不一致
         val titleBar = findViewById<TitleBar>(R.id.title_bar)
         if (titleBar == null || titleBar.skipTopBarConfig) {
@@ -223,6 +223,12 @@ abstract class BaseActivity<VB : ViewBinding>(
     /** 应用任何背景图之前 decorView 的原始背景（主题纯色底），无背景图时恢复它而非把窗口背景置空 */
     private var defaultDecorBackground: Drawable? = null
 
+    /** 背景加载批次号：主题/背景签名变化或同步命中缓存后递增，用于丢弃过期的异步解码结果 */
+    private var backgroundLoadToken = 0
+
+    /** 当前正在异步解码的签名；同一签名解码中再次触发 upBackgroundImage 时直接跳过，避免重复解码 */
+    private var loadingBackgroundSignature: String? = null
+
     open fun upBackgroundImage() {
         if (!imageBg) return
         // 首次调用时记录原始窗口背景（initTheme 设置的纯色底），
@@ -236,19 +242,29 @@ abstract class BaseActivity<VB : ViewBinding>(
         // （底栏色值同步可读，见 MainActivity.applyNavigationBarPackage）。
         val signature = ThemeConfig.getBackgroundSignature(this)
         if (signature == null) {
-            onBackgroundDrawableLoaded(null)
+            backgroundLoadToken++
+            loadingBackgroundSignature = null
+            onBackgroundDrawableLoaded(null, null, isPlaceholder = false)
             return
         }
         // 命中进程级缓存：同步应用，Activity 重建/返回主界面时无需重新解码，无闪烁
         ThemeConfig.getCachedBgImage(signature)?.let {
-            onBackgroundDrawableLoaded(it)
+            backgroundLoadToken++
+            loadingBackgroundSignature = null
+            onBackgroundDrawableLoaded(it, signature, isPlaceholder = false)
             return
         }
+        // 同一签名已在解码中：保留现有占位和进行中的任务，不重复解码
+        if (loadingBackgroundSignature == signature) return
+        backgroundLoadToken++
+        val loadToken = backgroundLoadToken
+        loadingBackgroundSignature = signature
         // 未命中缓存且确实配置了背景图：先用最近一次应用的背景图占位，
-        // 避免异步解码期间先显示纯色底再跳变成背景图
+        // 避免异步解码期间先显示纯色底再跳变成背景图。
+        // 占位不是本签名的最终落地，调用方不得据此写入已加载签名。
         var placeholderApplied = false
         ThemeConfig.getLastBgImage(signature)?.let {
-            onBackgroundDrawableLoaded(it)
+            onBackgroundDrawableLoaded(it, signature, isPlaceholder = true)
             placeholderApplied = true
         }
         val windowSize = windowManager.windowSize
@@ -263,22 +279,32 @@ abstract class BaseActivity<VB : ViewBinding>(
                 null
             }
             withContext(Dispatchers.Main) {
-                if (!isFinishing && !isDestroyed) {
-                    if (drawable != null) {
-                        ThemeConfig.cacheBgImage(signature, drawable)
-                        onBackgroundDrawableLoaded(drawable)
-                    } else if (!placeholderApplied) {
-                        // 加载失败且无占位时回调 null（恢复纯色底，清除旧背景图），
-                        // 有占位时保留占位图，避免闪回纯色
-                        onBackgroundDrawableLoaded(null)
-                    }
+                if (isFinishing || isDestroyed) return@withContext
+                // 已有更新的加载批次，或主题/背景配置已变：丢弃这条过期结果，
+                // 防止旧主题图片晚到后覆盖新主题背景
+                if (loadToken != backgroundLoadToken) return@withContext
+                if (ThemeConfig.getBackgroundSignature(this@BaseActivity) != signature) {
+                    loadingBackgroundSignature = null
+                    return@withContext
+                }
+                loadingBackgroundSignature = null
+                if (drawable != null) {
+                    ThemeConfig.cacheBgImage(signature, drawable)
+                    onBackgroundDrawableLoaded(drawable, signature, isPlaceholder = false)
+                } else if (!placeholderApplied) {
+                    // 加载失败且无占位时回调 null（恢复纯色底，清除旧背景图），
+                    // 有占位时保留占位图，避免闪回纯色
+                    onBackgroundDrawableLoaded(null, signature, isPlaceholder = false)
                 }
             }
         }
     }
 
     /**
-     * 背景图异步解码完成回调（主线程）。
+     * 背景图加载完成回调（主线程）。
+     *
+     * [signature] 表示本次加载对应的背景签名；未配置背景图时为 null。
+     * [isPlaceholder] 为 true 表示这是异步解码期间的旧图占位，不代表当前主题背景已经落地。
      *
      * [drawable] 为 null 表示无背景图配置或加载失败，此时恢复 [defaultDecorBackground]
      * （进入界面时的主题纯色底），实现"清除背景图后回到纯色"。
@@ -289,7 +315,11 @@ abstract class BaseActivity<VB : ViewBinding>(
      * 必须覆写本方法而非在 [upBackgroundImage] 调用后同步取值——
      * 解码是异步的，[upBackgroundImage] 返回时背景尚未生效。
      */
-    protected open fun onBackgroundDrawableLoaded(drawable: Drawable?) {
+    protected open fun onBackgroundDrawableLoaded(
+        drawable: Drawable?,
+        signature: String?,
+        isPlaceholder: Boolean,
+    ) {
         window.decorView.background = drawable ?: defaultDecorBackground
     }
 

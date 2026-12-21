@@ -22,8 +22,9 @@
  */
 package io.legado.app.ui.debug
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppExposedDropdownMenu
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import io.legado.app.ui.theme.composeDialogShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -125,7 +127,7 @@ fun HttpDebugScreen(
     if (showUaDialog) {
         var tempUa by remember { mutableStateOf(customUa.ifEmpty { AppConfig.userAgent }) }
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = {
                 showUaDialog = false
                 uaIndex = 0
@@ -163,7 +165,8 @@ fun HttpDebugScreen(
         Dialog(onDismissRequest = { showRequestSrcDialog = false }) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = composeDialogShape(),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -204,8 +207,8 @@ fun HttpDebugScreen(
                         IconButton(onClick = { showMenu = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = "更多")
                         }
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
+                        AppDropdownMenu(
+                            modifier = Modifier,
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false },
                         ) {
@@ -316,7 +319,7 @@ fun HttpDebugScreen(
                                 },
                             )
 
-                            ExposedDropdownMenu(
+                            AppExposedDropdownMenu(
                                 expanded = methodExpanded,
                                 onDismissRequest = { methodExpanded = false },
                             ) {
@@ -380,7 +383,7 @@ fun HttpDebugScreen(
                             },
                         )
 
-                        ExposedDropdownMenu(
+                        AppExposedDropdownMenu(
                             expanded = uaExpanded,
                             onDismissRequest = { uaExpanded = false },
                         ) {

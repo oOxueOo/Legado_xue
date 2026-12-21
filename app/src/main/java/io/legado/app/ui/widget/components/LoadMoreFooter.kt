@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.components
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -105,7 +104,7 @@ fun LoadMoreFooter(
         AlertDialog(
             onDismissRequest = { showErrorDialog = false },
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             title = { Text(stringResource(R.string.error)) },
             text = { Text(message.orEmpty()) },
             confirmButton = {

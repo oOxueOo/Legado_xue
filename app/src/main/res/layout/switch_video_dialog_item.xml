@@ -3,13 +3,13 @@
     android:id="@+id/text1"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/card_video_background"
+    android:background="@drawable/bg_video_side_item"
     android:gravity="center_vertical"
     android:paddingLeft="15dp"
     android:paddingTop="10dp"
     android:paddingRight="15dp"
     android:paddingBottom="10dp"
-    android:textColor="#FFFFFF"
+    android:textColor="#F7F2E8"
     android:textSize="15sp">
 
 </TextView>

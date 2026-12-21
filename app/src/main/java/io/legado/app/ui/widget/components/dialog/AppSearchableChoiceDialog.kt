@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.components.dialog
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +42,7 @@ import io.legado.app.R
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.composeActionRadius
 import io.legado.app.ui.widget.components.VerticalScrollbar
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 可搜索的单选列表弹窗：顶部搜索框实时过滤选项，列表限高滚动带拖拽滚动块。
@@ -82,8 +82,8 @@ fun AppSearchableChoiceDialog(
     BasicAlertDialog(onDismissRequest = onDismissRequest) {
         Surface(
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = modifier.fillMaxWidth().eInkGrayscale(),
-            shape = MaterialTheme.shapes.large,
+            modifier = modifier.fillMaxWidth(),
+            shape = composeDialogShape(),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {

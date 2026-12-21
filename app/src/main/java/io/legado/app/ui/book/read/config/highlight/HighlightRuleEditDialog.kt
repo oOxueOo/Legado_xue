@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.annotation.ColorInt
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -37,6 +38,7 @@ import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.lib.theme.getSecondaryTextColor
 import io.legado.app.utils.ColorUtils
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.RealPathUtil
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.observeEvent
@@ -798,7 +800,7 @@ class HighlightRuleEditDialog @JvmOverloads constructor(
             val layoutNames = ReadBookConfig.configList.map { it.name }
             val savedSet = editingRule.layoutScope?.split(";")?.map { it.trim() }?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
             val checkedItems = BooleanArray(layoutNames.size) { index -> layoutNames[index] in savedSet }
-            android.app.AlertDialog.Builder(requireContext())
+            AlertDialog.Builder(requireContext())
                 .setTitle(getString(R.string.highlight_rule_layout_scope))
                 .setMultiChoiceItems(layoutNames.toTypedArray(), checkedItems) { _, which, isChecked ->
                     checkedItems[which] = isChecked
@@ -814,6 +816,7 @@ class HighlightRuleEditDialog @JvmOverloads constructor(
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
+                .applyTint()
         }
         binding.etLayoutScope.setOnClickListener { openLayoutScopePicker() }
         binding.spThemeScope.onItemSelectedListener =
@@ -999,7 +1002,7 @@ class HighlightRuleEditDialog @JvmOverloads constructor(
             options.add(img)
             assetItems.add(img)
         }
-        android.app.AlertDialog.Builder(requireContext())
+        AlertDialog.Builder(requireContext())
             .setTitle("选择背景图片")
             .setItems(options.toTypedArray()) { _, which ->
                 // 选择图片时，清除背景颜色
@@ -1019,6 +1022,7 @@ class HighlightRuleEditDialog @JvmOverloads constructor(
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+            .applyTint()
     }
 
     /** 九宫格调整入口行：仅在适配方式为九宫格且已设置背景图时显示 */
@@ -1336,7 +1340,7 @@ class HighlightRuleEditDialog @JvmOverloads constructor(
             preview.invalidate()
         }
 
-        val dialog = android.app.AlertDialog.Builder(requireContext())
+        val dialog = AlertDialog.Builder(requireContext())
             .setTitle("九宫格调整")
             // 行数较多，套一层滚动容器，小屏上不会挤掉确定/取消按钮
             .setView(android.widget.ScrollView(requireContext()).apply { addView(container) })
@@ -1364,10 +1368,11 @@ class HighlightRuleEditDialog @JvmOverloads constructor(
             .create()
         // neutral 的默认点击行为是关闭弹窗，这里手动接管成"只回退取值"
         dialog.setOnShowListener {
-            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
                 ?.setOnClickListener { applyDefaults() }
         }
         dialog.show()
+        dialog.applyTint()
     }
 
     /** 九宫格调整预览：居中显示背景图并叠加四条红色分割线，分割线随滑条实时移动 */

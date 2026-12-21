@@ -511,10 +511,6 @@
     <string name="switch_display_style">切換顯示樣式</string>
     <string name="import_per">導入本地書籍需存儲權限</string>
     <string name="night_theme">夜間模式</string>
-    <string name="eink_theme">E-Ink 模式</string>
-    <string name="eink_theme_desc">電子墨水屏模式</string>
-    <string name="enable_eink_render">啟用墨水屏渲染</string>
-    <string name="enable_eink_render_summary">日間與夜間模式均套用電子墨水屏顯示風格（介面與圖片轉為灰階，捲動會更耗效能）</string>
     <string name="get_storage_per">需要存儲權限</string>
     <string name="double_click_exit">再按一次退出程式</string>
     <string name="import_book_per">導入本地書籍需存儲權限</string>
@@ -572,9 +568,6 @@
     <string name="source_tab_info">詳情</string>
     <string name="source_tab_toc">目錄</string>
     <string name="source_tab_content">正文</string>
-
-    <string name="e_ink_mode">E-Ink 模式</string>
-    <string name="e_ink_mode_detail">去除動畫，優化電紙書使用體驗</string>
     <string name="web_menu">Web 服務</string>
     <string name="web_port_title">web 端口</string>
     <string name="web_port_summary">當前端口 %s</string>

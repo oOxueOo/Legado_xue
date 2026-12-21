@@ -6,7 +6,8 @@ import android.view.KeyEvent
 import android.view.ViewGroup
 import io.legado.app.constant.PreferKey
 import io.legado.app.databinding.DialogPageKeyBinding
-import io.legado.app.lib.theme.backgroundColor
+import io.legado.app.lib.theme.dialogPanelColor
+import io.legado.app.utils.applyRoundedDialogPanel
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.hideSoftInput
 import io.legado.app.utils.putPrefString
@@ -21,12 +22,16 @@ class PageKeyDialog(context: Context) : Dialog(context) {
     override fun onStart() {
         super.onStart()
         setLayout(0.9f, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val ctx = binding.contentView.context
+        // P5：与其余弹窗同口径——24dp 圆角 + dialogPanelColor，不再用直角 backgroundColor
+        window?.let { w ->
+            binding.contentView.applyRoundedDialogPanel(ctx, w, ctx.dialogPanelColor)
+        }
     }
 
     init {
         setContentView(binding.root)
         binding.run {
-            contentView.setBackgroundColor(context.backgroundColor)
             etPrev.setText(context.getPrefString(PreferKey.prevKeys))
             etNext.setText(context.getPrefString(PreferKey.nextKeys))
             tvReset.onClick {

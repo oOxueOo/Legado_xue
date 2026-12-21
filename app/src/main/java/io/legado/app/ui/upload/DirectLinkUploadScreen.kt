@@ -16,8 +16,8 @@
  */
 package io.legado.app.ui.upload
 
-import io.legado.app.lib.theme.eInkGrayscale
 
+import io.legado.app.ui.widget.components.menu.AppDropdownMenu
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -35,7 +35,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -53,6 +52,7 @@ import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
 import java.text.SimpleDateFormat
 import java.util.*
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 直链上传配置主界面
@@ -115,11 +115,10 @@ fun DirectLinkUploadScreen(
                             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more))
                         }
                         // 下拉菜单
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
+                        AppDropdownMenu(
+                            modifier = Modifier,
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
                         ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.paste_rule)) },
@@ -163,7 +162,7 @@ fun DirectLinkUploadScreen(
             // 标签页布局
             TabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 tabs.forEachIndexed { index, title ->
@@ -278,9 +277,8 @@ fun DirectLinkUploadScreen(
                 // 测试中状态
                 is UploadState.Testing -> {
                     AlertDialog(
-                        modifier = Modifier.eInkGrayscale(),
+                        modifier = Modifier,
                         onDismissRequest = { },
-                        containerColor = MaterialTheme.colorScheme.surface,
                         title = { Text("测试中") },
                         text = {
                             Row(
@@ -301,12 +299,11 @@ fun DirectLinkUploadScreen(
                 // 测试成功状态
                 is UploadState.TestSuccess -> {
                     AlertDialog(
-                        modifier = Modifier.eInkGrayscale(),
+                        modifier = Modifier,
                         onDismissRequest = {
                             testingRule = null
                             viewModel.resetUploadState()
                         },
-                        containerColor = MaterialTheme.colorScheme.surface,
                         title = { Text("测试成功") },
                         text = {
                             Column {
@@ -339,12 +336,11 @@ fun DirectLinkUploadScreen(
                 // 测试失败状态
                 is UploadState.TestError -> {
                     AlertDialog(
-                        modifier = Modifier.eInkGrayscale(),
+                        modifier = Modifier,
                         onDismissRequest = {
                             testingRule = null
                             viewModel.resetUploadState()
                         },
-                        containerColor = MaterialTheme.colorScheme.surface,
                         title = { Text("测试失败") },
                         text = { Text(state.message) },
                         confirmButton = {
@@ -498,11 +494,10 @@ fun RuleCard(
                         Icon(Icons.Default.MoreVert, "更多")
                     }
 
-                    DropdownMenu(
-                        modifier = Modifier.eInkGrayscale(),
+                    AppDropdownMenu(
+                        modifier = Modifier,
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
-                        containerColor = MaterialTheme.colorScheme.surface,
                     ) {
                         DropdownMenuItem(
                             text = { Text("设为默认") },
@@ -656,10 +651,10 @@ fun HistoryCard(
     // 完整文件名对话框
     if (showFullFileNameDialog) {
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { showFullFileNameDialog = false },
-            shape = RectangleShape,
-            containerColor = MaterialTheme.colorScheme.surface,
+            shape = composeDialogShape(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = { Text("完整名称") },
@@ -682,10 +677,10 @@ fun HistoryCard(
     // 完整规则名对话框
     if (showFullRuleSummaryDialog) {
         AlertDialog(
-            modifier = Modifier.eInkGrayscale(),
+            modifier = Modifier,
             onDismissRequest = { showFullRuleSummaryDialog = false },
-            shape = RectangleShape,
-            containerColor = MaterialTheme.colorScheme.surface,
+            shape = composeDialogShape(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = { Text("完整规则") },
@@ -949,9 +944,9 @@ fun RuleEditDialog(
     var compress by remember { mutableStateOf(rule?.compress ?: false) }
 
     AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
+        modifier = Modifier,
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(if (rule == null) "添加上传规则" else "编辑上传规则") },
         text = {
             // 表单内容

@@ -48,7 +48,6 @@ internal fun BookshelfShelfContent(
     groupId: Long = -1L,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
-    immediateScrollToTopTick: Int,
     onScrollBackwardChange: (Boolean) -> Unit,
     onBookClick: (BookshelfBookItem) -> Unit,
     onBookLongClick: (BookshelfBookItem) -> Unit,
@@ -68,7 +67,6 @@ internal fun BookshelfShelfContent(
             displayConfig = displayConfig,
             bottomPaddingPx = bottomPaddingPx,
             scrollToTopTick = scrollToTopTick,
-            immediateScrollToTopTick = immediateScrollToTopTick,
             onScrollBackwardChange = onScrollBackwardChange,
             onBookClick = onBookClick,
             onBookLongClick = onBookLongClick,
@@ -80,7 +78,6 @@ internal fun BookshelfShelfContent(
             displayConfig = displayConfig,
             bottomPaddingPx = bottomPaddingPx,
             scrollToTopTick = scrollToTopTick,
-            immediateScrollToTopTick = immediateScrollToTopTick,
             onScrollBackwardChange = onScrollBackwardChange,
             onBookClick = onBookClick,
             onBookLongClick = onBookLongClick,
@@ -92,7 +89,6 @@ internal fun BookshelfShelfContent(
             displayConfig = displayConfig,
             bottomPaddingPx = bottomPaddingPx,
             scrollToTopTick = scrollToTopTick,
-            immediateScrollToTopTick = immediateScrollToTopTick,
             onScrollBackwardChange = onScrollBackwardChange,
             onBookClick = onBookClick,
             onBookLongClick = onBookLongClick,
@@ -107,7 +103,6 @@ private fun BookshelfListContent(
     displayConfig: BookshelfDisplayConfig,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
-    immediateScrollToTopTick: Int,
     onScrollBackwardChange: (Boolean) -> Unit,
     onBookClick: (BookshelfBookItem) -> Unit,
     onBookLongClick: (BookshelfBookItem) -> Unit,
@@ -124,13 +119,9 @@ private fun BookshelfListContent(
     LaunchedEffect(canScrollBack) {
         onScrollBackwardChange(canScrollBack)
     }
-    LaunchedEffect(immediateScrollToTopTick) {
-        if (immediateScrollToTopTick > 0) listState.scrollToItem(0)
-    }
     LaunchedEffect(scrollToTopTick) {
         if (scrollToTopTick > 0) {
-            if (AppConfig.isEInkMode) listState.scrollToItem(0)
-            else listState.animateScrollToItem(0)
+            listState.animateScrollToItem(0)
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
@@ -171,7 +162,6 @@ private fun BookshelfGridContent(
     displayConfig: BookshelfDisplayConfig,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
-    immediateScrollToTopTick: Int,
     onScrollBackwardChange: (Boolean) -> Unit,
     onBookClick: (BookshelfBookItem) -> Unit,
     onBookLongClick: (BookshelfBookItem) -> Unit,
@@ -189,13 +179,9 @@ private fun BookshelfGridContent(
     LaunchedEffect(canScrollBack) {
         onScrollBackwardChange(canScrollBack)
     }
-    LaunchedEffect(immediateScrollToTopTick) {
-        if (immediateScrollToTopTick > 0) gridState.scrollToItem(0)
-    }
     LaunchedEffect(scrollToTopTick) {
         if (scrollToTopTick > 0) {
-            if (AppConfig.isEInkMode) gridState.scrollToItem(0)
-            else gridState.animateScrollToItem(0)
+            gridState.animateScrollToItem(0)
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
@@ -273,7 +259,6 @@ private fun BookshelfStaggeredContent(
     displayConfig: BookshelfDisplayConfig,
     bottomPaddingPx: Int,
     scrollToTopTick: Int,
-    immediateScrollToTopTick: Int,
     onScrollBackwardChange: (Boolean) -> Unit,
     onBookClick: (BookshelfBookItem) -> Unit,
     onBookLongClick: (BookshelfBookItem) -> Unit,
@@ -289,13 +274,9 @@ private fun BookshelfStaggeredContent(
     LaunchedEffect(canScrollBack) {
         onScrollBackwardChange(canScrollBack)
     }
-    LaunchedEffect(immediateScrollToTopTick) {
-        if (immediateScrollToTopTick > 0) gridState.scrollToItem(0)
-    }
     LaunchedEffect(scrollToTopTick) {
         if (scrollToTopTick > 0) {
-            if (AppConfig.isEInkMode) gridState.scrollToItem(0)
-            else gridState.animateScrollToItem(0)
+            gridState.animateScrollToItem(0)
         }
     }
     Box(modifier = modifier.fillMaxSize()) {

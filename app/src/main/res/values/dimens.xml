@@ -38,6 +38,9 @@
     <!-- Shared modern UI shape tokens -->
     <dimen name="ui_panel_radius">10dp</dimen>
     <dimen name="ui_action_radius">9dp</dimen>
+    <!-- 弹窗外壳统一圆角（P2：与 Compose AppAdaptiveDialog / Material3 AlertDialog 对齐） -->
+    <dimen name="ui_dialog_radius">24dp</dimen>
+    <dimen name="ui_menu_radius">12dp</dimen>
 
     <!-- Bookshelf tag bar -->
     <dimen name="bookshelf_tag_bar_height">38dp</dimen>

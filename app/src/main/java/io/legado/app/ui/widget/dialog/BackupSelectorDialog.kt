@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.dialog
 
-import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -26,6 +25,7 @@ import io.legado.app.ui.config.widget.SegmentedTabRow
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.widget.components.dialog.BaseComposeDialogFragment
 import io.legado.app.ui.widget.components.dialog.MultiSelectDialogContent
+import io.legado.app.ui.theme.composeDialogShape
 
 /**
  * 备份选择器弹窗。
@@ -112,10 +112,10 @@ private fun BackupSelectorLoadingDialog(
     ) {
         Surface(
             // 弹层是独立窗口，页面那层灰阶罩不到，这里再贴一次
-            modifier = Modifier.eInkGrayscale()
+            modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight(),
-            shape = MaterialTheme.shapes.large,
+            shape = composeDialogShape(),
             color = pageCardContainerColor(),
         ) {
             Box(

@@ -10,7 +10,6 @@ import android.view.View
 import androidx.appcompat.app.AlertDialog
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.utils.applyTint
 
 internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<AlertDialog> {
@@ -183,17 +182,6 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
         applyButtons()
         val dialog = builder.create()
         fixDialogWindowCompat(dialog)
-        if (AppConfig.isEInkMode) {
-            dialog.window?.run {
-                val attr = attributes
-                attr.dimAmount = 0f
-                attr.windowAnimations = 0
-                attributes = attr
-                setBackgroundDrawableResource(R.drawable.bg_eink_border_dialog)
-            }
-            // 内容视图要到 show() 才存在，这里挂一个一次性监听把灰阶层补上
-            dialog.setOnShowListener { shown -> applyEInkRootLayer(shown) }
-        }
         return dialog
     }
 
@@ -201,23 +189,7 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
         applyButtons()
         val dialog = builder.show().applyTint()
         fixDialogWindowCompat(dialog)
-        if (AppConfig.isEInkMode) {
-            dialog.window?.run {
-                val attr = attributes
-                attr.dimAmount = 0f
-                attr.windowAnimations = 0
-                attributes = attr
-                setBackgroundDrawableResource(R.drawable.bg_eink_border_dialog)
-            }
-            applyEInkRootLayer(dialog)
-        }
         return dialog
-    }
-
-    /** 墨水屏渲染：弹窗是独立窗口，Activity 的根层盖不到，给它自己的内容根挂一层灰阶 */
-    private fun applyEInkRootLayer(dialog: DialogInterface) {
-        val window = (dialog as? Dialog)?.window ?: return
-        EInkRender.applyRootLayer(window.findViewById(android.R.id.content))
     }
 
     /**
