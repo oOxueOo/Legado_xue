@@ -136,17 +136,17 @@
     <color name="regex_status_error">#D32F2F</color>
     <color name="regex_edit_border">#E0E0E0</color>
 
-    <!-- 默认主题颜色 (暖陶 · P1.5 低饱和暖陶) -->
-    <color name="default_primary">#ECE2D8</color>
-    <color name="default_accent">#8A5A44</color>
-    <color name="default_background">#FAF7F2</color>
-    <color name="default_bottom_background">#F0E8DF</color>
+    <!-- 默认主题颜色 (竹影 · 纯色自带主题) -->
+    <color name="default_primary">#DDE6DA</color>
+    <color name="default_accent">#55705C</color>
+    <color name="default_background">#F4F7F2</color>
+    <color name="default_bottom_background">#DDE6DA</color>
 
-    <!-- 默认夜间主题颜色 (暮陶 · P1.5 低饱和暖陶) -->
-    <color name="default_night_primary">#2A2420</color>
-    <color name="default_night_accent">#D9B5A2</color>
-    <color name="default_night_background">#161310</color>
-    <color name="default_night_bottom_background">#1F1A16</color>
+    <!-- 默认夜间主题颜色 (松烟 · 纯色自带主题) -->
+    <color name="default_night_primary">#232A25</color>
+    <color name="default_night_accent">#A7BFAF</color>
+    <color name="default_night_background">#141815</color>
+    <color name="default_night_bottom_background">#232A25</color>
 
     <!-- 主题 Tab 切换相关颜色 -->
 <color name="background_add_button">#04000000</color>

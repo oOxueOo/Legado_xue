@@ -6,12 +6,15 @@ import io.legado.app.constant.AppConst
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.dao.DailyReadStat
+import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.readRecord.ReadRecord
 import io.legado.app.data.entities.readRecord.ReadRecordDetail
 import io.legado.app.data.entities.readRecord.ReadRecordSession
 import io.legado.app.data.entities.readRecord.ReadRecordSessionDisplay
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.ReadRecordRepository
+import io.legado.app.constant.BookType
+import io.legado.app.help.book.isNotShelf
 import io.legado.app.help.config.AppConfig
 import io.legado.app.utils.getPrefInt
 import io.legado.app.utils.putPrefInt
@@ -65,6 +68,7 @@ data class ReadRecordUiState(
     val selectedRecords: Set<RecordIdentity> = emptySet(),
     val timelineHasMore: Boolean = false,
     val timelineLoadingMore: Boolean = false,
+    val recentBooks: List<Book> = emptyList(),
 )
 
 enum class DisplayMode {
@@ -329,16 +333,27 @@ class ReadRecordViewModel : ViewModel() {
         val timelineLoadingMore: Boolean,
         val isSelectionMode: Boolean,
         val selectedRecords: Set<RecordIdentity>,
+        val recentBooks: List<Book>,
     )
+
+    /** 最近实际使用：书架内小说/音频/视频，按最近阅读/播放时间倒序，Room Flow 自动刷新 */
+    private val recentBooksFlow = appDb.bookDao.flowAll().map { list ->
+        list.filter { book ->
+            !book.isNotShelf &&
+                book.durChapterTime > 0L &&
+                (book.type and (BookType.text or BookType.audio or BookType.video)) != 0
+        }.sortedByDescending { it.durChapterTime }
+    }.flowOn(Dispatchers.IO)
 
     private val extraState = combine(
         _timelineSessions,
         _timelineHasMore,
         _timelineLoadingMore,
         selectionState,
-    ) { sessions, hasMore, loadingMore, selection ->
+        recentBooksFlow,
+    ) { sessions, hasMore, loadingMore, selection, recentBooks ->
         val (isSel, selRecs) = selection
-        ExtraState(sessions, hasMore, loadingMore, isSel, selRecs)
+        ExtraState(sessions, hasMore, loadingMore, isSel, selRecs, recentBooks)
     }
 
     /**
@@ -402,6 +417,7 @@ class ReadRecordViewModel : ViewModel() {
             selectedRecords = extra.selectedRecords,
             timelineHasMore = extra.timelineHasMore,
             timelineLoadingMore = extra.timelineLoadingMore,
+            recentBooks = extra.recentBooks,
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(

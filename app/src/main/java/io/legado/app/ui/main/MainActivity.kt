@@ -168,6 +168,9 @@ class MainActivity :
     private var tabSwitchAnimator: ValueAnimator? = null
     private var tabSwitchTarget = -1
     private var applyingTabSwitch = false
+
+    /** 正在由 [updateBottomNavChecked] 同步底栏选中项，避免 selectedItemId 回调再次进入切页逻辑 */
+    private var syncingBottomNavSelection = false
     private val TAB_FADE_OUT_MS = 80f
     private val TAB_FADE_IN_MS = 120f
 
@@ -351,8 +354,7 @@ class MainActivity :
         // setCurrentItem 到 position 0 时不会触发 onPageSelected 回调，
         // 需要显式更新底部导航栏的选中状态
         val position = binding.viewPagerMain.currentItem
-        val menuItemId = fragmentIdToMenuItemId(realPositions[position])
-        binding.bottomNavigationView.menu.findItem(menuItemId)?.isChecked = true
+        updateBottomNavChecked(position)
         onBackPressedDispatcher.addCallback(this) {
             if (tabSwitchAnimator != null) cancelTabSwitchAnimation()
             val bsPos = bookshelfPosition()
@@ -412,6 +414,8 @@ class MainActivity :
     }
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
+        // setSelectedItemId 会回调这里；同步阶段直接放行，让 BottomNavigationView 自行刷新选中项
+        if (syncingBottomNavSelection) return false
         val target = when (item.itemId) {
             R.id.menu_bookshelf -> bookshelfPosition()
             R.id.menu_homepage -> realPositions.indexOf(idHomepage)
@@ -515,7 +519,16 @@ class MainActivity :
     private fun updateBottomNavChecked(position: Int) {
         val fragmentId = realPositions.getOrNull(position) ?: return
         val menuItemId = fragmentIdToMenuItemId(fragmentId)
-        binding.bottomNavigationView.menu.findItem(menuItemId)?.isChecked = true
+        val nav = binding.bottomNavigationView
+        val item = nav.menu.findItem(menuItemId) ?: return
+        if (nav.selectedItemId == menuItemId && item.isChecked) return
+        syncingBottomNavSelection = true
+        try {
+            // selectedItemId 会走 BottomNavigationView 自己的选中链路，同步 itemView 的 selected 状态与旧项取消选中
+            nav.selectedItemId = menuItemId
+        } finally {
+            syncingBottomNavSelection = false
+        }
     }
 
     /** 取消点击淡入淡出并恢复完全不透明，同时把底栏强调色拉回当前真实页面 */
@@ -1028,8 +1041,7 @@ class MainActivity :
 
         // 根据当前 ViewPager 位置设置底部导航栏选中状态
         val currentPosition = binding.viewPagerMain.currentItem.coerceAtMost(bottomMenuCount - 1)
-        val menuItemId = fragmentIdToMenuItemId(realPositions[currentPosition])
-        menu.findItem(menuItemId)?.isChecked = true
+        updateBottomNavChecked(currentPosition)
 
         // 应用底栏导航栏配置（布局模式、效果、背景色、透明度、自定义图标）
         applyNavigationBarPackage()
@@ -1074,9 +1086,7 @@ class MainActivity :
             ensureFullOffscreenPageLimit()
             // recreate() 不带 savedInstanceState，这里实时记录，重建后才能回到本页
             lastTabFragmentId = realPositions[position]
-            val fragmentId = realPositions[position]
-            val menuItemId = fragmentIdToMenuItemId(fragmentId)
-            binding.bottomNavigationView.menu.findItem(menuItemId)?.isChecked = true
+            updateBottomNavChecked(position)
         }
 
         override fun onPageScrollStateChanged(state: Int) {
@@ -1243,6 +1253,7 @@ class MainActivity :
         bottomNavigationView.itemTextColor = io.legado.app.lib.theme.Selector.colorBuild()
             .setDefaultColor(getSecondaryTextColor(textIsDark))
             .setSelectedColor(accentColor)
+            .setCheckedColor(accentColor)
             .create()
         bottomNavigationView.post {
             applyBottomNavigationSelectedIndicator()

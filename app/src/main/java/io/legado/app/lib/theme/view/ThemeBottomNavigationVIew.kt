@@ -56,6 +56,7 @@ class ThemeBottomNavigationVIew(context: Context, attrs: AttributeSet) :
         return Selector.colorBuild()
             .setDefaultColor(textColor)
             .setSelectedColor(ThemeStore.accentColor(context))
+            .setCheckedColor(ThemeStore.accentColor(context))
             .create()
     }
 

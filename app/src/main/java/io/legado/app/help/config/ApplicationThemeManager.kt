@@ -52,11 +52,11 @@ object ApplicationThemeManager {
     const val builtinThemeId = "builtin_default_app_theme"
 
     /** 内置默认应用主题引用的 assets 默认阅读主题名（日间/夜间） */
-    private const val builtinDayThemeName = "蓝煤灰"
-    private const val builtinNightThemeName = "黑白"
+    private const val builtinDayThemeName = "竹影"
+    private const val builtinNightThemeName = "松烟"
 
     /**
-     * 内置默认应用主题：日间用「蓝煤灰」、夜间用「黑白」，顶栏/底栏取默认内置配置，封面图集不设置。
+     * 内置默认应用主题：日间用「竹影」、夜间用「松烟」，顶栏/底栏取默认内置配置，封面图集不设置。
      * 日夜间子主题取 assets 默认阅读主题的拷贝，找不到同名时回退到该模式的第一个默认主题。
      * 注意：深拷贝的前提是 [ThemeConfig.Config] 只含原始类型/String 字段；若日后增加集合等
      * 可变引用字段，[builtinConfigCopy] 需要同步加深拷贝层级。

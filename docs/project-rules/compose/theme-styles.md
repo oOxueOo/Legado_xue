@@ -26,13 +26,14 @@
 
 后续页面改造（P2+）取色遵循：主色只用于选中/进度/可交互；选中底用 `primaryContainer`，次级信息用 `onSurfaceVariant`，描边用 `outlineVariant`，弹层用对应 `surfaceContainer*`。
 
-#### 7.1.2 P1.5 默认主题「暖陶 / 暮陶」（低饱和 C 定稿）
+#### 7.1.2 内置纯色主题「竹影 / 松烟」「雾蓝 / 夜岚」
 
-- 色值入口：`res/values/colors.xml` 的 `default_*`（昼「暖陶」/ 夜「暮陶」）；`defaultData/themeConfig.json` 顶部预置同名两项。
-- 昼「暖陶」：主色/topbar `#ECE2D8`，强调 `#8A5A44`，背景 `#FAF7F2`，底栏 `#F0E8DF`，正文 `#241E1A`，次文字 `#5C5048`，封面框线 `#A77860`。
-- 夜「暮陶」：主色/topbar `#2A2420`，强调 `#D9B5A2`，背景 `#161310`，底栏 `#1F1A16`，正文 `#ECE3DB`，次文字 `#C9BAB0`，封面框线 `#B08C7A`。
-- 内置素材：`assets/defaultTheme/nuantao/`（主页/封面/启动 昼夜 6 张）、`assets/bg/暖陶暮陶-阅读.jpg` 与 `暖陶暮陶-阅读Y.jpg`；首次安装由 `ThemeConfig.seedDefaultThemeIfNeeded()` 一次性写入偏好，老用户自定义主题不覆盖。
-- 素材规范沿用：主页/阅读/启动 1152×2048 9:16，封面 1330×1773 3:4，JPG q90/4:4:4；阅读背景仅上下装饰带、正文区无装饰无光源；启动页文字固定上部。
+- 仅保留两套纯色自带主题，无壁纸、无旧版其余内置主题：
+  - A：昼「竹影」主色/topbar/底栏 `#DDE6DA`、强调 `#55705C`、背景 `#F4F7F2`、正文 `#2E3831`、次文字 `#68756C`；夜「松烟」`#232A25 / #A7BFAF / #141815 / #E8EFE7 / #95A399`。
+  - B：昼「雾蓝」`#DCE5EC / #526E82 / #F5F8FA / #2B3741 / #667783`；夜「夜岚」`#1E2832 / #A7BDD0 / #11161B / #E6EEF4 / #92A3B1`。
+- 色值入口：`res/values/colors.xml` 默认昼夜值、`defaultData/themeConfig.json` 仅 4 个纯色预置；`defaultData/readConfig.json` 首个预置阅读背景为纯色对应值。
+- 内置素材：`assets/defaultTheme/purecolor/{zhuying,songyan,wulan,yelan}_{splash,cover}.jpg`，欢迎页 1152×2048 主色满底 + 强调色魏碑「阅读」「享受美好时光」；默认封面 1330×1773 3:4、主色底 + 强调色 40px 边框 + 左上竖排魏碑「阅读」+ 底部主题名。
+- 应用内置纯色主题时同步写入对应欢迎页/默认封面；旧版内置主题与旧素材（`nuantao`、`暖陶暮陶-阅读*`）在启动迁移时清理。主题名固定 2 字；`ThemeConfig.kt` 中旧主题名仅保留用于迁移识别。
 
 #### 7.1.3 弹窗外壳统一（P2）
 

@@ -65,7 +65,7 @@ data class NavigationBarConfig(
     var layoutMode: String = LAYOUT_FLOATING,
     var effectMode: String = EFFECT_GLASS,
     var backgroundColor: Int? = null,
-    var opacity: Int = 76,
+    var opacity: Int = 100,
     var borderColor: Int? = null,
     var borderAlpha: Int = 100,
     var icons: Map<String, String> = emptyMap(),
@@ -214,7 +214,7 @@ data class NavigationBarConfig(
             isBuiltin = true,
             layoutMode = LAYOUT_STANDARD,
             effectMode = EFFECT_SOLID,
-            opacity = 30,
+            opacity = 100,
             updatedAt = 0L,
         )
 
@@ -225,7 +225,7 @@ data class NavigationBarConfig(
             isBuiltin = true,
             layoutMode = LAYOUT_STANDARD,
             effectMode = EFFECT_SOLID,
-            opacity = 30,
+            opacity = 100,
             updatedAt = 0L,
         )
 

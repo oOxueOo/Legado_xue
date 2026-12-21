@@ -1,32 +1,33 @@
 package io.legado.app.ui.book.readRecord
 
-
-import io.legado.app.ui.widget.components.menu.AppDropdownMenu
-import android.graphics.Bitmap
-import android.os.Build
-import android.graphics.drawable.Drawable
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,33 +35,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.legado.app.R
-import io.legado.app.data.entities.readRecord.ReadRecord
-import io.legado.app.data.entities.readRecord.ReadRecordDetail
-import io.legado.app.data.entities.readRecord.ReadRecordSession
-import io.legado.app.help.glide.ImageLoader
-import io.legado.app.ui.book.readRecord.components.HeatmapCalendarBottomSheet
-import io.legado.app.ui.book.readRecord.components.HeatmapMode
+import io.legado.app.constant.BookType
+import io.legado.app.data.entities.Book
 import io.legado.app.ui.book.readRecord.components.SummaryCard
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageTopBarBackground
-import io.legado.app.ui.theme.pageTopBarColors
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.ui.widget.components.settings.AppPanelListSurface
-import io.legado.app.ui.widget.components.swipe.SwipeActionContainer
-import io.legado.app.ui.widget.components.swipe.rememberSwipeDeleteAction
-import io.legado.app.utils.formatReadDuration
-import com.bumptech.glide.request.target.CustomTarget
-import com.bumptech.glide.request.transition.Transition
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 import java.text.SimpleDateFormat
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/**
+ * 阅读记录页（精简版）：
+ * 顶栏仅返回 + 标题；上半累计卡片仅保留累计时长、最长连续、今日时长、本月时长；
+ * 下方为小说/音频/视频混排的「最近阅读」列表，一行一本，按最近实际使用时间倒序，
+ * 数据由 Room Flow 驱动，实时同步且重启后一致。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadRecordScreen(
@@ -69,353 +63,34 @@ fun ReadRecordScreen(
     showBackIcon: Boolean = true,
     extraBottomPadding: Dp = 0.dp,
     onBookClick: (String, String) -> Unit,
-    /** 外部每次加一，用来触发一次时间线重查（页面重新可见时用） */
     refreshToken: Int = 0,
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    // 时间线是分页快照，不会跟着数据库自动更新；页面重新可见时重查一次首屏
-    LaunchedEffect(refreshToken) {
-        if (refreshToken > 0) {
-            viewModel.refreshTimeline()
-        }
-    }
-
     val state by viewModel.uiState.collectAsState()
-    val displayMode by viewModel.displayMode.collectAsState()
-    val enableReadRecord by viewModel.enableReadRecord.collectAsState()
-    var showSearch by remember { mutableStateOf(false) }
-    var showCalendar by remember { mutableStateOf(false) }
-    var showOverflowMenu by remember { mutableStateOf(false) }
-    var heatmapMode by remember { mutableStateOf(HeatmapMode.TIME) }
-    val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val topBarColors = pageTopBarColors()
-    val searchFieldColor = readRecordCardContainerColor()
-
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var pendingDeleteAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var skipDeleteConfirm by remember { mutableStateOf(false) }
-
-    var showMergeDialog by remember { mutableStateOf(false) }
-    var selectedRecord by remember { mutableStateOf<ReadRecord?>(null) }
-    var showMergeAllDialog by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    if (showDeleteConfirm && pendingDeleteAction != null) {
-        AlertDialog(
-            modifier = Modifier,
-            onDismissRequest = { showDeleteConfirm = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text(stringResource(R.string.rr_confirm_delete)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.rr_confirm_delete_msg))
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = skipDeleteConfirm,
-                            onCheckedChange = { skipDeleteConfirm = it },
-                        )
-                        Text(stringResource(R.string.rr_dont_show_again), modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingDeleteAction?.invoke()
-                    showDeleteConfirm = false
-                    pendingDeleteAction = null
-                }) {
-                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    pendingDeleteAction = null
-                }) {
-                    Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurface)
-                }
-            },
-        )
-    }
-
-    if (showMergeDialog && selectedRecord != null) {
-        val candidates = produceState(initialValue = emptyList<ReadRecord>()) {
-            value = viewModel.getMergeCandidates(selectedRecord!!)
-        }.value
-
-        AlertDialog(
-            modifier = Modifier,
-            onDismissRequest = { showMergeDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text(stringResource(R.string.rr_merge_same_name)) },
-            text = {
-                if (candidates.isEmpty()) {
-                    Text(stringResource(R.string.rr_no_merge_candidates))
-                } else {
-                    Column {
-                        Text(stringResource(R.string.rr_select_merge_target, selectedRecord!!.bookName))
-                        candidates.forEach { record ->
-                            Text(
-                                text = "· ${record.bookName} - ${record.bookAuthor.ifBlank { stringResource(R.string.rr_unknown_author) }}",
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.mergeReadRecords(selectedRecord!!, candidates)
-                    showMergeDialog = false
-                }) {
-                    Text(stringResource(R.string.rr_merge), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showMergeDialog = false }) {
-                    Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurface)
-                }
-            },
-        )
-    }
-
-    if (showMergeAllDialog) {
-        AlertDialog(
-            modifier = Modifier,
-            onDismissRequest = { showMergeAllDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text(stringResource(R.string.rr_merge_all_same_name)) },
-            text = { Text(stringResource(R.string.rr_merge_all_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.mergeAllSameNameRecords { mergedCount ->
-                        android.widget.Toast.makeText(
-                            context,
-                            if (mergedCount > 0) {
-                                context.getString(R.string.rr_merge_all_done, mergedCount)
-                            } else {
-                                context.getString(R.string.rr_merge_all_none)
-                            },
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                    showMergeAllDialog = false
-                }) {
-                    Text(stringResource(R.string.rr_merge), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showMergeAllDialog = false }) {
-                    Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurface)
-                }
-            },
-        )
-    }
 
     AppScaffold(
         topBar = {
-            if (state.isSelectionMode) {
-                TopAppBar(
-                    modifier = Modifier.pageTopBarBackground(topBarColors),
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
-                        navigationIconContentColor = topBarColors.contentColor,
-                        titleContentColor = topBarColors.contentColor,
-                        actionIconContentColor = topBarColors.contentColor,
-                    ),
-                    title = {
-                        Text(
-                            text = stringResource(R.string.rr_selected_items, state.selectedRecords.size),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { viewModel.exitSelectionMode() }) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.rr_cancel_selection))
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { viewModel.selectAllRecords(displayMode) }) {
-                            Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.select_all))
-                        }
-                        IconButton(onClick = {
-                            if (state.selectedRecords.isNotEmpty()) {
-                                pendingDeleteAction = { viewModel.deleteSelectedRecords() }
-                                showDeleteConfirm = true
-                            }
-                        }) {
-                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.rr_delete_selected))
-                        }
-                    },
-                )
-            } else {
-                AppPageTopBar(
-                    title = stringResource(R.string.read_record),
-                    subtitle = when (displayMode) {
-                        DisplayMode.AGGREGATE -> stringResource(R.string.rr_aggregate_view)
-                        DisplayMode.TIMELINE -> stringResource(R.string.rr_timeline_view_desc)
-                        DisplayMode.LATEST -> stringResource(R.string.rr_latest_read_desc)
-                        DisplayMode.READ_TIME -> stringResource(R.string.rr_read_duration_desc)
-                    },
-                    onBackClick = onBackClick,
-                    showBack = showBackIcon,
-                    scrollBehavior = scrollBehavior,
-                    actions = {
-                        IconButton(onClick = { showSearch = !showSearch }) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search))
-                        }
-                        IconButton(onClick = { showCalendar = true }) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = stringResource(R.string.rr_calendar))
-                        }
-                        IconButton(onClick = {
-                            viewModel.setDisplayMode(
-                                when (displayMode) {
-                                    DisplayMode.AGGREGATE -> DisplayMode.TIMELINE
-                                    DisplayMode.TIMELINE -> DisplayMode.LATEST
-                                    DisplayMode.LATEST -> DisplayMode.READ_TIME
-                                    DisplayMode.READ_TIME -> DisplayMode.AGGREGATE
-                                },
-                            )
-                        }) {
-                            Icon(
-                                imageVector = when (displayMode) {
-                                    DisplayMode.AGGREGATE -> Icons.Default.Timeline
-                                    DisplayMode.TIMELINE -> Icons.Default.List
-                                    DisplayMode.LATEST -> Icons.Default.AutoAwesome
-                                    DisplayMode.READ_TIME -> Icons.Default.Schedule
-                                },
-                                contentDescription = stringResource(R.string.rr_switch_view),
-                            )
-                        }
-                        Box {
-                            IconButton(onClick = { showOverflowMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_menu))
-                            }
-                            AppDropdownMenu(
-                                modifier = Modifier,
-                                expanded = showOverflowMenu,
-                                onDismissRequest = { showOverflowMenu = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(if (enableReadRecord) stringResource(R.string.rr_close_record) else stringResource(R.string.rr_open_record))
-                                    },
-                                    onClick = {
-                                        viewModel.setEnableReadRecord(!enableReadRecord)
-                                        showOverflowMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = if (enableReadRecord) {
-                                                Icons.Default.VisibilityOff
-                                            } else {
-                                                Icons.Default.Visibility
-                                            },
-                                            contentDescription = null,
-                                        )
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(stringResource(R.string.rr_merge_all_same_name))
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showMergeAllDialog = true
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.MergeType,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    },
-                )
-            }
+            AppPageTopBar(
+                title = stringResource(R.string.read_record),
+                onBackClick = onBackClick,
+                showBack = showBackIcon,
+                scrollBehavior = scrollBehavior,
+            )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            AnimatedVisibility(visible = showSearch) {
-                OutlinedTextField(
-                    value = state.searchKey ?: "",
-                    onValueChange = { viewModel.setSearchKey(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text(stringResource(R.string.rr_search_books)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (state.searchKey?.isNotEmpty() == true) {
-                            IconButton(onClick = { viewModel.setSearchKey("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.clear))
-                            }
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = searchFieldColor,
-                        unfocusedContainerColor = searchFieldColor,
-                        disabledContainerColor = searchFieldColor,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    singleLine = true,
-                )
-            }
-
             if (state.isLoading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            } else if (
-                (displayMode == DisplayMode.AGGREGATE && state.groupedRecords.isEmpty()) ||
-                (displayMode == DisplayMode.TIMELINE && state.timelineRecords.isEmpty()) ||
-                (displayMode == DisplayMode.LATEST && state.latestRecords.isEmpty()) ||
-                (displayMode == DisplayMode.READ_TIME && state.readTimeRecords.isEmpty())
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.MenuBook,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.rr_no_records),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             } else {
-                // 与「我的」页统一：整块圆角面板铺满，汇总块与记录行都在面板内滚动
                 AppPanelListSurface(
                     modifier = Modifier
                         .fillMaxSize()
@@ -427,11 +102,8 @@ fun ReadRecordScreen(
                         )
                 ) {
                     LazyColumn(
-                        state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            bottom = AppDimens.panelSpacing
-                        ),
+                        contentPadding = PaddingValues(bottom = AppDimens.panelSpacing),
                     ) {
                         item {
                             SummaryCard(
@@ -441,712 +113,54 @@ fun ReadRecordScreen(
                                 activeDays = state.activeDays,
                                 currentStreak = state.currentStreak,
                                 longestStreak = state.longestStreak,
-                                bookCount = state.latestRecords.size,
+                                bookCount = state.recentBooks.size,
                             )
                         }
-
-                        RecordListContent(
-                            displayMode = displayMode,
-                            state = state,
-                            viewModel = viewModel,
-                            onBookClick = onBookClick,
-                            onConfirmDelete = { action ->
-                                if (skipDeleteConfirm) {
-                                    action()
-                                } else {
-                                    pendingDeleteAction = action
-                                    showDeleteConfirm = true
-                                }
-                            },
-                            onMergeClick = { record ->
-                                selectedRecord = record
-                                showMergeDialog = true
-                            },
-                        )
-                    }
-                }
-            }
-
-            // Timeline 模式：滚动接近底部时自动加载更多
-            val shouldLoadMore = remember {
-                derivedStateOf {
-                    displayMode == DisplayMode.TIMELINE &&
-                        state.timelineHasMore &&
-                        !state.timelineLoadingMore &&
-                        listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index != null &&
-                        listState.layoutInfo.visibleItemsInfo.lastOrNull()!!.index >=
-                        listState.layoutInfo.totalItemsCount - 5
-                }
-            }
-            LaunchedEffect(shouldLoadMore.value) {
-                if (shouldLoadMore.value) {
-                    viewModel.loadMoreTimelineSessions()
-                }
-            }
-        }
-    }
-
-    if (showCalendar) {
-        HeatmapCalendarBottomSheet(
-            dailyReadCounts = state.dailyReadCounts,
-            dailyReadTimes = state.dailyReadTimes,
-            currentMode = heatmapMode,
-            selectedDate = state.selectedDate,
-            onDateSelected = { viewModel.setSelectedDate(it) },
-            onModeChanged = { heatmapMode = it },
-            onDismiss = { showCalendar = false },
-        )
-    }
-}
-
-private suspend fun loadReadRecordCoverBitmap(context: android.content.Context, coverPath: String?): Bitmap? {
-    if (coverPath.isNullOrBlank()) return null
-    // 在协程仍存活时（页面未销毁）先取得 RequestManager，取消时复用；
-    // 若在 invokeOnCancellation 里调用 Glide.with(context)，页面可能已 destroy，
-    // Glide 会抛 "You cannot start a load for a destroyed activity" 导致整个应用崩溃
-    val requestManager = com.bumptech.glide.Glide.with(context)
-    return suspendCancellableCoroutine<Bitmap?> { cont ->
-        // Glide 不保证回调顺序，onResourceReady 和 onLoadFailed 可能被先后调用
-        // （Activity 从后台恢复时 Glide 会重新调度资源），
-        // 用 AtomicBoolean 保证 resume 只执行一次，避免 "Already resumed" 崩溃
-        val resumed = java.util.concurrent.atomic.AtomicBoolean(false)
-        val target = object : CustomTarget<Bitmap>() {
-            override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-                if (resumed.compareAndSet(false, true) && cont.isActive) {
-                    cont.resume(resource)
-                }
-            }
-
-            override fun onLoadCleared(placeholder: Drawable?) {
-                // 无需清理，Bitmap 由 UI 持有
-            }
-
-            override fun onLoadFailed(errorDrawable: Drawable?) {
-                if (resumed.compareAndSet(false, true) && cont.isActive) {
-                    cont.resume(null)
-                }
-            }
-        }
-        cont.invokeOnCancellation {
-            // 取消回调可能发生在 Activity 销毁流程中，必须吞掉一切异常，
-            // 否则会以 CompletionHandlerException 的形式击杀进程
-            runCatching { requestManager.clear(target) }
-        }
-        ImageLoader.loadBitmap(context, coverPath)
-            .into(target)
-    }
-}
-
-@Suppress("UNUSED_PARAMETER")
-private fun LazyListScope.RecordListContent(
-    displayMode: DisplayMode,
-    state: ReadRecordUiState,
-    viewModel: ReadRecordViewModel,
-    onBookClick: (String, String) -> Unit,
-    onConfirmDelete: (() -> Unit) -> Unit,
-    onMergeClick: (ReadRecord) -> Unit,
-) {
-    when (displayMode) {
-        DisplayMode.AGGREGATE -> {
-            state.groupedRecords.toSortedMap(compareByDescending { it }).forEach { (date, details) ->
-                item(key = "header_$date") {
-                    DateHeader(date = date, totalDuration = details.sumOf { it.readTime })
-                }
-                items(items = details.sortedByDescending { it.readTime }, key = { detailRecordKey(date, it) }) { detail ->
-                    RecordDetailItem(
-                        detail = detail,
-                        viewModel = viewModel,
-                        isSelectionMode = state.isSelectionMode,
-                        isSelected = viewModel.isSelected(detail),
-                        onClick = {
-                            if (state.isSelectionMode) {
-                                viewModel.toggleRecordSelection(detail)
-                            } else {
-                                onBookClick(detail.bookName, detail.bookAuthor)
-                            }
-                        },
-                        onLongClick = {
-                            if (!state.isSelectionMode) {
-                                viewModel.enterSelectionMode(detail)
-                            }
-                        },
-                        onDelete = { onConfirmDelete { viewModel.deleteDetail(detail) } },
-                    )
-                }
-            }
-        }
-        DisplayMode.TIMELINE -> {
-            state.timelineRecords.forEach { (date, displays) ->
-                item(key = "timeline_header_$date") {
-                    TimelineDateHeader(
-                        date = date,
-                        totalDuration = state.dailyReadTimes[
-                            LocalDate.parse(date, DateTimeFormatter.ISO_LOCAL_DATE),
-                        ] ?: 0L,
-                        onRefresh = { viewModel.refreshTimeline() },
-                    )
-                }
-                displays.forEachIndexed { index, display ->
-                    item(key = "timeline_item_$date|${display.session.id}|${display.session.startTime}") {
-                        TimelineSessionView(
-                            session = display.session,
-                            readTime = display.readTime,
-                            episodeStart = display.episodeStart,
-                            episodeEnd = display.episodeEnd,
-                            isLast = index == displays.size - 1,
-                            viewModel = viewModel,
-                            isSelectionMode = state.isSelectionMode,
-                            isSelected = viewModel.isSelected(display.session),
-                            onClick = {
-                                if (state.isSelectionMode) {
-                                    viewModel.toggleRecordSelection(display.session)
-                                } else {
-                                    onBookClick(display.session.bookName, display.session.bookAuthor)
-                                }
-                            },
-                            onLongClick = {
-                                if (!state.isSelectionMode) {
-                                    viewModel.enterSelectionMode(display.session)
-                                }
-                            },
-                            onDelete = {
-                                onConfirmDelete { viewModel.deleteSession(display.session) }
-                            },
-                        )
-                    }
-                }
-            }
-            // 分页加载指示器
-            if (state.timelineLoadingMore) {
-                item(key = "timeline_loading_more") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-            }
-        }
-        DisplayMode.LATEST -> {
-            items(items = state.latestRecords, key = { latestRecordKey(it) }) { record ->
-                LatestRecordItem(
-                    record = record,
-                    viewModel = viewModel,
-                    isSelectionMode = state.isSelectionMode,
-                    isSelected = viewModel.isSelected(record),
-                    onClick = {
-                        if (state.isSelectionMode) {
-                            viewModel.toggleRecordSelection(record)
-                        } else {
-                            onBookClick(record.bookName, record.bookAuthor)
-                        }
-                    },
-                    onLongClick = {
-                        if (!state.isSelectionMode) {
-                            viewModel.enterSelectionMode(record)
-                        }
-                    },
-                    onDelete = { onConfirmDelete { viewModel.deleteReadRecord(record) } },
-                    onMerge = { onMergeClick(record) },
-                )
-            }
-        }
-        DisplayMode.READ_TIME -> {
-            items(items = state.readTimeRecords, key = { readTimeRecordKey(it) }) { record ->
-                ReadTimeRecordItem(
-                    record = record,
-                    viewModel = viewModel,
-                    isSelectionMode = state.isSelectionMode,
-                    isSelected = viewModel.isSelected(record),
-                    onClick = {
-                        if (state.isSelectionMode) {
-                            viewModel.toggleRecordSelection(record)
-                        } else {
-                            onBookClick(record.bookName, record.bookAuthor)
-                        }
-                    },
-                    onLongClick = {
-                        if (!state.isSelectionMode) {
-                            viewModel.enterSelectionMode(record)
-                        }
-                    },
-                    onDelete = { onConfirmDelete { viewModel.deleteReadRecord(record) } },
-                )
-            }
-        }
-    }
-}
-
-private fun detailRecordKey(date: String, detail: ReadRecordDetail): String = "agg_item_$date|${detail.deviceId}|${detail.bookName}|${detail.bookAuthor}"
-
-private fun latestRecordKey(record: ReadRecord): String = "latest_${record.deviceId}|${record.bookName}|${record.bookAuthor}"
-
-private fun readTimeRecordKey(record: ReadRecord): String = "readtime_${record.deviceId}|${record.bookName}|${record.bookAuthor}"
-
-@Composable
-private fun DateHeader(date: String, totalDuration: Long) {
-    val context = LocalContext.current
-    val headerColor = readRecordHeaderContainerColor()
-    val secondaryTextColor = readRecordSecondaryTextColor()
-    val todayStr = stringResource(R.string.rr_today)
-    val yesterdayStr = stringResource(R.string.rr_yesterday)
-    val dayBeforeYesterdayStr = stringResource(R.string.rr_day_before_yesterday)
-    val dateFormat = stringResource(R.string.rr_date_format_md_weekday)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = headerColor,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = formatFriendlyDate(date, todayStr, yesterdayStr, dayBeforeYesterdayStr, dateFormat),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = formatReadDuration(context, totalDuration),
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryTextColor,
-            )
-        }
-    }
-}
-
-@Composable
-private fun TimelineDateHeader(
-    date: String,
-    totalDuration: Long,
-    onRefresh: () -> Unit,
-) {
-    val context = LocalContext.current
-    val headerColor = readRecordHeaderContainerColor()
-    val secondaryTextColor = readRecordSecondaryTextColor()
-    val todayStr = stringResource(R.string.rr_today)
-    val yesterdayStr = stringResource(R.string.rr_yesterday)
-    val dayBeforeYesterdayStr = stringResource(R.string.rr_day_before_yesterday)
-    val dateFormat = stringResource(R.string.rr_date_format_md_weekday)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = headerColor,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = formatFriendlyDate(date, todayStr, yesterdayStr, dayBeforeYesterdayStr, dateFormat),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                // 日期旁的刷新入口：重查时间线首屏，刚听完不用退出重进
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier
-                        .padding(start = 2.dp)
-                        .size(26.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = stringResource(R.string.refresh),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
-            Text(
-                text = formatReadDuration(context, totalDuration),
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryTextColor,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TimelineSessionView(
-    session: ReadRecordSession,
-    readTime: Long,
-    episodeStart: Int,
-    episodeEnd: Int,
-    isLast: Boolean,
-    viewModel: ReadRecordViewModel,
-    isSelectionMode: Boolean,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val context = LocalContext.current
-    val secondaryTextColor = readRecordSecondaryTextColor()
-    val accentColor = MaterialTheme.colorScheme.primary
-
-    val deleteAction = rememberSwipeDeleteAction(onDelete)
-    var chapterTitle by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(session.bookName, session.bookAuthor) {
-        chapterTitle = viewModel.getBookDurChapterTitle(session.bookName, session.bookAuthor)
-    }
-
-    // 位置行：电影走「正片 · 时:分:秒」，剧集/听书走「第 N 集 · 时:分:秒」，文字/漫画走「第 N 章」
-    val progress = remember(
-        session.kind, session.durChapterIndex, session.progressMs,
-        session.totalEpisode, episodeStart, episodeEnd,
-    ) {
-        sessionProgressOf(context, session, episodeStart, episodeEnd)
-    }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SwipeActionContainer(
-            modifier = Modifier.fillMaxWidth(),
-            startActions = listOf(deleteAction),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (isSelectionMode) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = { onClick() },
-                        modifier = Modifier.padding(end = 6.dp),
-                    )
-                }
-
-                BannerBookCover(
-                    bookName = session.bookName,
-                    bookAuthor = session.bookAuthor,
-                    viewModel = viewModel,
-                    modifier = Modifier.width(60.dp).height(34.dp),
-                )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = session.bookName,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = session.bookAuthor.ifBlank { context.getString(R.string.rr_unknown_author) },
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        color = secondaryTextColor,
-                    )
-                    when {
-                        progress != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            // 前缀可收缩省略，但「听到 xx:xx」必须始终完整可见
+                        item {
                             Text(
-                                text = progress.prefix,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
+                                text = "最近阅读",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Medium,
-                                color = secondaryTextColor,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
-                            progress.time?.let { time ->
-                                Text(
-                                    text = " · " + stringResource(R.string.rr_heard_at, time),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accentColor,
-                                    maxLines = 1,
-                                    softWrap = false,
+                        }
+                        if (state.recentBooks.isEmpty()) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 48.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            imageVector = Icons.Default.MenuBook,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(56.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        Text(
+                                            text = stringResource(R.string.rr_no_records),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            items(state.recentBooks, key = { it.bookUrl }) { book ->
+                                RecentBookRow(
+                                    book = book,
+                                    onClick = { onBookClick(book.name, book.author) },
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                                 )
                             }
                         }
-
-                        else -> chapterTitle?.let { title ->
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                color = secondaryTextColor,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-                // 该段实际听了多久（不含暂停间隙），与展开位置区分开
-                Text(
-                    text = stringResource(R.string.rr_session_length, formatReadDuration(context, readTime)),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = secondaryTextColor,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-        if (!isLast) {
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                thickness = 0.8.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-            )
-        }
-    }
-}
-
-/** 一条记录里的位置信息：前缀（第 N 集 / 正片 / 第 N 章）+ 时间（时:分:秒） */
-private data class SessionProgress(val prefix: String, val time: String?)
-
-private fun sessionProgressOf(
-    context: android.content.Context,
-    session: ReadRecordSession,
-    episodeStart: Int,
-    episodeEnd: Int,
-): SessionProgress? {
-    val position = if (session.progressMs > 0) formatPlayPosition(session.progressMs) else null
-    // 一次连续收听跨了多集/多章时显示区间，避免与「本次时长」对不上
-    fun label(singleRes: Int, rangeRes: Int): String {
-        val first = episodeStart + 1
-        val last = episodeEnd + 1
-        return if (last > first) context.getString(rangeRes, first, last)
-        else context.getString(singleRes, last)
-    }
-    return when (session.kind) {
-        "audio" -> position?.let {
-            SessionProgress(label(R.string.rr_episode_n, R.string.rr_episode_range), it)
-        }
-
-        "video" -> position?.let {
-            if (session.totalEpisode <= 1) {
-                SessionProgress(context.getString(R.string.rr_main_feature), it)
-            } else {
-                SessionProgress(label(R.string.rr_episode_n, R.string.rr_episode_range), it)
-            }
-        }
-
-        "text", "manga" -> SessionProgress(
-            if (session.kind == "manga") label(R.string.rr_page_chapter_n, R.string.rr_page_chapter_range)
-            else label(R.string.rr_chapter_n, R.string.rr_chapter_range),
-            null
-        )
-
-        else -> null
-    }
-}
-
-/** 播放位置：不足 1 小时用「分:秒」，超过则换算成「时:分:秒」 */
-private fun formatPlayPosition(progressMs: Long): String {
-    val totalSeconds = (progressMs / 1000).coerceAtLeast(0)
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
-    }
-}
-
-/** 16:9 横版封面：中部按比例放原封面，两侧用同一张图拉伸模糊填充 */
-@Composable
-private fun BannerBookCover(
-    bookName: String,
-    bookAuthor: String,
-    viewModel: ReadRecordViewModel,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val contextProvider = rememberUpdatedState(context)
-    val viewModelProvider = rememberUpdatedState(viewModel)
-    var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
-
-    LaunchedEffect(bookName, bookAuthor) {
-        val vm = viewModelProvider.value
-        val ctx = contextProvider.value
-        val coverPath = vm.getBookCover(bookName, bookAuthor)
-        coverBitmap = loadReadRecordCoverBitmap(ctx, coverPath)
-            ?: loadReadRecordCoverBitmap(ctx, vm.getConfiguredDefaultCover())
-    }
-
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center,
-    ) {
-        val bitmap = coverBitmap
-        if (bitmap != null) {
-            val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-            val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Modifier.blur(16.dp)
-            } else {
-                Modifier
-            }
-            androidx.compose.foundation.Image(
-                bitmap = imageBitmap,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(blurModifier),
-                contentScale = ContentScale.Crop,
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.10f)),
-            )
-            androidx.compose.foundation.Image(
-                bitmap = imageBitmap,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .aspectRatio(bitmap.width.toFloat() / bitmap.height),
-                contentScale = ContentScale.Fit,
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Default.Book,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RecordDetailItem(
-    detail: ReadRecordDetail,
-    viewModel: ReadRecordViewModel,
-    isSelectionMode: Boolean,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val context = LocalContext.current
-    val deleteAction = rememberSwipeDeleteAction(onDelete)
-    var chapterTitle by remember { mutableStateOf<String?>(null) }
-    val containerColor = readRecordCardContainerColor()
-    val border = readRecordCardBorder()
-    val secondaryTextColor = readRecordSecondaryTextColor()
-
-    LaunchedEffect(detail.bookName, detail.bookAuthor) {
-        chapterTitle = viewModel.getBookDurChapterTitle(detail.bookName, detail.bookAuthor)
-    }
-
-    if (isSelectionMode) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ),
-            color = containerColor,
-            shape = RoundedCornerShape(12.dp),
-            border = border,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = { onClick() },
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                BannerBookCover(
-                    bookName = detail.bookName,
-                    bookAuthor = detail.bookAuthor,
-                    viewModel = viewModel,
-                    modifier = Modifier.width(60.dp).height(34.dp),
-                )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    RecordTitleLine(bookName = detail.bookName)
-                    RecordMetaLine(
-                        subtitle = recordSubtitle(context, detail.bookAuthor, chapterTitle),
-                        durationText = formatReadDuration(context, detail.readTime),
-                    )
-                }
-            }
-        }
-    } else {
-        SwipeActionContainer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            startActions = listOf(deleteAction),
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    ),
-                color = containerColor,
-                shape = RoundedCornerShape(12.dp),
-                border = border,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BannerBookCover(
-                        bookName = detail.bookName,
-                        bookAuthor = detail.bookAuthor,
-                        viewModel = viewModel,
-                        modifier = Modifier.width(60.dp).height(34.dp),
-                    )
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        RecordTitleLine(bookName = detail.bookName)
-                        RecordMetaLine(
-                            subtitle = recordSubtitle(context, detail.bookAuthor, chapterTitle),
-                            durationText = formatReadDuration(context, detail.readTime),
-                        )
                     }
                 }
             }
@@ -1154,330 +168,78 @@ private fun RecordDetailItem(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LatestRecordItem(
-    record: ReadRecord,
-    viewModel: ReadRecordViewModel,
-    isSelectionMode: Boolean,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onDelete: () -> Unit,
-    onMerge: () -> Unit,
-) {
-    val context = LocalContext.current
-    var showMenu by remember { mutableStateOf(false) }
-    var chapterTitle by remember { mutableStateOf<String?>(null) }
-    val containerColor = readRecordCardContainerColor()
-    val border = readRecordCardBorder()
-    val secondaryTextColor = readRecordSecondaryTextColor()
-
-    LaunchedEffect(record.bookName, record.bookAuthor) {
-        chapterTitle = viewModel.getBookDurChapterTitle(record.bookName, record.bookAuthor)
+private fun RecentBookRow(book: Book, onClick: () -> Unit) {
+    val typeLabel = when {
+        book.type and BookType.audio != 0 -> "音频"
+        book.type and BookType.video != 0 -> "视频"
+        else -> "小说"
     }
+    val percent = remember(book.durChapterIndex, book.totalChapterNum) {
+        if (book.totalChapterNum > 0) {
+            ((book.durChapterIndex + 1) * 100 / book.totalChapterNum).coerceIn(0, 100)
+        } else 0
+    }
+    val chapterUnit = if (typeLabel == "小说") "章" else "集"
+    val progress = buildString {
+        append("$typeLabel · 第${book.durChapterIndex + 1}$chapterUnit")
+        if (book.totalChapterNum > 0) append("/${book.totalChapterNum}")
+        append(" · $percent%")
+    }
+    val chapterTitle = book.durChapterTitle?.takeIf { it.isNotBlank() }
 
-    Surface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
-        color = containerColor,
-        shape = RoundedCornerShape(12.dp),
-        border = border,
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (isSelectionMode) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = { onClick() },
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-            }
-            BannerBookCover(
-                bookName = record.bookName,
-                bookAuthor = record.bookAuthor,
-                viewModel = viewModel,
-                modifier = Modifier.width(60.dp).height(34.dp),
+            Text(
+                text = book.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                RecordTitleLine(bookName = record.bookName)
-                RecordMetaLine(
-                    subtitle = recordSubtitle(context, record.bookAuthor, chapterTitle),
-                    durationText = formatReadDuration(context, record.readTime),
-                )
-                Text(
-                    text = stringResource(
-                        R.string.rr_read_on,
-                        friendlyReadTime(context, record.lastRead),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (!isSelectionMode) {
-                Box {
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = context.getString(R.string.rr_more), tint = readRecordMutedIconTint())
-                    }
-                    AppDropdownMenu(
-                        modifier = Modifier,
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.rr_merge_same_name)) },
-                            onClick = {
-                                onMerge()
-                                showMenu = false
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Merge, contentDescription = null, tint = readRecordMutedIconTint())
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-                            onClick = {
-                                onDelete()
-                                showMenu = false
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                            },
-                        )
-                    }
-                }
-            }
+            Spacer(modifier = Modifier.padding(start = 8.dp))
+            Text(
+                text = formatRecentTime(book.durChapterTime),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ReadTimeRecordItem(
-    record: ReadRecord,
-    viewModel: ReadRecordViewModel,
-    isSelectionMode: Boolean,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val context = LocalContext.current
-    var chapterTitle by remember { mutableStateOf<String?>(null) }
-    val containerColor = readRecordCardContainerColor()
-    val border = readRecordCardBorder()
-    val secondaryTextColor = readRecordSecondaryTextColor()
-
-    LaunchedEffect(record.bookName, record.bookAuthor) {
-        chapterTitle = viewModel.getBookDurChapterTitle(record.bookName, record.bookAuthor)
-    }
-
-    val deleteAction = rememberSwipeDeleteAction(onDelete)
-
-    if (isSelectionMode) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ),
-            color = containerColor,
-            shape = RoundedCornerShape(12.dp),
-            border = border,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = { onClick() },
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                BannerBookCover(
-                    bookName = record.bookName,
-                    bookAuthor = record.bookAuthor,
-                    viewModel = viewModel,
-                    modifier = Modifier.width(60.dp).height(34.dp),
-                )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    RecordTitleLine(bookName = record.bookName)
-                    RecordMetaLine(
-                        subtitle = recordSubtitle(context, record.bookAuthor, chapterTitle),
-                        durationText = formatReadDuration(context, record.readTime),
-                    )
-                }
-            }
-        }
-    } else {
-        SwipeActionContainer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            startActions = listOf(deleteAction),
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    ),
-                color = containerColor,
-                shape = RoundedCornerShape(12.dp),
-                border = border,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BannerBookCover(
-                        bookName = record.bookName,
-                        bookAuthor = record.bookAuthor,
-                        viewModel = viewModel,
-                        modifier = Modifier.width(60.dp).height(34.dp),
-                    )
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        RecordTitleLine(bookName = record.bookName)
-                        RecordMetaLine(
-                            subtitle = recordSubtitle(context, record.bookAuthor, chapterTitle),
-                            durationText = formatReadDuration(context, record.readTime),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun formatFriendlyDate(
-    dateStr: String,
-    todayStr: String,
-    yesterdayStr: String,
-    dayBeforeYesterdayStr: String,
-    dateFormat: String,
-): String {
-    return try {
-        val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val date = inputFormat.parse(dateStr) ?: return dateStr
-
-        val today = LocalDate.now()
-        val localDate = date.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-
-        when {
-            localDate == today -> todayStr
-            localDate == today.minusDays(1) -> yesterdayStr
-            localDate == today.minusDays(2) -> dayBeforeYesterdayStr
-            else -> {
-                val outputFormat = SimpleDateFormat(dateFormat, Locale.getDefault())
-                outputFormat.format(date)
-            }
-        }
-    } catch (e: Exception) {
-        dateStr
-    }
-}
-
-/**
- * 书名行：单独占满整行宽度，最多可显示约 11 个汉字，保证正常书名不被右侧时长挤掉。
- */
-@Composable
-private fun RecordTitleLine(bookName: String) {
-    Text(
-        text = bookName,
-        style = MaterialTheme.typography.titleMedium,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-/**
- * 副标题行：「作者 · 章节」占满左侧，时长固定在右端。
- * 两者同行同基线、都强制单行，时长不再竖在多行文字中间。
- */
-@Composable
-private fun RecordMetaLine(
-    subtitle: String,
-    durationText: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = subtitle,
+            text = if (chapterTitle != null) "$progress · $chapterTitle" else progress,
             style = MaterialTheme.typography.bodySmall,
-            color = readRecordSecondaryTextColor(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = durationText,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = readRecordSecondaryTextColor(),
-            maxLines = 1,
-            softWrap = false,
         )
     }
 }
 
-/** 副标题行：作者 · 章节，单行省略，不再把卡片撑高 */
-private fun recordSubtitle(
-    context: android.content.Context,
-    author: String,
-    chapterTitle: String?,
-): String {
-    val authorText = author.ifBlank { context.getString(R.string.rr_unknown_author) }
-    return if (chapterTitle.isNullOrBlank()) authorText else "$authorText · $chapterTitle"
-}
-
-/** 阅读时间：今天 / 昨天用短前缀，更早用「M月d日」，整体比 yyyy-MM-dd HH:mm 省一半宽度 */
-private fun friendlyReadTime(context: android.content.Context, timestamp: Long): String {
-    val date = Date(timestamp)
-    val localDate = date.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-    val today = LocalDate.now()
-    val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+private fun formatRecentTime(time: Long): String {
+    if (time <= 0L) return ""
+    val now = Calendar.getInstance()
+    val target = Calendar.getInstance().apply { timeInMillis = time }
+    val sameYear = now.get(Calendar.YEAR) == target.get(Calendar.YEAR)
+    val sameDay = sameYear && now.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
+    val yesterday = Calendar.getInstance().apply {
+        timeInMillis = now.timeInMillis
+        add(Calendar.DAY_OF_YEAR, -1)
+    }
+    val isYesterday = sameYear && target.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR)
+    val hm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(time))
     return when {
-        localDate == today -> context.getString(R.string.rr_today) + " " + timeStr
-        localDate == today.minusDays(1) -> context.getString(R.string.rr_yesterday) + " " + timeStr
-        else -> SimpleDateFormat(
-            context.getString(R.string.rr_date_format_md),
-            Locale.getDefault(),
-        ).format(date) + " " + timeStr
+        sameDay -> "今天 $hm"
+        isYesterday -> "昨天 $hm"
+        sameYear -> SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(time))
+        else -> SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(time))
     }
 }
