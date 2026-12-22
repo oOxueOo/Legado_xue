@@ -78,7 +78,7 @@ class ThemeBottomNavigationVIew(context: Context, attrs: AttributeSet) :
     private fun applyMd3ActiveIndicator(bgColor: Int = context.bottomBackground) {
         val density = resources.displayMetrics.density
         val accent = ThemeStore.accentColor(context)
-        val blended = ColorUtils.blendARGB(
+        val blended = androidx.core.graphics.ColorUtils.blendARGB(
             bgColor,
             accent,
             if (ColorUtils.isColorLight(bgColor)) 0.18f else 0.28f
