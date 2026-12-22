@@ -77,7 +77,7 @@ fun LegadoTheme(
         )
     }
 
-    // P2：M3 AlertDialog 默认取 shapes.extraLarge；统一改成 24dp，与 AppAdaptiveDialog / XML 弹窗一致
+    // MD3：M3 AlertDialog 默认取 shapes.extraLarge；统一走 28dp 弹窗圆角
     val dialogShape = composeDialogShape()
     val shapes = remember(dialogShape) { Shapes(extraLarge = dialogShape) }
 
@@ -119,12 +119,12 @@ private fun buildLegadoColorScheme(
     } else {
         lerp(background, onBackground, 0.06f)
     }
-    val surfaceVariant = lerp(background, onBackground, if (isLight) 0.08f else 0.14f)
+    val surfaceVariant = lerp(background, onBackground, if (isLight) 0.10f else 0.16f)
     val surfaceContainerLowest = background
-    val surfaceContainerLow = lerp(background, onBackground, if (isLight) 0.025f else 0.03f)
-    val surfaceContainer = lerp(background, onBackground, if (isLight) 0.045f else 0.06f)
-    val surfaceContainerHigh = lerp(background, onBackground, if (isLight) 0.065f else 0.10f)
-    val surfaceContainerHighest = lerp(background, onBackground, if (isLight) 0.085f else 0.14f)
+    val surfaceContainerLow = lerp(background, onBackground, if (isLight) 0.04f else 0.06f)
+    val surfaceContainer = lerp(background, onBackground, if (isLight) 0.065f else 0.09f)
+    val surfaceContainerHigh = lerp(background, onBackground, if (isLight) 0.09f else 0.12f)
+    val surfaceContainerHighest = lerp(background, onBackground, if (isLight) 0.12f else 0.16f)
     val surfaceDim = if (isLight) {
         lerp(background, onBackground, 0.10f)
     } else {

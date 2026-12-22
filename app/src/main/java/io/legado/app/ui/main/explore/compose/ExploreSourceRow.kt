@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.composePanelShape
@@ -83,17 +84,15 @@ internal fun ExploreSourceRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(composePanelShape())
-                    .background(
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = AppDimens.EXPLORE_TITLE_BG_ALPHA),
-                    )
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .combinedClickable(
                         onClick = { actions.onToggleExpand(sourceItem) },
                         onLongClick = { menuExpanded = true },
                     )
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .padding(
-                        horizontal = AppDimens.exploreTitleHorizontalPadding,
-                        vertical = AppDimens.exploreTitleVerticalPadding,
+                        horizontal = 16.dp,
+                        vertical = 12.dp,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

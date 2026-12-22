@@ -13,8 +13,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     cornerRadius: Dp = 16.dp,
     elevation: Dp = 0.dp,
     onClick: (() -> Unit)? = null,

@@ -29,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -274,7 +276,7 @@ fun BookBottomSheet(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         // 加入收藏按钮
-                        TextButton(
+                        FilledTonalButton(
                             onClick = {
                                 onAddToFavorites?.invoke(book)
                                 onDismiss()
@@ -284,17 +286,15 @@ fun BookBottomSheet(
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = addToFavoritesText,
-                                tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = addToFavoritesText,
-                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
 
                         // 查看内容按钮
-                        TextButton(
+                        OutlinedButton(
                             onClick = {
                                 onViewContent?.invoke(book)
                                 onDismiss()
@@ -304,12 +304,10 @@ fun BookBottomSheet(
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = viewContentText,
-                                tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = viewContentText,
-                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -322,7 +320,7 @@ fun BookBottomSheet(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         // 加入书架按钮
-                        TextButton(
+                        FilledTonalButton(
                             onClick = {
                                 onAddToShelf(book)
                                 Toast.makeText(context, addedToBookshelfMsg, Toast.LENGTH_SHORT).show()
@@ -333,7 +331,6 @@ fun BookBottomSheet(
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = addToBookshelfText,
-                                tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
@@ -342,12 +339,11 @@ fun BookBottomSheet(
                                 } else {
                                     addToBookshelfText
                                 },
-                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
 
                         // 查看详情按钮
-                        TextButton(
+                        OutlinedButton(
                             onClick = {
                                 onShowInfo(book)
                                 onDismiss()
@@ -357,12 +353,10 @@ fun BookBottomSheet(
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = viewDetailsText,
-                                tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = viewDetailsText,
-                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }

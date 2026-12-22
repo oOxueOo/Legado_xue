@@ -23,7 +23,7 @@ import io.legado.app.ui.theme.composeActionShape
 /**
  * 发现页分类胶囊（url / button / toggle 三类共用的外观）。
  *
- * 观感对齐原 `item_fillet_text.xml`：圆角胶囊 + 次要容器色填充 + 14sp 主文本，
+ * MD3 tonal chip：圆角胶囊 + secondaryContainer 填充 + onSecondaryContainer 标签文字，
  * 圆角走 [composeActionShape]（与 XML 侧 `ui_action_radius` 同源）。
  */
 @Composable
@@ -36,7 +36,7 @@ internal fun ExploreKindChip(
     Box(
         modifier = modifier
             .clip(composeActionShape())
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(onClick = onClick)
             .padding(
                 horizontal = AppDimens.exploreKindHorizontalPadding,
@@ -46,8 +46,8 @@ internal fun ExploreKindChip(
     ) {
         Text(
             text = text,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            style = MaterialTheme.typography.labelLarge,
             textAlign = horizontalAlignment.toTextAlign(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

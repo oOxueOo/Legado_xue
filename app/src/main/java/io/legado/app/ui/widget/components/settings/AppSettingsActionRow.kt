@@ -94,17 +94,10 @@ fun AppSettingsActionRow(
             )
     ) {
         if (leadingIconRes != null) {
-            Image(
-                painter = painterResource(leadingIconRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(
-                    // 与旧版设置项一致：行图标用强调色（旧实现见 lib/prefs/Preference.bindView
-                    // 里的 iconView.setColorFilter(context.accentColor)），危险操作行仍走错误色
-                    if (danger) MaterialTheme.colorScheme.error else pageAccentColor()
-                ),
-                modifier = Modifier
-                    .size(AppDimens.panelRowIconSize)
-                    .align(Alignment.CenterVertically)
+            Md3LeadingIconBadge(
+                iconRes = leadingIconRes,
+                danger = danger,
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
             Spacer(modifier = Modifier.width(AppDimens.panelRowIconSpacing))
         }

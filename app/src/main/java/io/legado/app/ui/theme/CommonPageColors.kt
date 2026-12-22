@@ -204,7 +204,7 @@ private fun rememberTopBarConfigVersion(): Int {
 }
 
 @Composable
-fun pageCardContainerColor(): Color = MaterialTheme.colorScheme.surfaceVariant
+fun pageCardContainerColor(): Color = MaterialTheme.colorScheme.surfaceContainer
 
 @Composable
 fun pageCardElevatedContainerColor(): Color {
@@ -226,19 +226,10 @@ fun pageCardElevatedContainerColor(): Color {
  * 暗色下不做加亮：首页那套同样只调 alpha，保持一致才能"像首页一样"。
  */
 @Composable
-fun pagePanelContainerColor(): Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+fun pagePanelContainerColor(): Color = MaterialTheme.colorScheme.surfaceContainerLow
 
 @Composable
-fun pageHeaderContainerColor(): Color {
-    val background = MaterialTheme.colorScheme.background
-    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    return if (background.luminance() < 0.18f) {
-        lerp(surfaceVariant, onSurface, 0.08f).copy(alpha = 0.92f)
-    } else {
-        surfaceVariant.copy(alpha = 0.7f)
-    }
-}
+fun pageHeaderContainerColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
 
 @Composable
 fun pageSecondaryTextColor(): Color {
@@ -264,16 +255,7 @@ fun pageAccentColor(): Color {
 }
 
 @Composable
-fun pageSurfaceVariantColor(): Color {
-    val background = MaterialTheme.colorScheme.background
-    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    return if (background.luminance() < 0.18f) {
-        lerp(surfaceVariant, onSurface, 0.08f)
-    } else {
-        surfaceVariant
-    }
-}
+fun pageSurfaceVariantColor(): Color = MaterialTheme.colorScheme.surfaceContainerHighest
 
 @Composable
 fun pageMutedIconTint(): Color {

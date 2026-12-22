@@ -42,6 +42,7 @@ class ThemeBottomNavigationVIew(context: Context, attrs: AttributeSet) :
         val colorStateList = createThemeColorStateList()
         itemIconTintList = colorStateList
         itemTextColor = colorStateList
+        applyMd3ActiveIndicator(bgColor)
         if (transparentNavBar) {
             isItemHorizontalTranslationEnabled = false
             itemBackground = Color.TRANSPARENT.toDrawable()
@@ -64,6 +65,29 @@ class ThemeBottomNavigationVIew(context: Context, attrs: AttributeSet) :
         val colorStateList = createThemeColorStateList(bgColor)
         itemIconTintList = colorStateList
         itemTextColor = colorStateList
+        applyMd3ActiveIndicator(bgColor)
+    }
+
+    /**
+     * MD3 navigation bar active indicator：选中项背后显示 56×32dp 的 tonal 药丸。
+     *
+     * 颜色由底栏底色向主题强调色混合得到（日间 18% / 夜间 28%），
+     * 既保持当前主题色，又形成 MD3 的 secondaryContainer 层级。
+     * 透明底栏模式也保留该指示器，避免只靠图标变色不明显。
+     */
+    private fun applyMd3ActiveIndicator(bgColor: Int = context.bottomBackground) {
+        val density = resources.displayMetrics.density
+        val accent = ThemeStore.accentColor(context)
+        val blended = ColorUtils.blendARGB(
+            bgColor,
+            accent,
+            if (ColorUtils.isColorLight(bgColor)) 0.18f else 0.28f
+        )
+        setItemActiveIndicatorEnabled(true)
+        setItemActiveIndicatorColor(ColorStateList.valueOf(blended))
+        setItemActiveIndicatorWidth((56f * density).toInt())
+        setItemActiveIndicatorHeight((32f * density).toInt())
+        setItemActiveIndicatorMarginHorizontal(0)
     }
 
     /**

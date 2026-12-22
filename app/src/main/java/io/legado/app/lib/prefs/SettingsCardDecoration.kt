@@ -18,33 +18,36 @@ import java.util.WeakHashMap
  * 「我的」页每个分组是一块独立卡片：左上角一个分组标题，下面若干行，卡片之间留 10dp。
  * 原先这里是"整页一块卡铺到底"，与「我的」差在形态上——分组之间没有断开，视觉上像一整片。
  *
- * 现在按 [PreferenceCategory] 切分：每个分类 + 它后面的偏好项算一组，各画一块圆角卡片
- * （填充 surfaceVariant@70% + 1dp outlineVariant 描边），组内相邻两行之间补 1dp 分隔线。
- * 分组之间的 10dp 间距由分类项顶部的占位 View 提供（`view_preference_category.xml` 里的
+ * 现在按 [PreferenceCategory] 切分：每个分类 + 它后面的偏好项算一组，各画一块 MD3 tonal
+ * 圆角卡片（surfaceContainerLow 填充、16dp 圆角、不加描边），组内相邻两行之间补 1dp 分隔线。
+ * 分组之间的 12dp 间距由分类项顶部的占位 View 提供（`view_preference_category.xml` 里的
  * `preference_divider_above`），因此卡片从该占位下方开始画。
  */
 class SettingsCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
 
     private val density = context.resources.displayMetrics.density
-    private val inset = 12f * density
+    private val inset = 16f * density
     private val radius = UiCorner.panelRadius(context)
     private val strokeWidth = 1f * density
 
-    /** 分组卡片之间的间距，与「我的」页 panelSpacing=10dp 同值 */
-    private val groupGap = 10f * density
+    private val hairlineWidth = 1f * density
+
+    /** 分组卡片之间的间距，与「我的」页 panelSpacing=12dp 同值 */
+    private val groupGap = 12f * density
 
     /** 行分隔线左右内缩，与「我的」页行内边距 16dp 同值 */
     private val dividerInset = 16f * density
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = hairlineWidth
+    }
     private val rect = RectF()
 
     override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
         val adapter = parent.adapter as? PreferenceGroupAdapter ?: return
         fillPaint.color = panelColor(parent.context)
-        strokePaint.color = strokeColor(parent.context)
-        strokePaint.strokeWidth = strokeWidth
 
         val groups = splitGroups(adapter)
         if (groups.isEmpty()) return
@@ -75,8 +78,6 @@ class SettingsCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
             val right = parent.width - parent.paddingRight - inset
             rect.set(left, startTop, right, endBottom)
             c.drawRoundRect(rect, radius, radius, fillPaint)
-            rect.inset(strokeWidth / 2f, strokeWidth / 2f)
-            c.drawRoundRect(rect, radius, radius, strokePaint)
         }
     }
 
@@ -85,8 +86,8 @@ class SettingsCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
         val itemCount = adapter.itemCount
         if (itemCount <= 1) return
 
-        strokePaint.strokeWidth = strokeWidth
-        strokePaint.color = strokeColor(parent.context)
+        dividerPaint.strokeWidth = hairlineWidth
+        dividerPaint.color = dividerColor(parent.context)
         val left = parent.paddingLeft + inset + dividerInset
         val right = parent.width - parent.paddingRight - inset - dividerInset
         if (right <= left) return
@@ -103,7 +104,7 @@ class SettingsCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
             val next = adapter.getItem(position + 1)
             if (next is PreferenceCategory || next !is Preference) continue
             val y = child.bottom.toFloat() - strokeWidth / 2f
-            c.drawLine(left, y, right, y, strokePaint)
+            c.drawLine(left, y, right, y, dividerPaint)
         }
     }
 
@@ -149,9 +150,9 @@ class SettingsCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
     private fun panelColor(context: Context): Int = RecyclerPanelTokens.fillColor(context)
 
     /**
-     * 与「我的」页面板描边同算法（outline × 75%）。
+     * 与「我的」页行分隔线同算法（outlineVariant）。
      */
-    private fun strokeColor(context: Context): Int = RecyclerPanelTokens.outlineColor(context)
+    private fun dividerColor(context: Context): Int = RecyclerPanelTokens.outlineColor(context)
 }
 
 private val attachedCards = WeakHashMap<RecyclerView, SettingsCardDecoration>()

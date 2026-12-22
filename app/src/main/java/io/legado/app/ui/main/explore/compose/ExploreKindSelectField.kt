@@ -71,7 +71,7 @@ internal fun ExploreKindSelectField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(composeActionShape())
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(MaterialTheme.colorScheme.secondaryContainer)
                 .clickable { expanded = true }
                 .padding(
                     horizontal = AppDimens.exploreKindHorizontalPadding,
@@ -81,8 +81,8 @@ internal fun ExploreKindSelectField(
         ) {
             Text(
                 text = name,
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -96,8 +96,8 @@ internal fun ExploreKindSelectField(
                     Text(
                         text = selected,
                         modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelLarge,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -106,7 +106,7 @@ internal fun ExploreKindSelectField(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(AppDimens.dividerThickness)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                            .background(MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.4f)),
                     )
                 }
             }
@@ -114,7 +114,7 @@ internal fun ExploreKindSelectField(
             Image(
                 painter = painterResource(R.drawable.ic_arrow_drop_down),
                 contentDescription = null,
-                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),
+                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSecondaryContainer),
                 modifier = Modifier.width(AppDimens.exploreTitleIconSize),
             )
         }

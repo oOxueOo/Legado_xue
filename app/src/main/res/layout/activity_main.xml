@@ -46,7 +46,7 @@
             android:layout_height="match_parent"
             android:background="@color/transparent"
             android:minHeight="50dp"
-            app:itemActiveIndicatorStyle="@color/transparent"
+            app:itemActiveIndicatorStyle="@style/Widget.Material3.BottomNavigationView.ActiveIndicator"
             app:labelVisibilityMode="unlabeled"
             app:menu="@menu/main_bnv" />
 

@@ -15,31 +15,30 @@ import io.legado.app.utils.ColorUtils as AppColorUtils
  * 没被覆盖的底色（偏白），算出来的面板会比「我的」页浅一档、描边也淡，实机上就是
  * 「底色还是不一样」。
  *
- * - 面板填充 = surfaceVariant（背景混入前景，白天 8% / 夜间 14%）× 70% 不透明度
- * - 面板描边 / 行分隔线 = outlineVariant（背景混入前景，白天 9% / 夜间 18%，不透明）
+ * - 面板填充 = MD3 tonal surfaceContainerLow（背景混入前景，白天 4% / 夜间 7%，不透明）
+ * - 行分隔线 = outlineVariant（背景混入前景，白天 10% / 夜间 20%，不透明）
  */
 object RecyclerPanelTokens {
 
-    /** 面板填充色：surfaceVariant @ 70% */
+    /** 面板填充色：MD3 surfaceContainerLow（不透明 tonal 表面） */
     fun fillColor(context: Context): Int {
         val background = ThemeStore.backgroundColor(context)
         val onBackground = ThemeStore.textColorPrimary(context)
-        val variant = ColorUtils.blendARGB(
+        return ColorUtils.blendARGB(
             background,
             onBackground,
-            if (isLight(background)) 0.08f else 0.14f
+            if (isLight(background)) 0.04f else 0.07f
         )
-        return ColorUtils.setAlphaComponent(variant, (0.7f * 255).toInt())
     }
 
-    /** 面板描边色，同时用作行分隔线色：outlineVariant（不透明） */
+    /** 行分隔线色：outlineVariant（不透明） */
     fun outlineColor(context: Context): Int {
         val background = ThemeStore.backgroundColor(context)
         val onBackground = ThemeStore.textColorPrimary(context)
         return ColorUtils.blendARGB(
             background,
             onBackground,
-            if (isLight(background)) 0.09f else 0.18f
+            if (isLight(background)) 0.10f else 0.20f
         )
     }
 

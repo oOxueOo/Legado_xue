@@ -25,18 +25,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
-import io.legado.app.ui.theme.pageCardContainerColor
 
 /**
  * 通用搜索栏（theme-styles.md §14.2 脚手架项）
  *
  * 收敛各页面重复的搜索框实现：
- * - 圆角卡片背景 + 左侧搜索图标 + 占位文字
+ * - MD3 pill 搜索条：48dp 高、24dp 圆角、surfaceContainerHigh 底色 + 左侧搜索图标 + 占位文字
  * - 可选右侧清除按钮
  * - 对外 API 稳定，供各 Feature 复用（structure.md §6：跨 Feature 组件提升至 ui/widget/components/）
  *
@@ -56,28 +56,28 @@ fun AppSearchBar(
     showClearButton: Boolean = true,
     onClear: (() -> Unit)? = { onQueryChange("") }
 ) {
-    val containerColor = pageCardContainerColor()
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .height(36.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(containerColor)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 搜索图标
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.width(8.dp))
             // 输入框
@@ -90,7 +90,7 @@ fun AppSearchBar(
                     Text(
                         text = hint,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 // 实际输入框
@@ -98,9 +98,10 @@ fun AppSearchBar(
                     value = query,
                     onValueChange = onQueryChange,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface
                     ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { })
@@ -109,12 +110,12 @@ fun AppSearchBar(
             // 右侧清除按钮（可选）
             if (showClearButton && query.isNotEmpty() && onClear != null) {
                 Spacer(modifier = Modifier.width(8.dp))
-                IconButton(onClick = onClear) {
+                IconButton(onClick = onClear, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = stringResource(R.string.clear),
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

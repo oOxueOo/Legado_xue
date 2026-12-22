@@ -26,16 +26,16 @@ object AppDimens {
     // ── 内嵌 Tab 页（主界面书架 / 发现 / 我的）──
 
     /** Tab 页分组面板的左右外边距，比整页列表窄，让面板更贴近屏幕边缘 */
-    val panelHorizontalPadding: Dp = 12.dp
+    val panelHorizontalPadding: Dp = 16.dp
 
     /** 相邻分组面板之间的纵向间距 */
-    val panelSpacing: Dp = 10.dp
+    val panelSpacing: Dp = 12.dp
 
     /** 分组面板首个面板距列表顶部的间距 */
-    val panelTopPadding: Dp = 8.dp
+    val panelTopPadding: Dp = 12.dp
 
     /** 面板行的最小高度，保证命中区不小于无障碍要求的 48dp */
-    val panelRowMinHeight: Dp = 60.dp
+    val panelRowMinHeight: Dp = 56.dp
 
     /** 面板行内容的水平内边距 */
     val panelRowHorizontalPadding: Dp = 16.dp
@@ -47,19 +47,19 @@ object AppDimens {
     val panelRowIconSize: Dp = 22.dp
 
     /** 行内图标与文本之间的间距 */
-    val panelRowIconSpacing: Dp = 14.dp
+    val panelRowIconSpacing: Dp = 16.dp
 
     /** 行内标题与副标题之间的间距 */
-    val panelRowTitleSpacing: Dp = 8.dp
+    val panelRowTitleSpacing: Dp = 4.dp
 
     /** 行内尾部控件与文本之间的间距（如开关） */
     val panelRowTrailingSpacing: Dp = 8.dp
 
     /** 分组标题的上内边距 */
-    val panelTitleTopPadding: Dp = 12.dp
+    val panelTitleTopPadding: Dp = 16.dp
 
     /** 分组标题的下内边距 */
-    val panelTitleBottomPadding: Dp = 6.dp
+    val panelTitleBottomPadding: Dp = 4.dp
 
     /** 面板描边与行分隔线的粗细 */
     val dividerThickness: Dp = 1.dp

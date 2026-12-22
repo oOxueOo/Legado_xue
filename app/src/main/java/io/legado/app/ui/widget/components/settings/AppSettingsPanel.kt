@@ -1,7 +1,6 @@
 package io.legado.app.ui.widget.components.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +18,8 @@ import io.legado.app.ui.theme.pageSecondaryTextColor
 /**
  * 设置页分组面板：一块圆角卡片，内部按顺序摆放 [AppSettingsActionRow]。
  *
- * 面板整体裁剪成圆角并加一圈描边——描边是分组边界的主要视觉信号（行与行之间只靠细分隔线区分），
- * 去掉描边后多块面板贴在壁纸上会糊成一片，因此这里不提供"无描边"开关。
+ * MD3 filled card 口径：surfaceContainerLow 底色 + 16dp 圆角，不加描边，
+ * 用 tonal surface 与背景形成层级，行与行之间用细分隔线区分。
  *
  * @param modifier 外部修饰符，调用方负责面板之间的间距
  * @param content 面板内容，通常是 [AppSettingsSectionTitle] + 若干行
@@ -35,8 +34,7 @@ fun AppSettingsPanel(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(pagePanelContainerColor())
-            .border(AppDimens.dividerThickness, MaterialTheme.colorScheme.outlineVariant, shape),
+            .background(pagePanelContainerColor()),
         content = content
     )
 }
@@ -54,7 +52,7 @@ fun AppSettingsSectionTitle(
     Text(
         text = title,
         style = MaterialTheme.typography.labelLarge,
-        color = pageSecondaryTextColor(),
+        color = MaterialTheme.colorScheme.primary,
         modifier = modifier.padding(
             start = AppDimens.panelRowHorizontalPadding,
             top = AppDimens.panelTitleTopPadding,

@@ -38,7 +38,7 @@ import io.legado.app.ui.theme.pageSecondaryTextColor
 
 /**
  * 整页列表的面板底板，与「我的」页 [AppSettingsPanel] 取同一套观感：
- * 半透明 `surfaceVariant` 填充 + `outlineVariant` 1dp 描边 + 主题面板圆角。
+ * MD3 tonal `surfaceContainerLow` 填充 + 16dp 主题面板圆角，不加描边。
  *
  * 与面板组件不同的是它**铺满可用高度**：列表页条目数量不定，让面板随内容高度收缩会导致
  * 只有两三行的页面看起来像"半截卡片"，因此这里固定为整块底板，内容在其中滚动，
@@ -56,8 +56,7 @@ fun AppPanelListSurface(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(pagePanelContainerColor())
-            .border(AppDimens.dividerThickness, MaterialTheme.colorScheme.outlineVariant, shape),
+            .background(pagePanelContainerColor()),
         content = content
     )
 }
@@ -130,13 +129,9 @@ fun AppPanelListRow(
         modifier = rowModifier
     ) {
         if (leadingIconRes != null) {
-            Image(
-                painter = painterResource(leadingIconRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(
-                    if (danger) MaterialTheme.colorScheme.error else pageAccentColor()
-                ),
-                modifier = Modifier.size(AppDimens.panelRowIconSize)
+            Md3LeadingIconBadge(
+                iconRes = leadingIconRes,
+                danger = danger
             )
             Spacer(modifier = Modifier.width(AppDimens.panelRowIconSpacing))
         } else if (leading != null) {
