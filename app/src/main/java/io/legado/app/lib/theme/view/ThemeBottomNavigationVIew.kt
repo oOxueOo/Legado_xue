@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.shape.ShapeAppearanceModel
 import io.legado.app.databinding.ViewNavigationBadgeBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.NavigationBarConfig
@@ -83,11 +84,16 @@ class ThemeBottomNavigationVIew(context: Context, attrs: AttributeSet) :
             accent,
             if (ColorUtils.isColorLight(bgColor)) 0.18f else 0.28f
         )
-        setItemActiveIndicatorEnabled(true)
+        setItemActiveIndicatorShapeAppearance(
+            ShapeAppearanceModel.builder()
+                .setAllCornerSizes(16f * density)
+                .build()
+        )
         setItemActiveIndicatorColor(ColorStateList.valueOf(blended))
         setItemActiveIndicatorWidth((56f * density).toInt())
         setItemActiveIndicatorHeight((32f * density).toInt())
         setItemActiveIndicatorMarginHorizontal(0)
+        setItemActiveIndicatorEnabled(true)
     }
 
     /**
