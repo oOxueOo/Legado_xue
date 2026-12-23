@@ -9,16 +9,17 @@
     <ImageView
         android:id="@+id/bg_book"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
         android:contentDescription="@string/bg_image"
         android:scaleType="centerCrop"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintHeight_percent="0.58"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
 
     <LinearLayout
         android:id="@+id/vw_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#50000000"
         android:orientation="vertical">
 
         <io.legado.app.ui.widget.TitleBar
@@ -68,10 +69,12 @@
 
                         <FrameLayout
                             android:id="@+id/fl_cover_box"
-                            android:layout_width="270dp"
-                            android:layout_height="150dp"
+                            android:layout_width="match_parent"
+                            android:layout_height="220dp"
                             android:layout_centerHorizontal="true"
-                            android:layout_marginTop="1dp"
+                            android:layout_marginLeft="16dp"
+                            android:layout_marginRight="16dp"
+                            android:layout_marginTop="8dp"
                             android:background="@android:color/transparent"
                             android:clipChildren="false"
                             android:clipToPadding="false">
@@ -82,7 +85,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_gravity="center"
                                 app:cardCornerRadius="5dp"
-                                app:cardElevation="8dp">
+                                app:cardElevation="0dp">
 
                                 <io.legado.app.ui.widget.image.CoverImageView
                                     android:id="@+id/iv_cover"
@@ -125,21 +128,25 @@
                             android:paddingBottom="3dp">
 
                             <HorizontalScrollView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_gravity="center"
                                 android:layout_marginBottom="6dp"
+                                android:fillViewport="true"
                                 android:scrollbars="none">
 
                                 <TextView
                                     android:id="@+id/tv_name"
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:ellipsize="end"
                                     android:includeFontPadding="false"
-                                    android:singleLine="true"
+                                    android:maxLines="2"
+                                    android:singleLine="false"
                                     android:text="@string/book_name"
                                     android:textColor="@color/primaryText"
-                                    android:textSize="18sp"
+                                    android:textSize="22sp"
+                                    android:textStyle="bold"
                                     tools:ignore="RtlHardcoded" />
                             </HorizontalScrollView>
 

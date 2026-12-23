@@ -325,6 +325,32 @@ object BookCover {
     }
 
     /**
+     * 详情页背景图：**清晰不模糊**（抄阅己「清晰档」），仍然 CenterCrop 铺满背景区。
+     * 与 [loadBlur] 唯一的区别是去掉了 BlurTransformation。
+     */
+    fun loadBackdrop(
+        context: Context,
+        path: String?,
+        loadOnlyWifi: Boolean = false,
+        sourceOrigin: String? = null,
+    ): RequestBuilder<Drawable> {
+        val loadDefault = ImageLoader.load(context, defaultDrawable)
+            .transform(CenterCrop())
+        if (AppConfig.useDefaultCover) {
+            return loadDefault
+        }
+        var options = RequestOptions().set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
+        if (sourceOrigin != null) {
+            options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
+        }
+        return ImageLoader.load(context, path)
+            .apply(options)
+            .transform(CenterCrop())
+            .transition(DrawableTransitionOptions.withCrossFade(1500))
+            .thumbnail(loadDefault)
+    }
+
+    /**
      * 只取封面原图的真实高宽比（高/宽，用于播放页按听书X逻辑动态收放封面框），
      * 不按目标控件裁剪。下载到缓存文件后只读图片头尺寸，不做整图解码。
      */

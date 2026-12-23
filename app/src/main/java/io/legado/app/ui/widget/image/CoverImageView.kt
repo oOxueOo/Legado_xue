@@ -109,11 +109,11 @@ class CoverImageView @JvmOverloads constructor(
         // Job 存储 tag key
         private const val TAG_KEY_JOB = "cover_job"
 
-        /** 详情页封面最大展示框（宽 270dp × 高 150dp） */
-        const val DETAIL_FRAME_WIDTH_DP = 270
-        const val DETAIL_FRAME_HEIGHT_DP = 150
+        /** 详情页封面最大展示框：宽由父容器决定（屏宽−32dp），高 220dp（抄阅己 stage 值） */
+        const val DETAIL_FRAME_WIDTH_DP = 640
+        const val DETAIL_FRAME_HEIGHT_DP = 220
 
-        /** 详情页封面比例上限：竖版 3:4（高:宽 = 4:3），超过则保留上半、裁底部 */
+        /** 比例兜底值：只在拿不到真实比例时使用；不再作为裁切上限（边界内完整展示） */
         const val DETAIL_MAX_HEIGHT_RATIO = 4f / 3f
     }
     private var viewWidth: Float = 0f
@@ -165,29 +165,16 @@ class CoverImageView @JvmOverloads constructor(
         val ratio = if (w > 0 && h > 0) h.toFloat() / w.toFloat() else DETAIL_MAX_HEIGHT_RATIO
         val safeRatio = if (ratio.isFinite() && ratio > 0.1f) ratio else DETAIL_MAX_HEIGHT_RATIO
         dynamicCoverRawRatio = safeRatio
-        dynamicCoverFrameRatio = safeRatio.coerceAtMost(DETAIL_MAX_HEIGHT_RATIO)
+        dynamicCoverFrameRatio = safeRatio
         requestLayout()
         post { applyDynamicCoverMatrix() }
     }
 
     private fun applyDynamicCoverMatrix() {
         if (!dynamicCoverMode) return
-        val d = drawable ?: return
-        val vw = width.toFloat()
-        val vh = height.toFloat()
-        if (vw <= 0f || vh <= 0f) return
-        if (dynamicCoverRawRatio > DETAIL_MAX_HEIGHT_RATIO + 0.001f) {
-            val dw = d.intrinsicWidth.toFloat()
-            val dh = d.intrinsicHeight.toFloat()
-            if (dw <= 0f || dh <= 0f) return
-            val scale = maxOf(vw / dw, vh / dh)
-            val dx = (vw - dw * scale) / 2f
-            scaleType = ImageView.ScaleType.MATRIX
-            detailMatrix.setScale(scale, scale)
-            // 只保留上半部分：垂直方向顶边对齐，裁掉底部
-            detailMatrix.postTranslate(dx, 0f)
-            imageMatrix = detailMatrix
-        } else if (scaleType != ImageView.ScaleType.FIT_CENTER) {
+        // 展示框尺寸已由 onMeasure 按真实比例 contain 算好（超高/超宽都会被框住），
+        // 这里只负责完整显示，不做任何裁切：一律等比缩放到框内，四周留白交给透明背景
+        if (scaleType != ImageView.ScaleType.FIT_CENTER) {
             scaleType = ImageView.ScaleType.FIT_CENTER
             imageMatrix = Matrix()
         }

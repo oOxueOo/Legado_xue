@@ -331,9 +331,10 @@ class BookInfoActivity :
         // 算的内容色，不重算会让标题停在旧配色上，与随后重算的图标不同色、也可能与底图撞色
         binding.titleBar.refreshTopBarContentColor()
         binding.refreshLayout?.setColorSchemeColors(accentColor)
-        binding.arcView?.setBgColor(backgroundColor)
-        binding.llContentBg?.setBackgroundColor(backgroundColor)
-        binding.llInfo.setBackgroundColor(backgroundColor)
+        // 详情页背景改成「色膜 + 渐隐」两层（抄阅己），弧线层不再铺实色挡住底图
+        binding.arcView?.setBgColor(android.graphics.Color.TRANSPARENT)
+        applyBackdropTint(accentColor)
+        binding.llInfo.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         binding.llAuthorOtherWorks?.setBackgroundColor(backgroundColor)
         binding.vSpacerBottom?.setBackgroundColor(backgroundColor)
         val portraitCover = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -900,9 +901,128 @@ class BookInfoActivity :
         // 由 ImageView 的 colorFilter 转灰阶
         binding.bgBook.colorFilter = EInkRender.androidFilterOrNull()
         binding.ivCover.load(book, false) {
-            BookCover.loadBlur(this, BookCover.getDisplayCover(book), false, book.origin)
+            // 清晰不模糊的封面背景（抄阅己「清晰档」）
+            BookCover.loadBackdrop(this, BookCover.getDisplayCover(book), false, book.origin)
                 .into(binding.bgBook)
         }
+        loadBackdropSeed(book)
+    }
+
+    /** 从封面缩略图取一个种子色；拿不到就退回主题强调色 */
+    private fun loadBackdropSeed(book: Book) {
+        val path = BookCover.getDisplayCover(book) ?: return
+        lifecycleScope.launch {
+            val seed = withContext(IO) {
+                runCatching {
+                    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }
+                    val bmp = android.graphics.BitmapFactory.decodeFile(path, opts)
+                        ?: return@runCatching null
+                    val color = bmp.getDominantColor(accentColor)
+                    bmp.recycle()
+                    color
+                }.getOrNull()
+            }
+            applyBackdropTint(seed ?: accentColor)
+        }
+    }
+
+    /**
+     * 详情页背景：一层种子色薄膜 + 一层向下渐隐（抄阅己 BookInfoBackdrop 的三层合成分解到 XML 侧）。
+     * 亮/暗主题都不写死白色，渐变终点取当前主题背景色，自动适配。
+     */
+    private fun applyBackdropTint(seed: Int) {
+        val bg = backgroundColor
+        // 色膜 = lerp(mix(seed, 主题背景, 0.72), seed, 0.42)，整层 alpha 0.34
+        val base = ColorUtils.blendColors(seed, bg, 0.72f)
+        val film = ColorUtils.blendColors(base, seed, 0.42f)
+        val filmColor = ColorUtils.withAlpha(film, 0.34f)
+        val fade = VerticalFadeDrawable(
+            intArrayOf(
+                ColorUtils.withAlpha(bg, 0f),
+                ColorUtils.withAlpha(bg, 0.10f),
+                ColorUtils.withAlpha(bg, 0.35f),
+                ColorUtils.withAlpha(bg, 0.72f),
+                bg,
+            ),
+            floatArrayOf(0f, 0.20f, 0.40f, 0.50f, 0.56f),
+        )
+        binding.vwBg.background = android.graphics.drawable.LayerDrawable(
+            arrayOf(android.graphics.drawable.ColorDrawable(filmColor), fade)
+        )
+        // 内容块：顶部透明 → 往下 32% 屏高处转为实底。
+        // 用固定像素而不是容器百分比：简介很长时容器会很高，按百分比算会让整屏文字都压在图上
+        val contentFade = ContentFadeDrawable(
+            bg,
+            resources.displayMetrics.heightPixels * 0.32f,
+        )
+        binding.llContentBg?.background = contentFade
+    }
+
+    /** 内容块顶部渐隐：从顶到底按固定高度完成「透明 → 实底」，再往下恒定实底 */
+    private class ContentFadeDrawable(
+        private val bg: Int,
+        private val fadeHeightPx: Float,
+    ) : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        override fun onBoundsChange(bounds: android.graphics.Rect) {
+            paint.shader = android.graphics.LinearGradient(
+                0f, bounds.top.toFloat(),
+                0f, bounds.top + fadeHeightPx.coerceAtLeast(1f),
+                intArrayOf(
+                    ColorUtils.withAlpha(bg, 0f),
+                    ColorUtils.withAlpha(bg, 0.92f),
+                    bg,
+                ),
+                floatArrayOf(0f, 0.93f, 1f),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+        }
+
+        override fun draw(canvas: android.graphics.Canvas) {
+            canvas.drawRect(bounds, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+    /** 按给定位置铺一层垂直渐变（系统 GradientDrawable 不支持自定义 stop 位置） */
+    private class VerticalFadeDrawable(
+        private val colors: IntArray,
+        private val positions: FloatArray,
+    ) : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        override fun onBoundsChange(bounds: android.graphics.Rect) {
+            paint.shader = android.graphics.LinearGradient(
+                0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(),
+                colors, positions, android.graphics.Shader.TileMode.CLAMP,
+            )
+        }
+
+        override fun draw(canvas: android.graphics.Canvas) {
+            canvas.drawRect(bounds, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
     }
 
     private fun upLoading(isLoading: Boolean, chapterList: List<BookChapter>? = null) {
