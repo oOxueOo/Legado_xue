@@ -917,13 +917,55 @@ class BookInfoActivity :
                     val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }
                     val bmp = android.graphics.BitmapFactory.decodeFile(path, opts)
                         ?: return@runCatching null
-                    val color = bmp.getDominantColor(accentColor)
+                    val color = dominantColorOf(bmp, accentColor)
                     bmp.recycle()
                     color
                 }.getOrNull()
             }
             applyBackdropTint(seed ?: accentColor)
         }
+    }
+
+    /**
+     * 从封面缩略图取一个种子色：按色相桶统计"有颜色且不太暗"的像素，取最大一桶的平均色。
+     * 比系统 getDominantColor 更抗暗图（暗图容易取到近黑色，色膜会发脏）。
+     */
+    private fun dominantColorOf(bmp: Bitmap, fallback: Int): Int {
+        val w = bmp.width
+        val h = bmp.height
+        if (w <= 0 || h <= 0) return fallback
+        val stepX = maxOf(1, w / 32)
+        val stepY = maxOf(1, h / 32)
+        val hsv = FloatArray(3)
+        val buckets = HashMap<Int, LongArray>()
+        var y = 0
+        while (y < h) {
+            var x = 0
+            while (x < w) {
+                val color = bmp.getPixel(x, y)
+                android.graphics.Color.colorToHSV(color, hsv)
+                if (hsv[2] in 0.12f..0.96f && hsv[1] >= 0.12f) {
+                    val r = android.graphics.Color.red(color)
+                    val g = android.graphics.Color.green(color)
+                    val b = android.graphics.Color.blue(color)
+                    val key = (r / 32 shl 16) or (g / 32 shl 8) or (b / 32)
+                    val acc = buckets.getOrPut(key) { LongArray(4) }
+                    acc[0]++
+                    acc[1] += r
+                    acc[2] += g
+                    acc[3] += b
+                }
+                x += stepX
+            }
+            y += stepY
+        }
+        val best = buckets.values.maxByOrNull { it[0] } ?: return fallback
+        val count = best[0].coerceAtLeast(1)
+        return android.graphics.Color.rgb(
+            (best[1] / count).toInt(),
+            (best[2] / count).toInt(),
+            (best[3] / count).toInt(),
+        )
     }
 
     /**
