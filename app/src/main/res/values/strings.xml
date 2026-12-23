@@ -737,6 +737,7 @@
     <string name="book_tag_s">Tags: %s</string>
     <string name="book_tag_existing">Existing tags</string>
     <string name="toc_s">Chapters: %s</string>
+    <string name="reading_chapter_s">Reading: %s</string>
     <string name="enable_explore">Enable Discovery</string>
     <string name="disable_explore">Disable Discovery</string>
     <string name="enable_selection">Enable selected</string>

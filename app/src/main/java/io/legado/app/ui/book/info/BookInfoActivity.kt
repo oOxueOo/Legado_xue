@@ -103,8 +103,6 @@ import io.legado.app.ui.widget.dialog.PhotoDialog
 import io.legado.app.ui.widget.dialog.VariableDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.ColorUtils
-import io.legado.app.utils.ConvertUtils
-import io.legado.app.utils.FileDoc
 import io.legado.app.utils.GSON
 import io.legado.app.utils.StartActivityContract
 import io.legado.app.utils.applyNavigationBarPadding
@@ -353,7 +351,7 @@ class BookInfoActivity :
         binding.flAction.setBackgroundColor(bottomBackground)
         binding.flAction.applyNavigationBarPadding(withInitialPadding = true)
         binding.tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
-        binding.tvToc.text = getString(R.string.toc_s, getString(R.string.loading))
+        binding.tvToc.text = getString(R.string.reading_chapter_s, getString(R.string.loading))
         initAuthorOtherWorksView()
         viewModel.bookData.observe(this) { showBook(it) }
         viewModel.chapterListData.observe(this) { upLoading(false, it) }
@@ -640,8 +638,10 @@ class BookInfoActivity :
         )
         showCover(book)
         tvName.text = book.name
-        tvAuthor.text = getString(R.string.author_show, book.getRealAuthor())
-        tvOrigin.text = getString(R.string.origin_show, book.originName)
+        // 排版改版：字数 · 作者 · 来源 一行，去前缀只留值
+        tvAuthor.text = book.getRealAuthor()
+        tvOrigin.text = book.originName
+        upWordCount(book.wordCount)
         tvLasted.text = getString(R.string.lasted_show, book.latestChapterTitle)
         showBookIntro(book)
         upReadRecord(book)
@@ -657,6 +657,15 @@ class BookInfoActivity :
         upGroup(book.group)
         viewModel.prepareAuthorOtherWorks(book)
         upAuthorOtherWorksVisibility(book)
+    }
+
+    /** 字数额度：为空时连同前面的分隔点一起隐藏 */
+    private fun upWordCount(wordCount: String?) {
+        val count = wordCount?.trim().orEmpty()
+        binding.tvWordCount.text = count
+        val hasCount = count.isNotEmpty()
+        binding.tvWordCount.isVisible = hasCount
+        binding.tvDot1.isVisible = hasCount
     }
 
     private fun upAuthorOtherWorksVisibility(book: Book) {
@@ -846,63 +855,21 @@ class BookInfoActivity :
     }
 
     private fun upKinds(book: Book) = binding.run {
-        lifecycleScope.launch {
-            var kinds = book.getKindList()
-            if (book.isLocal) {
-                withContext(IO) {
-                    val size = FileDoc.fromFile(book.bookUrl).size
-                    if (size > 0) {
-                        kinds = kinds.toMutableList()
-                        kinds.add(ConvertUtils.formatFileSize(size))
-                    }
-                }
-            }
-            if (kinds.isEmpty()) {
-                lbKind.gone()
-            } else {
-                lbKind.visible()
-                val source = viewModel.bookSource
-                if (source == null) {
-                    lbKind.setLabels(kinds)
-                    return@launch
-                }
-                lbKind.setLabels(
-                    kinds,
-                    { kind ->
-                        SourceCallBack.callBackBtn(
-                            this@BookInfoActivity,
-                            SourceCallBack.CLICK_BOOK_LABEL,
-                            source,
-                            book,
-                            null,
-                            result = kind,
-                        ) {
-                            SearchActivity.start(this@BookInfoActivity, source, kind)
-                        }
-                    },
-                    { kind ->
-                        SourceCallBack.callBackBtn(
-                            this@BookInfoActivity,
-                            SourceCallBack.LONG_CLICK_BOOK_LABEL,
-                            source,
-                            book,
-                            null,
-                            result = kind,
-                        )
-                        true
-                    },
-                )
-            }
-        }
+        // 排版改版：字数已并入「字数 · 作者 · 来源」行，分类标签不再单独占行。
+        // 分类仍保存在 book.kind 中，换源与搜索页面照常可见。
+        lbKind.gone()
     }
-
     private fun showCover(book: Book) {
         // 墨水屏渲染：整屏封面底图照常加载（此前在墨水屏下直接不加载，详情页看起来是空的），
         // 由 ImageView 的 colorFilter 转灰阶
         binding.bgBook.colorFilter = EInkRender.androidFilterOrNull()
         binding.ivCover.load(book, false) {
+            // 书架封面已由 ShelfCoverStore 落盘，优先读本地文件（秒出、不联网）；
+            // 详情页此前直接拿 book.coverUrl 原始 URL，所以背景与取色都得走网络
+            val display = BookCover.getDisplayCover(book)
+            val coverPath = ShelfCoverStore.displayCover(book.bookUrl, display) ?: display
             // 清晰不模糊的封面背景（抄阅己「清晰档」）
-            BookCover.loadBackdrop(this, BookCover.getDisplayCover(book), false, book.origin)
+            BookCover.loadBackdrop(this, coverPath, false, book.origin)
                 .into(binding.bgBook)
         }
         loadBackdropSeed(book)
@@ -910,18 +877,22 @@ class BookInfoActivity :
 
     /** 从封面缩略图取一个种子色；拿不到就退回主题强调色 */
     private fun loadBackdropSeed(book: Book) {
-        val path = BookCover.getDisplayCover(book) ?: return
+        val display = BookCover.getDisplayCover(book)
+        val path = ShelfCoverStore.displayCover(book.bookUrl, display) ?: display
+        if (path.isNullOrBlank()) return
+        // 主线程建请求（Glide 要求），IO 线程等结果；本地文件优先，在线封面走 Glide 缓存
+        val target = Glide.with(this).asBitmap().load(path).submit(64, 64)
         lifecycleScope.launch {
             val seed = withContext(IO) {
                 runCatching {
                     val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }
-                    val bmp = android.graphics.BitmapFactory.decodeFile(path, opts)
-                        ?: return@runCatching null
+                    val bmp = android.graphics.BitmapFactory.decodeFile(path, opts) ?: target.get()
                     val color = dominantColorOf(bmp, accentColor)
                     bmp.recycle()
                     color
                 }.getOrNull()
             }
+            runCatching { Glide.with(this@BookInfoActivity).clear(target) }
             applyBackdropTint(seed ?: accentColor)
         }
     }
@@ -1070,12 +1041,12 @@ class BookInfoActivity :
     private fun upLoading(isLoading: Boolean, chapterList: List<BookChapter>? = null) {
         when {
             isLoading -> {
-                binding.tvToc.text = getString(R.string.toc_s, getString(R.string.loading))
+                binding.tvToc.text = getString(R.string.reading_chapter_s, getString(R.string.loading))
             }
 
             chapterList.isNullOrEmpty() -> {
                 binding.tvToc.text = getString(
-                    R.string.toc_s,
+                    R.string.reading_chapter_s,
                     getString(R.string.error_load_toc),
                 )
                 binding.tvLasted.text = getString(
@@ -1093,7 +1064,7 @@ class BookInfoActivity :
                         ?: chapters.firstOrNull()?.title.orEmpty()
                     val latestTitle = it.latestChapterTitle?.takeIf(String::isNotBlank)
                         ?: chapters.lastOrNull()?.title.orEmpty()
-                    binding.tvToc.text = getString(R.string.toc_s, currentTitle)
+                    binding.tvToc.text = getString(R.string.reading_chapter_s, currentTitle)
                     binding.tvLasted.text = getString(R.string.lasted_show, latestTitle)
                 }
             }

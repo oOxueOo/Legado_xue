@@ -736,6 +736,7 @@
     <string name="book_tag_s">标签：%s</string>
     <string name="book_tag_existing">已有标签</string>
     <string name="toc_s">目录：%s</string>
+    <string name="reading_chapter_s">在读章节：%s</string>
     <string name="enable_explore">启用发现</string>
     <string name="disable_explore">禁用发现</string>
     <string name="enable_selection">启用所选</string>
