@@ -55,21 +55,16 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     var editTemeAuto = appCtx.getPrefBoolean(PreferKey.editTemeAuto)
 
     init {
-        // 旧版把墨水屏当作「主题模式」取值 "3" 存过；该选项已移除，迁移为
-        // 「启用墨水屏渲染」开关 + 亮色模式，尽量保留原有观感
+        // 旧版把墨水屏当作「主题模式」取值 "3" 存过，现统一迁移到亮色模式
         if (appCtx.getPrefString(PreferKey.themeMode) == "3") {
-            appCtx.putPrefBoolean(PreferKey.enableEInk, true)
             appCtx.putPrefString(PreferKey.themeMode, "1")
         }
     }
 
     /**
-     * 墨水屏渲染开关（默认关闭）。
-     *
-     * 与 [themeMode] 解耦：不再是一种主题模式，开启后无论日间还是夜间模式都套用墨水屏渲染，
-     * 具体色板由 [ThemeConfig.applyTheme] 按当前日夜分别给出。
+     * 墨水屏渲染已下线，保留字段供旧代码分支编译；始终为 false。
      */
-    var isEInkMode = appCtx.getPrefBoolean(PreferKey.enableEInk, false)
+    var isEInkMode = false
 
     // ==================== 点击区域动作配置 ====================
     // 九宫格点击区域: TL(左上) TC(中上) TR(右上)
@@ -181,7 +176,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             PreferKey.themeMode -> themeMode = appCtx.getPrefString(PreferKey.themeMode, "0")
 
             PreferKey.enableEInk ->
-                isEInkMode = appCtx.getPrefBoolean(PreferKey.enableEInk, false)
+                isEInkMode = false
 
             PreferKey.clickActionTL ->
                 clickActionTL =

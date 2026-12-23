@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -23,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
@@ -114,6 +116,7 @@ class VideoPlayerActivity :
     companion object {
         @Volatile
         private var currentInstance: WeakReference<VideoPlayerActivity>? = null
+        private const val MAX_INTRO_LINES = 5
     }
     override val binding by viewBinding(ActivityVideoPlayerBinding::inflate)
     override val viewModel by viewModels<VideoPlayerViewModel>()
@@ -147,17 +150,22 @@ class VideoPlayerActivity :
     }
 
     private val textViewTagHandler by lazy {
-        TextViewTagHandler(object : TextViewTagHandler.OnButtonClickListener {
-            override fun onButtonClick(name: String, click: String) {
-                viewModel.onButtonClick(this@VideoPlayerActivity, "info button $name", click)
-            }
-        })
+        TextViewTagHandler(
+            object : TextViewTagHandler.OnButtonClickListener {
+                override fun onButtonClick(name: String, click: String) {
+                    viewModel.onButtonClick(this@VideoPlayerActivity, "info button $name", click)
+                }
+            },
+            buttonHorizontalPadding = 6.dpToPx(),
+            buttonHorizontalMargin = 3.dpToPx(),
+        )
     }
     private var isNew = true
     private var isStartingNew = false
     private var isFullScreen = false
     private var orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var menuCustomBtn: MenuItem? = null
+    private var introExpanded = false
 
     // 标记当前实例正被新实例替换，跳过 finish 弹窗和 onDestroy 中的 saveRead
     private var isFinishingDueToReplacement = false
@@ -270,6 +278,7 @@ class VideoPlayerActivity :
         binding.root.setBackgroundColor(backgroundColor)
         val book = VideoPlay.book
         if (book == null) {
+            binding.detailScroll.gone()
             binding.data.invisible()
             binding.chaptersContainer.invisible()
             binding.quickJumpButtons.gone()
@@ -343,7 +352,6 @@ class VideoPlayerActivity :
 
     private fun showBook(book: Book) {
         binding.run {
-            showCover(book)
             tvName.text = book.name
             book.getRealAuthor().takeIf { it.isNotEmpty() }?.let {
                 tvAuthor.text = it
@@ -396,8 +404,11 @@ class VideoPlayerActivity :
     }
 
     private fun showBookIntro(book: Book) {
+        introExpanded = false
+        binding.tvIntroToggle.gone()
         val intro = book.getDisplayIntro()
         if (intro?.startsWith("<useweb>") == true) {
+            binding.tvIntroToggle.gone()
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 8) {
                 introTextView.text = intro
@@ -418,14 +429,18 @@ class VideoPlayerActivity :
             binding.tvIntroContainer.removeAllViews()
             binding.tvIntroContainer.addView(introTextView)
         }
+        val tvIntro = introTextView
+        tvIntro.maxLines = Int.MAX_VALUE
+        tvIntro.ellipsize = null
         if (intro.isNullOrBlank()) {
+            binding.tvIntroToggle.gone()
             return
         }
-        val tvIntro = introTextView
         if (intro.startsWith("<usehtml>")) {
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 9) {
                 tvIntro.text = intro
+                setupIntroExpandable()
                 return
             }
             val html = intro.substring(9, lastIndex)
@@ -440,10 +455,12 @@ class VideoPlayerActivity :
                     viewModel.onButtonClick(this@VideoPlayerActivity, "info image", it)
                 },
             )
+            setupIntroExpandable()
         } else if (intro.startsWith("<md>")) {
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 4) {
                 tvIntro.text = intro
+                setupIntroExpandable()
                 return
             }
             val mark = intro.substring(4, lastIndex)
@@ -482,10 +499,50 @@ class VideoPlayerActivity :
                         showDialogFragment(PhotoDialog(source, VideoPlay.source?.getKey()))
                     },
                 )
+                setupIntroExpandable()
             }
         } else {
             tvIntro.text = intro
+            setupIntroExpandable()
         }
+    }
+
+    /** 简介超过 5 行时折叠，并显示「展开全文 / 收起」。 */
+    private fun setupIntroExpandable() {
+        val tv = introTextView
+        val toggle = binding.tvIntroToggle
+        introExpanded = false
+        tv.maxLines = Int.MAX_VALUE
+        tv.ellipsize = null
+        tv.scrollTo(0, 0)
+        toggle.setOnClickListener {
+            introExpanded = !introExpanded
+            applyIntroExpandState()
+        }
+        tv.post {
+            if (binding.tvIntroContainer.indexOfChild(tv) < 0) return@post
+            if (tv.lineCount > MAX_INTRO_LINES) {
+                toggle.visible()
+                applyIntroExpandState()
+            } else {
+                toggle.gone()
+            }
+        }
+    }
+
+    private fun applyIntroExpandState() {
+        val tv = introTextView
+        if (introExpanded) {
+            tv.maxLines = Int.MAX_VALUE
+            tv.ellipsize = null
+        } else {
+            tv.maxLines = MAX_INTRO_LINES
+            tv.ellipsize = TextUtils.TruncateAt.END
+        }
+        tv.scrollTo(0, 0)
+        binding.tvIntroToggle.text = getString(
+            if (introExpanded) R.string.video_collapse_intro else R.string.video_expand_intro
+        )
     }
 
     /**
@@ -495,6 +552,7 @@ class VideoPlayerActivity :
      * 本方法内不再触碰 SharedJsScope 相关同步接口。
      */
     private fun bindUseWebIntro(html: String, source: io.legado.app.data.entities.BaseSource?) {
+        binding.tvIntroToggle.gone()
         val pooledWebView = this.pooledWebView ?: let {
             val pooledWebView = WebViewPool.acquire(this, Scope.INLINE)
             val webView = pooledWebView.realWebView
@@ -529,9 +587,6 @@ class VideoPlayerActivity :
         webView.loadDataWithBaseURL(bookUrl, html, "text/html", "utf-8", bookUrl)
     }
 
-    private fun showCover(book: Book) {
-        binding.ivCover.load(book, false)
-    }
 
     private fun showToc(toc: List<BookChapter>) {
         binding.ivChapter.setOnClickListener {
@@ -540,8 +595,9 @@ class VideoPlayerActivity :
             }
         }
         val recyclerView = binding.chapters
-        val layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        recyclerView.layoutManager = layoutManager
+        recyclerView.layoutManager = GridLayoutManager(this, 4)
+        recyclerView.isNestedScrollingEnabled = false
+        binding.tvEpisodeCount.text = getString(R.string.video_episode_count, toc.size)
         val adapter = ChapterAdapter(toc, VideoPlay.chapterInVolumeIndex, false) { chapter, index ->
             if (index != VideoPlay.chapterInVolumeIndex) {
                 VideoPlay.chapterInVolumeIndex = index
@@ -624,6 +680,7 @@ class VideoPlayerActivity :
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE // 横屏
             }
             supportActionBar?.hide()
+            binding.detailScroll.gone()
             binding.chaptersContainer.gone()
             binding.data.gone()
             binding.quickJumpButtons.gone()
@@ -632,6 +689,7 @@ class VideoPlayerActivity :
             requestedOrientation = orientation
             supportActionBar?.show()
             if (VideoPlay.book != null) {
+                binding.detailScroll.visible()
                 binding.chaptersContainer.visible()
                 binding.data.visible()
                 if (VideoPlay.quickJumpButtonsEnabled) {

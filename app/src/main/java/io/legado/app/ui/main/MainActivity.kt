@@ -230,15 +230,18 @@ class MainActivity :
         if (backgroundImageApplied && backgroundImageSignature == signature) {
             return
         }
-        backgroundImageSignature = signature
-        // 注意：配置了背景图时解码是异步的，super 返回时背景尚未生效，
-        // content_container 的同步统一在 onBackgroundDrawableLoaded 回调中完成；
-        // 未配置背景图（纯色底）时 super 同步回调，使其与底栏在同一帧进入过渡
+        // 注意：不能在这里提前写入 backgroundImageSignature。配置了背景图时解码是异步的，
+        // 若提前记为“已应用”，解码被取消/失败后 onResume 会误判签名一致而跳过修复，
+        // 导致旧的暗色/半透明背景一直留着。签名统一在真实落地回调里更新。
         super.upBackgroundImage()
     }
 
-    override fun onBackgroundDrawableLoaded(drawable: Drawable?) {
-        super.onBackgroundDrawableLoaded(drawable)
+    override fun onBackgroundDrawableLoaded(
+        drawable: Drawable?,
+        signature: String?,
+        isPlaceholder: Boolean,
+    ) {
+        super.onBackgroundDrawableLoaded(drawable, signature, isPlaceholder)
         // 将加载完成的背景同步到 content_container
         // 使用 constantState?.newDrawable()?.mutate() 创建独立副本，
         // 避免两个 View 共享同一 Drawable 状态导致绘制冲突
@@ -247,7 +250,15 @@ class MainActivity :
         // 的绘制内容，背景置 null 会使采样源透明，玻璃/磨砂效果随之失效
         val target = drawable?.constantState?.newDrawable()?.mutate()
             ?: backgroundColor.toDrawable()
-        binding.contentContainer.background = themeContentBackground(target)
+        if (isPlaceholder) {
+            // 占位图只填异步解码空窗，不代表当前主题背景已落地；
+            // 不写签名缓存、不参与过渡起点记录，等真实解码结果回来再走完整过渡
+            binding.contentContainer.background = target
+            return
+        }
+        val actualSignature = if (drawable == null) null else signature
+        binding.contentContainer.background = themeContentBackground(target, actualSignature)
+        backgroundImageSignature = actualSignature
         backgroundImageApplied = true
     }
 
@@ -263,16 +274,15 @@ class MainActivity :
      * 不会多占一张整屏位图；且动画结束即换成终点 Drawable，不长期持有旧图）。
      * 两者都取不到时保持原有的直接切换。
      */
-    private fun themeContentBackground(target: Drawable): Drawable {
-        val signature = currentBackgroundSignature()
+    private fun themeContentBackground(target: Drawable, signature: String?): Drawable {
         val toColor = (target as? ColorDrawable)?.color
         ThemeTransition.rememberContentBackground(signature, toColor)
         val overlay = binding.contentContainer
         val enteredNewGeneration = contentTransitionGeneration != ThemeTransition.generation
         contentTransitionGeneration = ThemeTransition.generation
         if (!enteredNewGeneration) {
-            // 同一轮过渡内再次落地（配置了背景图时会先落地占位图、再落地解码结果）：
-            // 只换终点层，让过渡从占位图接着走到新背景，而不是被这次落地打断
+            // 同一轮过渡内再次落地：只换终点层，让过渡从当前层继续走到新背景，
+            // 而不是被这次落地打断
             if (ThemeTransition.updateCrossFadeTarget(overlay, target)) {
                 return overlay.background ?: target
             }
@@ -866,7 +876,6 @@ class MainActivity :
         val atRestart = themeStateAtRestart ?: return false
         return ThemeState(
             AppConfig.themeMode,
-            AppConfig.isEInkMode,
             ThemeConfig.getDurConfig(this),
         ) == atRestart
     }
@@ -894,7 +903,6 @@ class MainActivity :
         // 记下新窗口将依据的主题状态，供 isLateRecreateEcho() 识别这次变更的迟到回声
         themeStateAtRestart = ThemeState(
             AppConfig.themeMode,
-            AppConfig.isEInkMode,
             ThemeConfig.getDurConfig(this),
         )
         startActivity(
@@ -1365,13 +1373,7 @@ class MainActivity :
             bottomNavigationGlassView.invisible()
             // 不透明度为 0 时无静态背景，确保完全透明；
             // 否则用静态玻璃材质 Drawable 替代实时模糊（低性能设备降级）。
-            // 墨水屏渲染下换成灰阶纯平面 + 顶部 1px 分隔线：只有落在 shell overlay 上才与
-            // 玻璃共用同一个容器——直接铺到底栏本身会把玻璃/磨砂层整个盖住（表现为玻璃不显示）。
-            bottomNavigationShellOverlay.background = if (AppConfig.isEInkMode) {
-                ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_eink_border_top)
-            } else {
-                themeBottomBarBackground(config, floating, bgColor)
-            }
+            bottomNavigationShellOverlay.background = themeBottomBarBackground(config, floating, bgColor)
         }
     }
 
@@ -1848,15 +1850,12 @@ class MainActivity :
         private var themeStateAtRestart: ThemeState? = null
 
         /**
-         * 一次重建所依据的主题状态：**模式 + 墨水屏开关 + 色板**。
+         * 一次重建所依据的主题状态：**模式 + 色板**。
          *
-         * 墨水屏开关必须单列：它只改由 [ThemeConfig.applyTheme] 推导并写入 ThemeStore 的色板，
-         * 不改 `getDurConfig()` 读到的日夜偏好，只比色板会把「开关墨水屏渲染」当成没变化而吞掉。
          * 色板比对范围：日夜、主题名、主色、强调色、背景、底栏色、背景图（含模糊）、透明底栏。
          */
         private data class ThemeState(
             val themeMode: String?,
-            val isEInkMode: Boolean,
             val config: ThemeConfig.Config,
         )
 

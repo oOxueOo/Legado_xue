@@ -546,10 +546,6 @@
     <string name="switch_display_style">Switch display styles</string>
     <string name="import_per">Import local books requires storage permission</string>
     <string name="night_theme">Night Theme</string>
-    <string name="eink_theme">E-Ink</string>
-    <string name="eink_theme_desc">Optimization for E-ink devices</string>
-    <string name="enable_eink_render">Enable E-Ink rendering</string>
-    <string name="enable_eink_render_summary">Apply the E-Ink display style in both day and night mode. The UI and images turn grayscale, which costs extra rendering performance while scrolling</string>
     <string name="get_storage_per">requires storage permission</string>
     <string name="double_click_exit">Tap again to exit the program</string>
     <string name="import_book_per">Import local books requires storage permission</string>
@@ -2807,4 +2803,8 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="audio_toast_last_chapter">Already at the last episode</string>
     <string name="audio_toast_timer_set">Timer set for %1$d minutes</string>
     <string name="audio_toast_timer_off">Timer turned off</string>
+    <string name="video_episode_list">Episodes</string>
+    <string name="video_episode_count">%1$d episodes</string>
+    <string name="video_expand_intro">Expand all</string>
+    <string name="video_collapse_intro">Collapse</string>
 </resources>

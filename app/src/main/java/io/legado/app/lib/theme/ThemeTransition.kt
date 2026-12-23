@@ -147,13 +147,20 @@ object ThemeTransition {
         animator.duration = durationMs
         animator.interpolator = interpolator
         animator.addUpdateListener { drawable.progress = it.animatedFraction }
+        var cancelled = false
         animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationCancel(animation: Animator) {
+                cancelled = true
+            }
+
             override fun onAnimationEnd(animation: Animator) {
-                if (runningAnimators[view] === animator) {
-                    runningAnimators.remove(view)
-                }
-                if (view.background === drawable) {
-                    view.background = to
+                // 只有真正跑完的那条动画才允许落地终点层：被新过渡取消、或视图背景已被
+                // 其它逻辑替换时，若仍把当前动画的 to 赋给 view，会把过渡中途的半透明
+                // 图层留成最终背景（切回白天后书架内容发暗的来源之一）。
+                if (runningAnimators[view] !== animator) return
+                runningAnimators.remove(view)
+                if (!cancelled && view.background === drawable) {
+                    view.background = drawable.to
                 }
             }
         })
@@ -203,24 +210,43 @@ class CrossFadeDrawable(
             invalidateSelf()
         }
 
+    /** 包装层自身的 alpha，不写进 from/to，避免动画结束后把半透明状态留成最终背景 */
+    private var wrapperAlpha: Int = 255
+        set(value) {
+            field = value.coerceIn(0, 255)
+            invalidateSelf()
+        }
+
     override fun draw(canvas: Canvas) {
         val current = progress
+        val scale = wrapperAlpha / 255f
         if (current < 1f) {
-            from.alpha = ((1f - current) * 255).toInt()
-            from.setBounds(bounds)
-            from.draw(canvas)
+            val original = from.alpha
+            from.alpha = (original * (1f - current) * scale).toInt().coerceIn(0, 255)
+            try {
+                from.setBounds(bounds)
+                from.draw(canvas)
+            } finally {
+                from.alpha = original
+            }
         }
         if (current > 0f) {
-            to.alpha = (current * 255).toInt()
-            to.setBounds(bounds)
-            to.draw(canvas)
+            val original = to.alpha
+            to.alpha = (original * current * scale).toInt().coerceIn(0, 255)
+            try {
+                to.setBounds(bounds)
+                to.draw(canvas)
+            } finally {
+                to.alpha = original
+            }
         }
     }
 
     override fun setAlpha(alpha: Int) {
-        from.alpha = alpha
-        to.alpha = alpha
+        wrapperAlpha = alpha
     }
+
+    override fun getAlpha(): Int = wrapperAlpha
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
         from.colorFilter = colorFilter

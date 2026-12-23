@@ -18,7 +18,6 @@ import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.constant.Theme
 import io.legado.app.help.DefaultData
-import io.legado.app.lib.theme.EInkRender
 import io.legado.app.lib.theme.ThemeStateStore
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.ThemeTransition
@@ -63,9 +62,30 @@ object ThemeConfig {
     /** 单线程调度器，保证所有写操作串行执行，避免并发竞态 */
     private val ioSerialDispatcher = Dispatchers.IO.limitedParallelism(1)
 
+    /** 旧版内置主题名：列表迁移时整体清除，避免已下线主题在本地配置里留下残余 */
+    private val LEGACY_BUILTIN_THEME_NAMES = setOf(
+        "暖陶", "暮陶", "红柚白", "经典白", "经典棕", "蓝煤灰", "纯白梦境", "典雅蓝",
+        "塔罗牌 女祭司 日间", "塔罗牌·女祭司", "黑白", "黑猫慢生活·夜", "A屏黑",
+    )
+
+    /** 旧系统内置主题曾复制到外部目录的素材名，只用于一次性清理，不触碰用户自定义图片 */
+    private val LEGACY_BUILTIN_THEME_ASSET_NAMES = setOf(
+        "zhuying_splash", "songyan_splash", "zhuying_cover", "songyan_cover",
+        "wulan_cover", "yelan_cover", "wulan_splash", "yelan_splash",
+    )
+    private const val LEGACY_BUILTIN_THEME_ASSETS_CLEANED_KEY = "builtinPureThemeImagesRemoved"
+
     val configList: ArrayList<Config> by lazy {
-        val cList = getConfigs() ?: DefaultData.themeConfigs
-        ArrayList(cList)
+        val cList = ArrayList(getConfigs() ?: DefaultData.themeConfigs)
+        // 删除其余自带主题，仅保留纯色自带主题；老用户本地列表同步清理旧预置并补到顶部
+        cList.removeAll { it.themeName in LEGACY_BUILTIN_THEME_NAMES }
+        DefaultData.themeConfigs.forEachIndexed { index, preset ->
+            cList.removeAll {
+                it.themeName == preset.themeName && it.isNightTheme == preset.isNightTheme
+            }
+            cList.add(index, preset)
+        }
+        cList
     }
 
     private var needClearImg = true
@@ -232,7 +252,7 @@ object ThemeConfig {
             }
         }
         if (path.endsWith(".9.png")) {
-            return BitmapUtils.decodeNinePatchDrawable(path)?.withEInkFilter()
+            return BitmapUtils.decodeNinePatchDrawable(path)
         }
         val bgImgBlu = when (themeMode) {
             Theme.Light -> context.getPrefInt(PreferKey.bgImageBlurring, 0)
@@ -245,23 +265,11 @@ object ThemeConfig {
         val bgImage = BitmapUtils
             .decodeBitmap(path, safeWidth, safeHeight)
         if (bgImgBlu == 0) {
-            return bgImage?.toDrawable(context.resources)?.withEInkFilter()
+            return bgImage?.toDrawable(context.resources)
         }
-        return bgImage?.stackBlur(bgImgBlu)?.toDrawable(context.resources)?.withEInkFilter()
+        return bgImage?.stackBlur(bgImgBlu)?.toDrawable(context.resources)
     }
 
-    /**
-     * 墨水屏渲染下的背景图滤镜（不开启时返回原 Drawable，并清掉可能残留的旧滤镜）。
-     *
-     * 滤镜挂在 Drawable 实例上而不是把位图重画一遍：`BitmapDrawable.setColorFilter` 存的是
-     * state 里的 Paint，`constantState?.newDrawable()?.mutate()` 会连着 Paint 一起复制，
-     * 所以 [getCachedBgImage] 取出的副本、以及主界面 content_container 的玻璃采样副本都带着滤镜，
-     * 每帧不需要再加一次离屏合成。签名里带了墨水屏开关（见 [getBackgroundSignature]），
-     * 缓存不会在开关两态之间混用。
-     */
-    private fun Drawable.withEInkFilter(): Drawable = apply {
-        colorFilter = EInkRender.androidFilterOrNull()
-    }
 
     // ==================== 背景图进程级缓存（消除重建时的纯色闪烁） ====================
 
@@ -288,7 +296,7 @@ object ThemeConfig {
             0,
         )
         val file = File(path)
-        return "bg:$prefKey:${file.absolutePath}:${file.lastModified()}:${file.length()}:$blurring:${AppConfig.isEInkMode}"
+        return "bg:$prefKey:${file.absolutePath}:${file.lastModified()}:${file.length()}:$blurring"
     }
 
     /**
@@ -471,7 +479,7 @@ object ThemeConfig {
             context.putPrefInt(PreferKey.cAccent, newDayAccent)
             context.putPrefInt(PreferKey.cBackground, newDayBackground)
             context.putPrefInt(PreferKey.cBBackground, newDayBottomBackground)
-            context.putPrefString(PreferKey.dThemeName, "红柚白")
+            context.putPrefString(PreferKey.dThemeName, "竹影")
         }
 
         if (nightThemeName == "默认") {
@@ -479,7 +487,7 @@ object ThemeConfig {
             context.putPrefInt(PreferKey.cNAccent, newNightAccent)
             context.putPrefInt(PreferKey.cNBackground, newNightBackground)
             context.putPrefInt(PreferKey.cNBBackground, newNightBottomBackground)
-            context.putPrefString(PreferKey.dNThemeName, "A屏黑")
+            context.putPrefString(PreferKey.dNThemeName, "松烟")
         }
     }
 
@@ -773,27 +781,136 @@ object ThemeConfig {
         addConfig(config)
     }
 
+    /** 首次安装时写入内置纯色主题偏好（只执行一次，不覆盖已有用户自定义主题） */
+    private const val DEFAULT_THEME_SEEDED_KEY = "defaultThemePureColorSeeded"
+
+    private fun isLegacyBuiltinAssetPath(path: String?): Boolean {
+        if (path.isNullOrBlank()) return false
+        return path.contains("nuantao_") || path.contains("暖陶暮陶-阅读")
+    }
+
+    /** 清理旧版内置主题复制到外部目录的残余素材（nuantao 暖陶/暮陶整套） */
+    private fun cleanupLegacyBuiltinAssets(context: Context) {
+        val root = context.externalFiles
+        listOf("covers", PreferKey.bgImage, PreferKey.bgImageN).forEach { dirName ->
+            root.getFile(dirName).listFiles()?.forEach { file ->
+                if (isLegacyBuiltinAssetPath(file.name)) {
+                    runCatching { file.delete() }
+                }
+            }
+        }
+    }
+
+    /** 一次性清理旧系统主题复制到外部目录的素材和偏好引用，只清理内置素材名 */
+    private fun cleanupLegacyBuiltinThemeAssets(context: Context) {
+        val prefs = context.defaultSharedPreferences
+        if (prefs.getBoolean(LEGACY_BUILTIN_THEME_ASSETS_CLEANED_KEY, false)) return
+        fun isBuiltinAsset(path: String?): Boolean =
+            !path.isNullOrBlank() && LEGACY_BUILTIN_THEME_ASSET_NAMES.any { path.contains(it) }
+        var remainingWelcome = false
+        prefs.edit {
+            val day = prefs.getString(PreferKey.welcomeImage, null)
+            if (isBuiltinAsset(day)) {
+                putString(PreferKey.welcomeImage, null)
+                putBoolean(PreferKey.welcomeShowText, false)
+                putBoolean(PreferKey.welcomeShowIcon, false)
+            } else if (!day.isNullOrBlank()) remainingWelcome = true
+            val night = prefs.getString(PreferKey.welcomeImageDark, null)
+            if (isBuiltinAsset(night)) {
+                putString(PreferKey.welcomeImageDark, null)
+                putBoolean(PreferKey.welcomeShowTextDark, false)
+                putBoolean(PreferKey.welcomeShowIconDark, false)
+            } else if (!night.isNullOrBlank()) remainingWelcome = true
+            if (!remainingWelcome) putBoolean(PreferKey.customWelcome, false)
+            if (isBuiltinAsset(prefs.getString(PreferKey.defaultCover, null))) {
+                putString(PreferKey.defaultCover, null)
+            }
+            if (isBuiltinAsset(prefs.getString(PreferKey.defaultCoverDark, null))) {
+                putString(PreferKey.defaultCoverDark, null)
+            }
+            putBoolean(LEGACY_BUILTIN_THEME_ASSETS_CLEANED_KEY, true)
+        }
+        val coversDir = File(context.externalFiles, "covers")
+        LEGACY_BUILTIN_THEME_ASSET_NAMES.forEach { name ->
+            val file = File(coversDir, "$name.jpg")
+            if (file.exists()) runCatching { file.delete() }
+        }
+    }
+
+    private fun seedDefaultThemeIfNeeded(context: Context) {
+        val prefs = context.defaultSharedPreferences
+        if (prefs.getBoolean(DEFAULT_THEME_SEEDED_KEY, false)) return
+        cleanupLegacyBuiltinAssets(context)
+
+        val dayName = prefs.getString(PreferKey.dThemeName, null)
+        val nightName = prefs.getString(PreferKey.dNThemeName, null)
+        val isFreshInstall = dayName == null && nightName == null &&
+            !prefs.contains(PreferKey.cPrimary) && !prefs.contains(PreferKey.bgImage) &&
+            !prefs.contains(PreferKey.bgImageN)
+        val migrateDay = isFreshInstall || (dayName ?: "") in LEGACY_BUILTIN_THEME_NAMES || dayName == "默认"
+        val migrateNight = isFreshInstall || (nightName ?: "") in LEGACY_BUILTIN_THEME_NAMES || nightName == "默认"
+
+        prefs.edit {
+            if (migrateDay) {
+                putString(PreferKey.dThemeName, "竹影")
+                putInt(PreferKey.cPrimary, context.getCompatColor(R.color.default_primary))
+                putInt(PreferKey.cAccent, context.getCompatColor(R.color.default_accent))
+                putInt(PreferKey.cBackground, context.getCompatColor(R.color.default_background))
+                putInt(PreferKey.cBBackground, context.getCompatColor(R.color.default_bottom_background))
+                putBoolean(PreferKey.tNavBar, false)
+                putString(PreferKey.bgImage, null)
+                putString(PreferKey.welcomeImage, null)
+                putBoolean(PreferKey.welcomeShowText, false)
+                putBoolean(PreferKey.welcomeShowIcon, false)
+            } else {
+                if (isLegacyBuiltinAssetPath(prefs.getString(PreferKey.bgImage, null))) {
+                    putString(PreferKey.bgImage, null)
+                }
+                val welcomeDay = prefs.getString(PreferKey.welcomeImage, null)
+                if (isLegacyBuiltinAssetPath(welcomeDay) || welcomeDay?.contains("zhuying_splash") == true) {
+                    putString(PreferKey.welcomeImage, null)
+                }
+                if (isLegacyBuiltinAssetPath(prefs.getString(PreferKey.defaultCover, null))) {
+                    putString(PreferKey.defaultCover, null)
+                }
+            }
+            if (migrateNight) {
+                putString(PreferKey.dNThemeName, "松烟")
+                putInt(PreferKey.cNPrimary, context.getCompatColor(R.color.default_night_primary))
+                putInt(PreferKey.cNAccent, context.getCompatColor(R.color.default_night_accent))
+                putInt(PreferKey.cNBackground, context.getCompatColor(R.color.default_night_background))
+                putInt(PreferKey.cNBBackground, context.getCompatColor(R.color.default_night_bottom_background))
+                putBoolean(PreferKey.tNavBarN, false)
+                putString(PreferKey.bgImageN, null)
+                putString(PreferKey.welcomeImageDark, null)
+                putBoolean(PreferKey.welcomeShowTextDark, false)
+                putBoolean(PreferKey.welcomeShowIconDark, false)
+            } else {
+                if (isLegacyBuiltinAssetPath(prefs.getString(PreferKey.bgImageN, null))) {
+                    putString(PreferKey.bgImageN, null)
+                }
+                val welcomeNight = prefs.getString(PreferKey.welcomeImageDark, null)
+                if (isLegacyBuiltinAssetPath(welcomeNight) || welcomeNight?.contains("songyan_splash") == true) {
+                    putString(PreferKey.welcomeImageDark, null)
+                }
+                if (isLegacyBuiltinAssetPath(prefs.getString(PreferKey.defaultCoverDark, null))) {
+                    putString(PreferKey.defaultCoverDark, null)
+                }
+            }
+            if (migrateDay || migrateNight) {
+                putBoolean(PreferKey.customWelcome, false)
+            }
+            putBoolean(DEFAULT_THEME_SEEDED_KEY, true)
+        }
+    }
+
     /**
      * 更新主题
      */
     fun applyTheme(context: Context) = with(context) {
+        seedDefaultThemeIfNeeded(context)
+        cleanupLegacyBuiltinThemeAssets(context)
         when {
-            AppConfig.isEInkMode -> {
-                // 墨水屏渲染：与日夜模式解耦，日间"纸白 + 墨黑"、夜间"墨黑底 + 浅灰字"，
-                // 对应主流墨水屏设备在自然光与前光（夜间）下的观感；纯色平面、无透明底栏，
-                // 不引入任何彩色。primary 取纸色（供 XML 主题按明度判定日/暗），accent 即"墨水"色。
-                val night = AppConfig.isNightTheme
-                val paper = if (night) 0xFF000000.toInt() else Color.WHITE
-                val ink = if (night) 0xFFC8C8C8.toInt() else Color.BLACK
-                ThemeStore.editTheme(this)
-                    .primaryColor(paper)
-                    .accentColor(ink)
-                    .backgroundColor(paper)
-                    .bottomBackground(paper)
-                    .transparentNavBar(false)
-                    .apply()
-            }
-
             AppConfig.isNightTheme -> {
                 val primary =
                     getPrefInt(PreferKey.cNPrimary, getCompatColor(R.color.default_night_primary))

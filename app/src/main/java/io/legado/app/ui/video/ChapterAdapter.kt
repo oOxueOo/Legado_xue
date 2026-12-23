@@ -1,11 +1,14 @@
 package io.legado.app.ui.video
 
 import android.annotation.SuppressLint
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.data.entities.BookChapter
@@ -64,7 +67,18 @@ class ChapterAdapter(
         fun bind(chapter: BookChapter, isSelected: Boolean) {
             tvChapterName.text = chapter.title
             if (isSelected) {
-                tvChapterName.setTextColor(accentColor)
+                val radius = 8 * itemView.resources.displayMetrics.density
+                tvChapterName.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radius
+                    setColor(accentColor)
+                }
+                tvChapterName.setTextColor(
+                    if (ColorUtils.calculateLuminance(accentColor) > 0.55) Color.BLACK else Color.WHITE
+                )
+            } else if (!isVolume) {
+                tvChapterName.setBackgroundResource(R.drawable.card_video_background)
+                tvChapterName.setTextColor(ContextCompat.getColor(itemView.context,R.color.primaryText))
             } else {
                 tvChapterName.setTextColor(ContextCompat.getColor(itemView.context,R.color.primaryText))
             }
