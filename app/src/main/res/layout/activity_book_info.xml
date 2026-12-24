@@ -4,7 +4,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
     android:orientation="vertical">
 
     <ImageView
@@ -131,87 +130,51 @@
                             android:minLines="2"
                             android:text="@string/book_name"
                             android:textColor="@color/primaryText"
-                            android:textSize="24sp"
+                            android:textSize="20sp"
                             android:textStyle="bold" />
 
-                        <LinearLayout
+                        <!-- 作者 / 来源 / 字数：竖排三行，不再横挤一行 -->
+                        <TextView
+                            android:id="@+id/tv_author"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="16dp"
-                            android:layout_marginTop="6dp"
+                            android:layout_marginTop="8dp"
                             android:layout_marginEnd="16dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:ellipsize="end"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:textColor="@color/primaryText"
+                            android:textSize="13sp" />
 
-                            <TextView
-                                android:id="@+id/tv_word_count"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:includeFontPadding="false"
-                                android:singleLine="true"
-                                android:textColor="@color/tv_text_summary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tv_dot_1"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:layout_marginEnd="6dp"
-                                android:includeFontPadding="false"
-                                android:text="·"
-                                android:textColor="@color/tv_text_summary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tv_author"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:includeFontPadding="false"
-                                android:singleLine="true"
-                                android:textColor="@color/tv_text_summary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tv_dot_2"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:layout_marginEnd="6dp"
-                                android:includeFontPadding="false"
-                                android:text="·"
-                                android:textColor="@color/tv_text_summary"
-                                android:textSize="13sp" />
-
-                            <ImageView
-                                android:id="@+id/iv_web"
-                                android:layout_width="14dp"
-                                android:layout_height="14dp"
-                                android:layout_marginEnd="3dp"
-                                android:contentDescription="@string/origin_format"
-                                android:src="@drawable/ic_web_outline"
-                                app:tint="@color/tv_text_summary" />
-
-                            <TextView
-                                android:id="@+id/tv_origin"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:ellipsize="end"
-                                android:includeFontPadding="false"
-                                android:singleLine="true"
-                                android:textColor="@color/tv_text_summary"
-                                android:textSize="13sp"
-                                tools:text="@string/origin_format" />
-                        </LinearLayout>
-
-                        <io.legado.app.ui.widget.LabelsBar
-                            android:id="@+id/lb_kind"
-                            android:layout_width="wrap_content"
+                        <TextView
+                            android:id="@+id/tv_origin"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="16dp"
-                            android:layout_marginTop="6dp"
-                            android:visibility="gone" />
+                            android:layout_marginTop="4dp"
+                            android:layout_marginEnd="16dp"
+                            android:clickable="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:includeFontPadding="false"
+                            android:singleLine="true"
+                            android:textColor="@color/tv_text_summary"
+                            android:textSize="13sp"
+                            tools:text="@string/origin_format" />
+
+                        <TextView
+                            android:id="@+id/tv_word_count"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginEnd="16dp"
+                            android:ellipsize="end"
+                            android:includeFontPadding="false"
+                            android:singleLine="true"
+                            android:textColor="@color/tv_text_summary"
+                            android:textSize="13sp" />
 
                         <!-- 四个操作卡：图标在上、文字在下，等宽横排 -->
                         <LinearLayout
@@ -240,7 +203,7 @@
                                 android:paddingBottom="12dp"
                                 android:text="@string/change_origin"
                                 android:textColor="@color/primaryText"
-                                android:textSize="12sp" />
+                                android:textSize="11sp" />
 
                             <TextView
                                 android:id="@+id/tv_change_group"
@@ -260,7 +223,7 @@
                                 android:paddingBottom="12dp"
                                 android:text="@string/change_group"
                                 android:textColor="@color/primaryText"
-                                android:textSize="12sp" />
+                                android:textSize="11sp" />
 
                             <TextView
                                 android:id="@+id/tv_set_tag"
@@ -270,7 +233,7 @@
                                 android:layout_weight="1"
                                 android:background="@drawable/bg_info_action_card"
                                 android:clickable="true"
-                                android:drawableTop="@drawable/ic_label"
+                                android:drawableTop="@drawable/ic_label_outline"
                                 android:drawablePadding="6dp"
                                 android:drawableTint="@color/primaryText"
                                 android:focusable="true"
@@ -280,7 +243,7 @@
                                 android:paddingBottom="12dp"
                                 android:text="@string/set_book_tag"
                                 android:textColor="@color/primaryText"
-                                android:textSize="12sp" />
+                                android:textSize="11sp" />
 
                             <TextView
                                 android:id="@+id/tv_toc_view"
@@ -300,7 +263,7 @@
                                 android:paddingBottom="12dp"
                                 android:text="@string/view_toc"
                                 android:textColor="@color/primaryText"
-                                android:textSize="12sp" />
+                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -311,24 +274,13 @@
                             android:layout_marginEnd="16dp"
                             android:orientation="vertical">
 
-                            <TextView
-                                android:id="@+id/tv_lasted"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:ellipsize="end"
-                                android:includeFontPadding="false"
-                                android:singleLine="true"
-                                android:textColor="@color/primaryText"
-                                android:textSize="13sp"
-                                tools:text="@string/lasted_show" />
-
+                            <!-- 在读在前、最新在后：在读加粗提亮，最新弱一档，拉开主次 -->
                             <LinearLayout
                                 android:id="@+id/ll_toc"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingTop="6dp">
+                                android:orientation="horizontal">
 
                                 <TextView
                                     android:id="@+id/tv_toc"
@@ -338,10 +290,23 @@
                                     android:ellipsize="end"
                                     android:includeFontPadding="false"
                                     android:singleLine="true"
-                                    android:textColor="@color/tv_text_summary"
-                                    android:textSize="13sp"
+                                    android:textColor="@color/primaryText"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold"
                                     tools:text="@string/toc_s" />
                             </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tv_lasted"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:includeFontPadding="false"
+                                android:singleLine="true"
+                                android:textColor="@color/tv_text_summary"
+                                android:textSize="13sp"
+                                tools:text="@string/lasted_show" />
 
                             <LinearLayout
                                 android:id="@+id/ll_book_tag"

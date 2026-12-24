@@ -133,6 +133,7 @@
              若改回 singleTop，系统会复用栈顶实例走 onNewIntent 替换当前书，导致返回断头。 -->
         <activity
             android:name=".ui.book.info.BookInfoActivity"
+            android:configChanges="uiMode"
             android:launchMode="standard" />
         <!-- 书籍信息编辑 -->
         <activity

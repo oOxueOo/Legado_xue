@@ -134,7 +134,7 @@
                                 android:ellipsize="end"
                                 android:includeFontPadding="false"
                                 android:paddingStart="8dp"
-                                android:singleLine="true"
+                                android:maxLines="1"
                                 android:text="@string/author"
                                 android:textColor="@color/tv_text_summary"
                                 android:textSize="14sp"

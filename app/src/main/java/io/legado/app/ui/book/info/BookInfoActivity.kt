@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,6 +24,8 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
@@ -123,6 +127,7 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+import splitties.systemservices.clipboardManager
 import io.legado.app.utils.visible
 import io.legado.app.help.InnerBrowserLinkResolver
 import io.noties.markwon.Markwon
@@ -322,6 +327,58 @@ class BookInfoActivity :
         SearchAdapter(this, this)
     }
 
+    /** 正文底色（主题背景混少量封面色膜色），由 [applyBackdropTint] 计算后共用 */
+    private var contentBgColor: Int = android.graphics.Color.TRANSPARENT
+
+    /** 正文底色：未算出来前退回主题背景色 */
+    private fun contentBackground(): Int =
+        if (contentBgColor != android.graphics.Color.TRANSPARENT) contentBgColor else backgroundColor
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // 昼夜切换不重建本页（manifest 里已声明 configChanges=uiMode）：重建会在部分 ROM 上
+        // 把详情页弹掉（返回后闪一屏纯背景色，然后跳回书架）。这里改成就地按新主题刷一遍颜色。
+        refreshThemeColors()
+    }
+
+    /** 主题（昼夜）变化后就地刷新所有主题相关颜色，不重建页面 */
+    private fun refreshThemeColors() = binding.run {
+        val primary = androidx.core.content.ContextCompat
+            .getColor(this@BookInfoActivity, R.color.primaryText)
+        val summary = androidx.core.content.ContextCompat
+            .getColor(this@BookInfoActivity, R.color.tv_text_summary)
+        titleBar.setBackgroundResource(R.color.transparent)
+        titleBar.refreshTopBarContentColor()
+        refreshLayout?.setColorSchemeColors(accentColor)
+        arcView?.setBgColor(android.graphics.Color.TRANSPARENT)
+        applyBackdropTint(accentColor)
+        llInfo.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        tvName.setTextColor(primary)
+        tvAuthor.setTextColor(primary)
+        tvOrigin.setTextColor(summary)
+        tvWordCount?.setTextColor(summary)
+        tvToc.setTextColor(primary)
+        tvLasted.setTextColor(summary)
+        tvTag?.setTextColor(summary)
+        tvReadRecord?.setTextColor(summary)
+        listOf(tvChangeSource, tvChangeGroup, tvSetTag, tvTocView).forEach { tv ->
+            tv.setTextColor(primary)
+            tv.setBackgroundResource(R.drawable.bg_info_action_card)
+        }
+        setUpActionCardIcons()
+        if (resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_PORTRAIT
+        ) {
+            ivCoverC.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+        } else {
+            ivCoverC.setCardBackgroundColor(backgroundColor)
+        }
+        flAction.setBackgroundColor(bottomBackground)
+        tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
+        llAuthorOtherWorks?.setBackgroundColor(contentBackground())
+        vSpacerBottom?.setBackgroundColor(contentBackground())
+    }
+
     @SuppressLint("PrivateResource")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         register(this)
@@ -334,8 +391,8 @@ class BookInfoActivity :
         binding.arcView?.setBgColor(android.graphics.Color.TRANSPARENT)
         applyBackdropTint(accentColor)
         binding.llInfo.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        binding.llAuthorOtherWorks?.setBackgroundColor(backgroundColor)
-        binding.vSpacerBottom?.setBackgroundColor(backgroundColor)
+        binding.llAuthorOtherWorks?.setBackgroundColor(contentBackground())
+        binding.vSpacerBottom?.setBackgroundColor(contentBackground())
         val portraitCover = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
         if (portraitCover) {
             // 详情页动态封面：外层固定框透明，内部按真实封面比例收缩，不铺黑底黑框
@@ -360,6 +417,7 @@ class BookInfoActivity :
             showAuthorOtherWorks(it)
         }
         viewModel.waitDialogData.observe(this) { upWaitDialogStatus(it) }
+        setUpActionCardIcons()
         viewModel.initData(intent)
         initViewEvent()
     }
@@ -639,10 +697,12 @@ class BookInfoActivity :
         )
         showCover(book)
         tvName.text = book.name
-        // 排版改版：字数 · 作者 · 来源 一行，去前缀只留值
+        // 书名下竖排三行：作者 / 来源 / 字数（视频、音频显示集数）
         tvAuthor.text = book.getRealAuthor()
-        tvOrigin.text = book.originName
-        upWordCount(book.wordCount)
+        authorExpanded = false
+        applyAuthorExpandState(book)
+        tvOrigin.text = buildOriginText(book)
+        upWordCount(book)
         tvLasted.text = getString(R.string.lasted_show, book.latestChapterTitle)
         showBookIntro(book)
         upReadRecord(book)
@@ -654,31 +714,83 @@ class BookInfoActivity :
         }
         menuCustomBtn?.isVisible = viewModel.hasCustomBtn
         upTvBookshelf()
-        upKinds(book)
         upGroup(book.group)
         viewModel.prepareAuthorOtherWorks(book)
         upAuthorOtherWorksVisibility(book)
     }
 
-    /** 滚动联动：背景整体上移 + 淡出，滚到底时上方只剩主题底色 */
-    private fun updateBackdropScroll(scrollY: Int) {
-        val distance = resources.displayMetrics.heightPixels * 0.50f
-        val t = if (distance <= 0f) 1f else (scrollY / distance).coerceIn(0f, 1f)
-        binding.bgBook.translationY = -scrollY * 0.45f
-        binding.bgBook.alpha = 1f - t
-        binding.vwBg.background?.alpha = ((1f - t) * 255).toInt()
+    /** 视频/音频书的「作者」其实是演员表，过长时单行截断，点一下可展开/收起 */
+    private var authorExpanded = false
+
+    private fun applyAuthorExpandState(book: Book) {
+        val tv = binding.tvAuthor
+        val expandable = book.isVideo || book.isAudio
+        tv.isClickable = true
+        val expanded = expandable && authorExpanded
+        tv.maxLines = if (expanded) Int.MAX_VALUE else 1
+        tv.ellipsize = if (expanded) null else android.text.TextUtils.TruncateAt.END
     }
 
-    /** 字数：为空时连同前面的分隔点一起隐藏 */
-    private fun upWordCount(wordCount: String?) {
-        val count = wordCount?.trim().orEmpty()
-        val visible = if (count.isNotEmpty()) View.VISIBLE else View.GONE
+    /**
+     * 来源：本地书显示「本地 EPUB 3.5 M」（格式大写 + 文件体积），在线书源仍显示书源名。
+     */
+    private fun buildOriginText(book: Book): String {
+        if (!book.isLocal) return book.originName
+        return listOf("本地", localFileExtension(book), formatFileSize(localFileSize(book)))
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+    }
+
+    /** 本地书文件后缀（大写）；取不到时返回「文件」 */
+    private fun localFileExtension(book: Book): String {
+        val name = runCatching { Uri.parse(book.bookUrl).lastPathSegment }.getOrNull()
+            ?: book.bookUrl
+        val ext = name.substringAfterLast('.', "").trim()
+        return ext.ifBlank { "文件" }.uppercase(java.util.Locale.ROOT)
+    }
+
+    /** 本地书文件体积（字节）；取不到返回 0 */
+    private fun localFileSize(book: Book): Long {
+        return runCatching {
+            val url = book.bookUrl
+            if (url.startsWith("content://")) {
+                androidx.documentfile.provider.DocumentFile
+                    .fromSingleUri(this, Uri.parse(url))?.length() ?: 0L
+            } else {
+                val path = if (url.startsWith("file://")) Uri.parse(url).path ?: url else url
+                java.io.File(path).length()
+            }
+        }.getOrDefault(0L)
+    }
+
+    /** 文件体积文案：>=0.1M 显示一位小数的 M，否则显示 K */
+    private fun formatFileSize(bytes: Long): String {
+        if (bytes <= 0L) return ""
+        val mb = bytes / 1024.0 / 1024.0
+        return if (mb >= 0.1) {
+            String.format(java.util.Locale.ROOT, "%.1f M", mb)
+        } else {
+            String.format(java.util.Locale.ROOT, "%.0f K", bytes / 1024.0)
+        }
+    }
+
+    /** 字数：文字书显示字数；视频/音频不带字数，改显示集数；都为空时整行隐藏 */
+    private fun upWordCount(book: Book) {
+        val text = when {
+            book.isAudio || book.isVideo -> {
+                val count = book.totalChapterNum.takeIf { it > 0 }
+                    ?: viewModel.chapterListData.value?.size?.takeIf { it > 0 }
+                    ?: 0
+                if (count > 0) getString(R.string.video_episode_count, count) else ""
+            }
+
+            else -> book.wordCount?.trim().orEmpty()
+        }
         // 横屏（layout-land）仍用旧版式，这些 id 在那里不存在，取到的是可空引用
         binding.tvWordCount?.apply {
-            text = count
-            visibility = visible
+            this.text = text
+            visibility = if (text.isBlank()) View.GONE else View.VISIBLE
         }
-        binding.tvDot1?.visibility = visible
     }
 
     private fun upAuthorOtherWorksVisibility(book: Book) {
@@ -867,11 +979,8 @@ class BookInfoActivity :
         webView.loadDataWithBaseURL(bookUrl, html, "text/html", "utf-8", bookUrl)
     }
 
-    private fun upKinds(book: Book) = binding.run {
-        // 排版改版：字数已并入「字数 · 作者 · 来源」行，分类标签不再单独占行。
-        // 分类仍保存在 book.kind 中，换源与搜索页面照常可见。
-        lbKind.gone()
-    }
+    // 分类标签（lb_kind）已从详情页版式移除：分类仍保存在 book.kind，
+    // 换源、搜索等页面照常可见，详情页不再单独占一行。
     private fun showCover(book: Book) {
         // 墨水屏渲染：整屏封面底图照常加载（此前在墨水屏下直接不加载，详情页看起来是空的），
         // 由 ImageView 的 colorFilter 转灰阶
@@ -962,13 +1071,18 @@ class BookInfoActivity :
         val base = ColorUtils.blendColors(seed, bg, 0.72f)
         val film = ColorUtils.blendColors(base, seed, 0.42f)
         val filmColor = ColorUtils.withAlpha(film, 0.34f)
+        // 正文底色：主题背景混入色膜色（轻量版）。阅己整页底色由封面 seed 派生，
+        // 阅读X 原来正文纯主题背景、只有顶部带色膜，上下半段会断成两截；混一点封面色即可接上。
+        // 比例取阅己 BookInfoBackdrop 里唯一的混色常量 0.08（lerp(surface, seed, 0.08)），不另造数值。
+        val contentBg = ColorUtils.blendColors(bg, film, 0.08f)
+        contentBgColor = contentBg
         val fade = VerticalFadeDrawable(
             intArrayOf(
-                ColorUtils.withAlpha(bg, 0f),
-                ColorUtils.withAlpha(bg, 0.10f),
-                ColorUtils.withAlpha(bg, 0.35f),
-                ColorUtils.withAlpha(bg, 0.72f),
-                bg,
+                ColorUtils.withAlpha(contentBg, 0f),
+                ColorUtils.withAlpha(contentBg, 0.10f),
+                ColorUtils.withAlpha(contentBg, 0.35f),
+                ColorUtils.withAlpha(contentBg, 0.72f),
+                contentBg,
             ),
             floatArrayOf(0f, 0.20f, 0.40f, 0.50f, 0.56f),
         )
@@ -977,13 +1091,16 @@ class BookInfoActivity :
         )
         // 内容块：顶部透明 → 往下 32% 屏高处转为实底。
         // 用固定像素而不是容器百分比：简介很长时容器会很高，按百分比算会让整屏文字都压在图上
+        // 实底距离按阅己 header 的口径：透明段只盖书名+字数行，卡片以下全实底，
+        // 滚动时由实底自己顶上来盖住背景（阅己的 header 渐变 42% 屏高就全实）
         val contentFade = ContentFadeDrawable(
-            bg,
-            resources.displayMetrics.heightPixels * 0.32f,
+            contentBg,
+            resources.displayMetrics.heightPixels * 0.11f,
         )
         binding.llContentBg?.background = contentFade
-        // 背景重建后按当前滚动位置重新套一次透明度，避免切主题后顶部又冒出一片背景
-        updateBackdropScroll(binding.scrollView.scrollY)
+        // 取色回填后（loadBackdropSeed 回来得比 onCreate 晚），同底色块一并跟上
+        binding.llAuthorOtherWorks?.setBackgroundColor(contentBg)
+        binding.vSpacerBottom?.setBackgroundColor(contentBg)
     }
 
     /** 内容块顶部渐隐：从顶到底按固定高度完成「透明 → 实底」，再往下恒定实底 */
@@ -1123,11 +1240,63 @@ class BookInfoActivity :
         binding.tvTag?.text = getString(R.string.book_tag_s, text)
     }
 
-    private fun initViewEvent() = binding.run {
-        // 往下滚时背景图与色膜一起上移淡出，别在顶栏下面留一大片空背景
-        scrollView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            updateBackdropScroll(scrollY)
+    /**
+     * 四张操作卡：图标放大到 26dp、文字 11sp（XML 里已调小字号）。
+     * TextView 的 compound drawable 只按 intrinsic 尺寸绘制，直接改 bounds 会被覆盖，
+     * 所以包一层 [SizedDrawable] 上报更大的固有尺寸，并按文字色重新上色（XML 的 drawableTint 会随替换失效）。
+     */
+    private fun setUpActionCardIcons() = binding.run {
+        val size = 26.dpToPx()
+        listOf(
+            tvChangeSource to R.drawable.ic_web_outline,
+            tvChangeGroup to R.drawable.ic_groups,
+            tvSetTag to R.drawable.ic_label_outline,
+            tvTocView to R.drawable.ic_folder_open,
+        ).forEach { (tv, res) ->
+            val drawable = AppCompatResources.getDrawable(this@BookInfoActivity, res) ?: return@forEach
+            val tinted = DrawableCompat.wrap(drawable.mutate())
+            DrawableCompat.setTint(tinted, tv.currentTextColor)
+            tv.setCompoundDrawablesWithIntrinsicBounds(
+                null,
+                SizedDrawable(tinted, size),
+                null,
+                null,
+            )
+            tv.compoundDrawablePadding = 6.dpToPx()
         }
+    }
+
+    /** 把内部 drawable 按固定边长上报尺寸，供 TextView 的 drawableTop 使用 */
+    private class SizedDrawable(
+        private val inner: android.graphics.drawable.Drawable,
+        private val size: Int,
+    ) : android.graphics.drawable.Drawable() {
+
+        init {
+            inner.setBounds(0, 0, size, size)
+        }
+
+        override fun getIntrinsicWidth() = size
+
+        override fun getIntrinsicHeight() = size
+
+        override fun draw(canvas: Canvas) {
+            inner.draw(canvas)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            inner.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            inner.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = inner.opacity
+    }
+
+    private fun initViewEvent() = binding.run {
         ivCover.setOnClickListener {
             viewModel.getBook()?.let {
                 showDialogFragment(
@@ -1223,6 +1392,12 @@ class BookInfoActivity :
         }
         tvAuthor.setOnClickListener {
             viewModel.getBook(false)?.let { book ->
+                if (book.isVideo || book.isAudio) {
+                    // 视频/音频书的这一行是演员表：点一下展开全文，再点收起
+                    authorExpanded = !authorExpanded
+                    applyAuthorExpandState(book)
+                    return@let
+                }
                 SourceCallBack.callBackBtn(
                     this@BookInfoActivity,
                     SourceCallBack.CLICK_AUTHOR,
@@ -1264,18 +1439,13 @@ class BookInfoActivity :
                 }
             }
         }
+        // 长按书名 = 复制书名，复制后出胶囊提示（不用系统原生 Toast）
         tvName.setOnLongClickListener {
             viewModel.getBook(false)?.let { book ->
-                SourceCallBack.callBackBtn(
-                    this@BookInfoActivity,
-                    SourceCallBack.LONG_CLICK_BOOK_NAME,
-                    viewModel.bookSource,
-                    book,
-                    null,
-                    result = book.name,
-                ) {
-                    SearchActivity.start(this@BookInfoActivity, book.name)
-                }
+                clipboardManager.setPrimaryClip(
+                    android.content.ClipData.newPlainText(null, book.name)
+                )
+                toastOnUi(getString(R.string.book_name_copied))
             }
             true
         }
