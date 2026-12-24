@@ -4,6 +4,13 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="AlwaysShowAction">
 
+    <!-- 日夜切换：图标表示当前状态（白天太阳 / 夜间月亮），放在搜索左边 -->
+    <item
+        android:id="@+id/menu_theme_mode"
+        android:icon="@drawable/ic_moon"
+        android:title="@string/night"
+        app:showAsAction="always" />
+
     <item
         android:id="@+id/menu_search"
         android:icon="@drawable/ic_search"

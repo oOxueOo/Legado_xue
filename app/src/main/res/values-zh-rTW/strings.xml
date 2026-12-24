@@ -2318,4 +2318,5 @@
     <string name="audio_toast_timer_set">已定時 %1$d 分鐘</string>
     <string name="audio_toast_timer_off">定時已關閉</string>
     <string name="book_name_copied">已複製書名</string>
+    <string name="author_copied">已複製作者</string>
 </resources>

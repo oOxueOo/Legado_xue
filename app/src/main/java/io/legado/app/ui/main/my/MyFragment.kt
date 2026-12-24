@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import io.legado.app.R
+import io.legado.app.ui.main.ThemeModeMenuHelper
 import io.legado.app.base.BaseFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
@@ -110,10 +111,12 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
         menuInflater.inflate(R.menu.main_my, menu)
+        ThemeModeMenuHelper.applyState(menu, requireContext())
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         when (item.itemId) {
+            R.id.menu_theme_mode -> ThemeModeMenuHelper.toggle(requireContext())
             R.id.menu_help -> showHelp("appHelp")
         }
     }

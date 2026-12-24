@@ -2809,4 +2809,5 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="video_expand_intro">Expand all</string>
     <string name="video_collapse_intro">Collapse</string>
     <string name="book_name_copied">Book name copied</string>
+    <string name="author_copied">Author copied</string>
 </resources>

@@ -3,6 +3,14 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- 日夜切换：图标表示当前状态，放在问号左边 -->
+    <item
+        android:id="@+id/menu_theme_mode"
+        android:icon="@drawable/ic_moon"
+        android:title="@string/night"
+        app:showAsAction="always"
+        tools:ignore="AlwaysShowAction" />
+
     <item
         android:id="@+id/menu_help"
         android:title="@string/help"

@@ -9,6 +9,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
 import io.legado.app.R
+import io.legado.app.ui.main.ThemeModeMenuHelper
 import io.legado.app.base.VMBaseFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
@@ -97,12 +98,15 @@ abstract class BaseBookshelfFragment(layoutId: Int) :
     /** 创建选项菜单，加载main_bookshelf菜单资源 */
     override fun onCompatCreateOptionsMenu(menu: Menu) {
         menuInflater.inflate(R.menu.main_bookshelf, menu)
+        // 日夜按钮的图标表示「当前状态」，每次建菜单都按 AppConfig 刷一次
+        ThemeModeMenuHelper.applyState(menu, requireContext())
     }
 
     /** 处理选项菜单的点击事件 */
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         super.onCompatOptionsItemSelected(item)
         when (item.itemId) {
+            R.id.menu_theme_mode -> ThemeModeMenuHelper.toggle(requireContext())
             R.id.menu_remote -> startActivity<RemoteBookActivity>()
             R.id.menu_search -> startActivity<SearchActivity>()
             R.id.menu_update_toc -> activityViewModel.upToc(books, onlyUpdateRead)

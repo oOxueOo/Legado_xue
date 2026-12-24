@@ -2793,4 +2793,5 @@
     <string name="video_expand_intro">展开全文</string>
     <string name="video_collapse_intro">收起</string>
     <string name="book_name_copied">已复制书名</string>
+    <string name="author_copied">已复制作者</string>
 </resources>

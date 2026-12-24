@@ -1,7 +1,11 @@
 package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -13,6 +17,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
@@ -21,6 +26,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.viewModels
+import androidx.core.graphics.ColorUtils
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
@@ -61,12 +68,12 @@ import io.legado.app.ui.widget.topBarContentColor
 import io.legado.app.utils.StartActivityContract
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.dpToPx
+import io.legado.app.utils.setTintMutate
 import io.legado.app.utils.gone
 import io.legado.app.utils.invisible
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.observeEventSticky
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setTintMutate
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
@@ -114,6 +121,21 @@ class AudioPlayActivity :
     private var lastDurTimeProgress = Int.MIN_VALUE
     private var lastSecondaryProgress = -1
     private var lastLoadingShown: Boolean? = null
+
+    /** 遮罩实际颜色（封面主色 @56%，取不到时黑 @56%） */
+    private var playerMaskColor = 0x8F000000.toInt()
+    /** 压在遮罩上的前景色（书名/图标等），按遮罩明暗自动取白或深色 */
+    private var playerFgColor = 0xFFFFFFFF.toInt()
+    private var playerFgSecondColor = 0xB3FFFFFF.toInt()
+    /** 目录数据（左滑面板用），只有竖屏新布局才有 */
+    private var tocChapters: List<BookChapter> = emptyList()
+    private var tocLoadedBookUrl: String? = null
+    private val tocAdapter by lazy {
+        AudioTocAdapter { index -> onTocItemClick(index) }
+    }
+    /** 竖横屏共用同一个根容器；横屏没有目录页时滑动逻辑自动失效 */
+    private val swipeRoot: AudioSwipeLayout?
+        get() = binding.root as? AudioSwipeLayout
 
     private val tocActivityResult = registerForActivityResult(TocActivityResult()) {
         it?.let {
@@ -168,7 +190,9 @@ class AudioPlayActivity :
         viewModel.initData(intent) {
             initListener()
         }
+        setupSwipePanel()
         initView()
+        applyPlayerPalette(null, animate = false)
         binding.root.post {
             if (coverRatio > 0f) applyCoverFrame(coverRatio)
             applyCoverMatrix()
@@ -184,7 +208,8 @@ class AudioPlayActivity :
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.titleBar.refreshTopBarContentColor()
         binding.tvAudioTitle?.apply {
-            textSize = 15f
+            textSize = 18f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
             ellipsize = TextUtils.TruncateAt.END
             isSelected = false
         }
@@ -265,18 +290,17 @@ class AudioPlayActivity :
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        val color = binding.titleBar.topBarContentColor()
+        // 顶栏压在封面+遮罩上，图标颜色跟书名一起按遮罩明暗自动反色
+        val color = playerFgColor
         menu.findItem(R.id.menu_play_mode)?.let {
             it.setIcon(playMode.iconRes)
             it.icon?.setTintMutate(color)
         }
         listOf(
             R.id.menu_custom_btn,
-            R.id.menu_change_source,
             R.id.menu_timer,
             R.id.menu_play_mode,
             R.id.menu_speed,
-            R.id.menu_audio_cache,
             R.id.menu_more
         ).forEach { id ->
             menu.findItem(id)?.icon?.setTintMutate(color)
@@ -296,6 +320,11 @@ class AudioPlayActivity :
         val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: return
         dismissMoreMenu(immediate = true)
         val items = mutableListOf<AudioMoreMenuDialog.Item>()
+        // 顶栏收敛后，换源/下载改为这里的文字项（换源第一、下载第二）
+        if (AudioPlay.book != null) {
+            items.add(AudioMoreMenuDialog.Item(R.id.menu_change_source, getString(R.string.change_origin)))
+        }
+        items.add(AudioMoreMenuDialog.Item(R.id.menu_audio_cache, getString(R.string.action_download)))
         if (shouldShowLoginMenu()) {
             items.add(AudioMoreMenuDialog.Item(R.id.menu_login, getString(R.string.login)))
         }
@@ -497,9 +526,187 @@ class AudioPlayActivity :
         binding.ivChapter?.setOnClickListener { openToc() }
     }
 
+    /**
+     * 竖屏新布局：目录就在播放页左边一页，点一下滑出来；横屏旧布局仍走单独的目录页面。
+     */
     private fun openToc() {
-        AudioPlay.book?.let {
-            tocActivityResult.launch(it.bookUrl)
+        val book = AudioPlay.book ?: return
+        val swipe = swipeRoot
+        if (swipe != null && binding.pageToc != null) {
+            loadToc(book)
+            swipe.openPanel()
+        } else {
+            tocActivityResult.launch(book.bookUrl)
+        }
+    }
+
+    /** 左滑面板：初始化拖拽容器、目录列表与进度条免翻页 */
+    private fun setupSwipePanel() {
+        val swipe = swipeRoot ?: return
+        swipe.onPanelStateChanged = { open ->
+            if (open) {
+                swipeRoot?.requestFocus()
+            } else {
+                dismissMoreMenu()
+            }
+        }
+        binding.rvAudioToc?.apply {
+            layoutManager = LinearLayoutManager(this@AudioPlayActivity)
+            adapter = tocAdapter
+            itemAnimator = null
+        }
+        // 拖进度条时禁止翻页（滑动条自己在拖）
+        binding.llPlayerProgress?.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                    view.parent?.requestDisallowInterceptTouchEvent(true)
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    view.parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
+    }
+
+    private fun loadToc(book: Book) {
+        if (tocLoadedBookUrl == book.bookUrl && tocChapters.isNotEmpty()) {
+            tocAdapter.submit(tocChapters, AudioPlay.durChapterIndex)
+            scrollTocToCurrent()
+            return
+        }
+        lifecycleScope.launch {
+            val list = withContext(IO) {
+                runCatching { appDb.bookChapterDao.getChapterList(book.bookUrl) }.getOrDefault(emptyList())
+            }
+            tocChapters = list
+            tocLoadedBookUrl = book.bookUrl
+            tocAdapter.submit(list, AudioPlay.durChapterIndex)
+            scrollTocToCurrent()
+        }
+    }
+
+    private fun scrollTocToCurrent() {
+        val index = AudioPlay.durChapterIndex
+        if (index < 0 || index >= tocChapters.size) return
+        binding.rvAudioToc?.post {
+            (binding.rvAudioToc?.layoutManager as? LinearLayoutManager)
+                ?.scrollToPositionWithOffset(index, binding.rvAudioToc?.height?.div(3) ?: 0)
+        }
+    }
+
+    private fun onTocItemClick(index: Int) {
+        if (index != AudioPlay.durChapterIndex) {
+            AudioPlay.skipTo(index)
+        }
+        tocAdapter.updateCurrent(index)
+        swipeRoot?.closePanel()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        val swipe = swipeRoot
+        if (swipe != null && swipe.isPanelOpen) {
+            swipe.closePanel()
+            return
+        }
+        super.onBackPressed()
+    }
+
+
+    // ---------- 背景遮罩与前景自动反色（§150）----------
+
+    /** 封面主色偏艳会把整页压成一块色板，取色后收敛彩度与明度 */
+    private fun clampSeedForPlayer(seed: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(seed, hsv)
+        hsv[1] = hsv[1].coerceIn(0.08f, 0.42f)
+        hsv[2] = hsv[2].coerceIn(0.32f, 0.72f)
+        return Color.HSVToColor(hsv)
+    }
+
+    /** 取图片主色：缩小到 24x24 逐像素平均，透明像素跳过；不改原图的 bounds */
+    private fun seedColorOf(drawable: Drawable?): Int? {
+        if (drawable == null) return null
+        return runCatching {
+            val size = 24
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val oldBounds = drawable.copyBounds()
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(Canvas(bmp))
+            drawable.bounds = oldBounds
+            var r = 0
+            var g = 0
+            var b = 0
+            var count = 0
+            for (x in 0 until size) {
+                for (y in 0 until size) {
+                    val c = bmp.getPixel(x, y)
+                    if (Color.alpha(c) < 16) continue
+                    r += Color.red(c)
+                    g += Color.green(c)
+                    b += Color.blue(c)
+                    count++
+                }
+            }
+            bmp.recycle()
+            if (count == 0) null else Color.rgb(r / count, g / count, b / count)
+        }.getOrNull()
+    }
+
+    /**
+     * 遮罩 = 封面主色 @56%（取不到色时黑 @56%）；
+     * 书名、章节名、时间、进度条、播放键、顶栏图标统一按遮罩明暗自动反色（浅遮罩走深字，深遮罩走白字）。
+     */
+    private fun applyPlayerPalette(seed: Int?, animate: Boolean = true) {
+        if (!isPortrait()) return
+        val base = seed?.let { clampSeedForPlayer(it) } ?: Color.BLACK
+        val mask = ColorUtils.setAlphaComponent(base, (0.56f * 255).toInt())
+        playerMaskColor = mask
+        val luminance = ColorUtils.calculateLuminance(base)
+        // 0.42~0.58 之间线性过渡，避免临界色突然跳成另一套文字色
+        val t = ((luminance - 0.42f) / 0.16f).coerceIn(0f, 1f)
+        val fg = ColorUtils.blendARGB(0xFFFFFFFF.toInt(), 0xFF141414.toInt(), t)
+        val fgSecond = ColorUtils.setAlphaComponent(fg, 0xBF)
+        playerFgColor = fg
+        playerFgSecondColor = fgSecond
+        binding.vwBg?.apply {
+            setBackgroundColor(mask)
+            if (animate) {
+                alpha = 0.72f
+                animate().alpha(1f).setDuration(160).start()
+            } else {
+                alpha = 1f
+            }
+        }
+        binding.tvAudioTitle?.setTextColor(fg)
+        binding.tvSubTitle.setTextColor(fgSecond)
+        binding.tvDurTime.setTextColor(fgSecond)
+        binding.tvAllTime.setTextColor(fgSecond)
+        listOf<View?>(
+            binding.ivSkipPrevious,
+            binding.ivSkipBack,
+            binding.ivSkipFwd,
+            binding.ivSkipNext,
+            binding.fabPlayStop,
+        ).forEach { view -> (view as? ImageView)?.imageTintList = ColorStateList.valueOf(fg) }
+        binding.progressLoading?.indeterminateTintList = ColorStateList.valueOf(fg)
+        binding.titleBar.setColorFilter(fg)
+        binding.titleBar.setTitleTextColor(fg)
+        binding.playerProgress.apply {
+            progressTintList = ColorStateList.valueOf(fg)
+            thumbTintList = ColorStateList.valueOf(fg)
+            progressBackgroundTintList = ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(fg, 0x3D)
+            )
+        }
+        optionsMenu?.let { menu ->
+            listOf(
+                R.id.menu_custom_btn,
+                R.id.menu_timer,
+                R.id.menu_play_mode,
+                R.id.menu_speed,
+                R.id.menu_more
+            ).forEach { id -> menu.findItem(id)?.icon?.setTintMutate(fg) }
         }
     }
 
@@ -654,6 +861,7 @@ class AudioPlayActivity :
                 target: Target<Drawable>,
                 isFirstResource: Boolean,
             ): Boolean {
+                applyPlayerPalette(null)
                 if (lastCoverPath == path) {
                     val fallback = cachedRatio ?: DEFAULT_COVER_RATIO
                     coverRatio = fallback
@@ -673,6 +881,7 @@ class AudioPlayActivity :
                 dataSource: DataSource,
                 isFirstResource: Boolean,
             ): Boolean {
+                applyPlayerPalette(seedColorOf(resource))
                 if (lastCoverPath == path) {
                     val ratio = cachedRatio
                         ?: runCatching {

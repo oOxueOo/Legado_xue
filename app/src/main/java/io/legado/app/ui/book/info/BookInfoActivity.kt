@@ -3,9 +3,12 @@ package io.legado.app.ui.book.info
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
@@ -161,6 +165,9 @@ class BookInfoActivity :
     SearchAdapter.CallBack {
 
     companion object {
+        /** 取不到封面亮度时的兜底值：按深底处理（白色前景），深色/浅色封面都不至于全看不清 */
+        private const val BACKDROP_LUMINANCE_UNKNOWN = 0.2f
+
         /**
          * 详情页堆叠深度上限：内部跳转（作者其他作品、底部弹窗查看详情）超过该层数时，
          * 淘汰最底层（最旧）实例再入栈，形成滑动窗口，避免深度浏览时任务栈无限增长
@@ -331,6 +338,12 @@ class BookInfoActivity :
     /** 正文底色（主题背景混少量封面色膜色），由 [applyBackdropTint] 计算后共用 */
     private var contentBgColor: Int = android.graphics.Color.TRANSPARENT
 
+    /** 封面背景平均亮度（0~1），用于决定顶栏/状态栏图标与文字取深色还是浅色 */
+    private var backdropLuminance = 0.2f
+
+    /** 最近一次取到的封面主色；昼夜切换重算底色时沿用，不要退回强调色 */
+    private var backdropSeedColor = 0
+
     /** 正文底色：未算出来前退回主题背景色 */
     private fun contentBackground(): Int =
         if (contentBgColor != android.graphics.Color.TRANSPARENT) contentBgColor else backgroundColor
@@ -352,7 +365,7 @@ class BookInfoActivity :
         titleBar.refreshTopBarContentColor()
         refreshLayout?.setColorSchemeColors(accentColor)
         arcView?.setBgColor(android.graphics.Color.TRANSPARENT)
-        applyBackdropTint(accentColor)
+        applyBackdropTint(backdropSeedColor.takeIf { it != 0 } ?: accentColor)
         llInfo.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         tvName.setTextColor(primary)
         tvAuthor.setTextColor(primary)
@@ -364,11 +377,12 @@ class BookInfoActivity :
         tvReadRecord?.setTextColor(summary)
         // 竖屏四张卡是 TextView，横屏同名控件是 AccentBgTextView（ViewBinding 合并后类型退化为 View），
         // 所以这里逐个判断类型，只给竖屏的卡改底色与文字色
+        binding.tvGroup?.setTextColor(summary)
         actionCardViews().forEach { card ->
             val tv = card as? TextView ?: return@forEach
             tv.setTextColor(primary)
-            tv.setBackgroundResource(R.drawable.bg_info_action_card)
         }
+        applyActionCardStyle()
         setUpActionCardIcons()
         if (resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -381,6 +395,7 @@ class BookInfoActivity :
         tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
         llAuthorOtherWorks?.setBackgroundColor(contentBackground())
         vSpacerBottom?.setBackgroundColor(contentBackground())
+        applyTopBarContrast()
     }
 
     @SuppressLint("PrivateResource")
@@ -701,6 +716,9 @@ class BookInfoActivity :
         )
         showCover(book)
         tvName.text = book.name
+        applyBookNameSize()
+        // 切书时在读章节先退回「加载中…」，不要留着上一本的章节名（§145①）
+        tvToc.text = getString(R.string.reading_chapter_s, getString(R.string.loading))
         // 书名下竖排三行：作者 / 来源 / 字数（视频、音频显示集数）
         tvAuthor.text = book.getRealAuthor()
         authorExpanded = false
@@ -723,16 +741,73 @@ class BookInfoActivity :
         upAuthorOtherWorksVisibility(book)
     }
 
-    /** 视频/音频书的「作者」其实是演员表，过长时单行截断，点一下可展开/收起 */
+    /** 视频/音频书的「作者」其实是演员表，过长时单行截断，点行尾三角可展开/收起 */
     private var authorExpanded = false
+
+    /** 三角是否正在显示：只有文字真被截断时才显示，避免「能点却没东西可展开」的假提示 */
+    private var authorArrowShown = false
+
+    /** 按下点，用来区分「点三角」与「点整行」 */
+    private var authorDownX = 0f
 
     private fun applyAuthorExpandState(book: Book) {
         val tv = binding.tvAuthor
         val expandable = book.isVideo || book.isAudio
-        tv.isClickable = true
         val expanded = expandable && authorExpanded
+        tv.isClickable = true
         tv.maxLines = if (expanded) Int.MAX_VALUE else 1
         tv.ellipsize = if (expanded) null else android.text.TextUtils.TruncateAt.END
+        tv.post { updateAuthorArrow(expandable, expanded) }
+    }
+
+    /**
+     * 作者行末尾的展开/收起三角。
+     * 折叠态只有「单行放不下」才画向下三角；展开态画向上三角表示可以收起。
+     */
+    private fun updateAuthorArrow(expandable: Boolean, expanded: Boolean) {
+        val tv = binding.tvAuthor
+        val text = tv.text?.toString().orEmpty()
+        if (!expandable || text.isEmpty()) {
+            clearAuthorArrow()
+            return
+        }
+        val arrowSize = 12.dpToPx()
+        if (!expanded) {
+            val avail = tv.width - tv.paddingStart - tv.paddingEnd - arrowSize - 6.dpToPx()
+            if (avail > 0 && tv.paint.measureText(text) <= avail) {
+                clearAuthorArrow()
+                return
+            }
+        }
+        val res = if (expanded) R.drawable.ic_arrow_drop_up else R.drawable.ic_arrow_down
+        val drawable = AppCompatResources.getDrawable(this, res) ?: return
+        val tinted = DrawableCompat.wrap(drawable.mutate())
+        DrawableCompat.setTint(tinted, tv.currentTextColor)
+        tv.setCompoundDrawablesWithIntrinsicBounds(null, null, SizedDrawable(tinted, arrowSize), null)
+        tv.compoundDrawablePadding = 6.dpToPx()
+        authorArrowShown = true
+    }
+
+    private fun clearAuthorArrow() {
+        binding.tvAuthor.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
+        authorArrowShown = false
+    }
+
+    /**
+     * 书名末尾孤字规避：占两行且最后一行只剩 1 个字时，把字号从 20sp 降到 18sp 重新折行。
+     * 只降不升，避免来回抖动。
+     */
+    private fun applyBookNameSize() {
+        val tv = binding.tvName
+        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20f)
+        tv.post {
+            val layout = tv.layout ?: return@post
+            if (layout.lineCount != 2) return@post
+            val lastLineChars = layout.getLineEnd(1) - layout.getLineStart(1)
+            if (lastLineChars == 1) {
+                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18f)
+            }
+        }
     }
 
     /**
@@ -1009,17 +1084,20 @@ class BookInfoActivity :
         // 主线程建请求（Glide 要求），IO 线程等结果；本地文件优先，在线封面走 Glide 缓存
         val target = Glide.with(this).asBitmap().load(path).submit(64, 64)
         lifecycleScope.launch {
-            val seed = withContext(IO) {
+            // seed 与平均亮度一起取：亮度假不了，顶栏/状态栏反色要用它
+            val result = withContext(IO) {
                 runCatching {
                     val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }
                     val bmp = android.graphics.BitmapFactory.decodeFile(path, opts) ?: target.get()
                     val color = dominantColorOf(bmp, accentColor)
+                    val lum = averageLuminanceOf(bmp)
                     bmp.recycle()
-                    color
+                    color to lum
                 }.getOrNull()
             }
             runCatching { Glide.with(this@BookInfoActivity).clear(target) }
-            applyBackdropTint(seed ?: accentColor)
+            backdropLuminance = result?.second ?: BACKDROP_LUMINANCE_UNKNOWN
+            applyBackdropTint(result?.first ?: accentColor)
         }
     }
 
@@ -1071,14 +1149,17 @@ class BookInfoActivity :
      */
     private fun applyBackdropTint(seed: Int) {
         val bg = backgroundColor
+        val clampedSeed = clampSeedForBackdrop(seed)
+        backdropSeedColor = clampedSeed
         // 色膜 = lerp(mix(seed, 主题背景, 0.72), seed, 0.42)，整层 alpha 0.34
-        val base = ColorUtils.blendColors(seed, bg, 0.72f)
-        val film = ColorUtils.blendColors(base, seed, 0.42f)
+        val base = ColorUtils.blendColors(clampedSeed, bg, 0.72f)
+        val film = ColorUtils.blendColors(base, clampedSeed, 0.42f)
         val filmColor = ColorUtils.withAlpha(film, 0.34f)
         // 正文底色：主题背景混入色膜色（轻量版）。阅己整页底色由封面 seed 派生，
         // 阅读X 原来正文纯主题背景、只有顶部带色膜，上下半段会断成两截；混一点封面色即可接上。
-        // 比例取阅己 BookInfoBackdrop 里唯一的混色常量 0.08（lerp(surface, seed, 0.08)），不另造数值。
-        val contentBg = ColorUtils.blendColors(bg, film, 0.08f)
+        // 取色「中档」：整页底色 = lerp(主题背景, 封面主色, 0.14)，比原来的 0.08 明显一档，
+        // 目的是让下半页也带封面同色系（原来只有顶部色膜带色，上下会断成两截）
+        val contentBg = ColorUtils.blendColors(bg, clampedSeed, 0.14f)
         contentBgColor = contentBg
         val fade = VerticalFadeDrawable(
             intArrayOf(
@@ -1105,6 +1186,101 @@ class BookInfoActivity :
         // 取色回填后（loadBackdropSeed 回来得比 onCreate 晚），同底色块一并跟上
         binding.llAuthorOtherWorks?.setBackgroundColor(contentBg)
         binding.vSpacerBottom?.setBackgroundColor(contentBg)
+    }
+
+    /**
+     * 封面主色先钳制再参与混色：色相保留、彩度压到 0.12~0.30（约 HCT 4~6）、明度夹在 0.30~0.70。
+     * 不钳制的话纯白/纯黑封面的书会把整页带穿，文字和描边都会失去对比。
+     */
+    private fun clampSeedForBackdrop(seed: Int): Int {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(seed, hsv)
+        hsv[1] = hsv[1].coerceIn(0.12f, 0.30f)
+        hsv[2] = hsv[2].coerceIn(0.30f, 0.70f)
+        return android.graphics.Color.HSVToColor(hsv)
+    }
+
+    /** 封面平均亮度：决定顶栏/状态栏用深色还是浅色前景 */
+    private fun averageLuminanceOf(bmp: Bitmap): Float {
+        val w = bmp.width
+        val h = bmp.height
+        if (w <= 0 || h <= 0) return 0.2f
+        val stepX = maxOf(1, w / 24)
+        val stepY = maxOf(1, h / 24)
+        var sum = 0.0
+        var count = 0
+        var y = 0
+        while (y < h) {
+            var x = 0
+            while (x < w) {
+                val c = bmp.getPixel(x, y)
+                // 只用相对亮度，不看彩度；暗像素权重照算，避免整页偏亮时判成深底
+                sum += (0.299 * android.graphics.Color.red(c) +
+                    0.587 * android.graphics.Color.green(c) +
+                    0.114 * android.graphics.Color.blue(c)) / 255.0
+                count++
+                x += stepX
+            }
+            y += stepY
+        }
+        return if (count == 0) 0.2f else (sum / count).toFloat()
+    }
+
+    /**
+     * 顶栏 / 状态栏前景按封面背景明暗反色（§140、§145③）：
+     * 浅封面用深色图标文字，深封面用白色。顶栏背景本身是全透明的，取色只能靠封面亮度，
+     * 不能交给 TitleBar 那套「按自身底色算」的规则。
+     */
+    private fun applyTopBarContrast() {
+        val lightBackdrop = backdropLuminance > 0.55f
+        val fg = if (lightBackdrop) 0xDE000000.toInt() else 0xFFFFFFFF.toInt()
+        binding.titleBar.toolbar.setTitleTextColor(fg)
+        binding.titleBar.toolbar.navigationIcon?.let {
+            DrawableCompat.setTint(it.mutate(), fg)
+        }
+        val menu = binding.titleBar.menu
+        for (i in 0 until menu.size()) {
+            menu.getItem(i).icon?.let { icon ->
+                DrawableCompat.setTint(icon.mutate(), fg)
+            }
+        }
+        runCatching {
+            WindowInsetsControllerCompat(window, binding.root)
+                .isAppearanceLightStatusBars = lightBackdrop
+        }
+    }
+
+    /**
+     * 四张操作卡：100% 透明底 + 1.5dp 描边 + 12dp 圆角，按压填 8% 主色。
+     * 必须用代码构造 RippleDrawable/GradientDrawable：manifest 里 BookInfoActivity 声明了
+     * configChanges=uiMode 不重建，setBackgroundResource 会拿到上一次配置缓存的旧 drawable，
+     * 昼夜切换后卡片会停在旧底色（§139/§141 的病根）。
+     */
+    private fun applyActionCardStyle() {
+        // 横屏 layout-land 是旧版式（AccentBgTextView 自带底色），本轮横屏不动
+        if (resources.configuration.orientation !=
+            android.content.res.Configuration.ORIENTATION_PORTRAIT
+        ) {
+            return
+        }
+        val strokeColor = if (ColorUtils.isColorLight(contentBackground())) {
+            0x33000000
+        } else {
+            0x33FFFFFF
+        }
+        val strokeWidth = maxOf(1, 1.5f.dpToPx().toInt())
+        val corner = 12f.dpToPx()
+        val ripple = ColorStateList.valueOf(ColorUtils.withAlpha(accentColor, 0.08f))
+        actionCardViews().forEach { card ->
+            val tv = card as? TextView ?: return@forEach
+            val shape = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(android.graphics.Color.TRANSPARENT)
+                setStroke(strokeWidth, strokeColor)
+                cornerRadius = corner
+            }
+            tv.background = RippleDrawable(ripple, shape, null)
+        }
     }
 
     /** 内容块顶部渐隐：从顶到底按固定高度完成「透明 → 实底」，再往下恒定实底 */
@@ -1218,12 +1394,22 @@ class BookInfoActivity :
         viewModel.getBook(false)?.let { upTag(it) }
     }
 
+    /**
+     * 分组行：竖屏新增的纯展示行（横屏旧版式本来就有 tv_group）。
+     * 未分组 / 不在书架时整行隐藏，不留空行（§135）。
+     */
     private fun upGroup(groupId: Long) {
-        viewModel.loadGroup(groupId) {
-            if (it.isNullOrEmpty()) {
-                binding.tvGroup?.text = getString(R.string.group_s, getString(R.string.no_group))
+        val ll = binding.llGroup ?: return
+        if (!viewModel.inBookshelf) {
+            ll.gone()
+            return
+        }
+        viewModel.loadGroup(groupId) { name ->
+            if (name.isNullOrBlank()) {
+                ll.gone()
             } else {
-                binding.tvGroup?.text = getString(R.string.group_s, it)
+                ll.visible()
+                binding.tvGroup?.text = getString(R.string.group_s, name)
             }
         }
     }
@@ -1234,14 +1420,14 @@ class BookInfoActivity :
             binding.llBookTag?.gone()
             return
         }
-        binding.llBookTag?.visible()
         val tags = BookTagHelper.parse(book.customTag)
-        val text = if (tags.isEmpty()) {
-            getString(R.string.bookshelf_tag_none)
-        } else {
-            tags.joinToString(", ")
+        // 没有标签就整行隐藏，不留「无标签」占位（§135）；设置入口在四张操作卡里
+        if (tags.isEmpty()) {
+            binding.llBookTag?.gone()
+            return
         }
-        binding.tvTag?.text = getString(R.string.book_tag_s, text)
+        binding.llBookTag?.visible()
+        binding.tvTag?.text = getString(R.string.book_tag_s, tags.joinToString(", "))
     }
 
     /**
@@ -1406,14 +1592,26 @@ class BookInfoActivity :
                 )
             }
         }
+        // 三角 = 展开/收起（热区在行尾），行内其余位置点击 = 搜作者
+        tvAuthor.setOnTouchListener { v, event ->
+            if (!authorArrowShown) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> authorDownX = event.x
+                MotionEvent.ACTION_UP -> {
+                    val arrowHit = v.width - 20.dpToPx()
+                    if (authorDownX >= arrowHit && event.x >= arrowHit) {
+                        viewModel.getBook(false)?.let { book ->
+                            authorExpanded = !authorExpanded
+                            applyAuthorExpandState(book)
+                        }
+                        return@setOnTouchListener true
+                    }
+                }
+            }
+            false
+        }
         tvAuthor.setOnClickListener {
             viewModel.getBook(false)?.let { book ->
-                if (book.isVideo || book.isAudio) {
-                    // 视频/音频书的这一行是演员表：点一下展开全文，再点收起
-                    authorExpanded = !authorExpanded
-                    applyAuthorExpandState(book)
-                    return@let
-                }
                 SourceCallBack.callBackBtn(
                     this@BookInfoActivity,
                     SourceCallBack.CLICK_AUTHOR,
@@ -1426,17 +1624,17 @@ class BookInfoActivity :
                 }
             }
         }
+        // 长按作者行 = 复制作者
         tvAuthor.setOnLongClickListener {
             viewModel.getBook(false)?.let { book ->
-                SourceCallBack.callBackBtn(
-                    this@BookInfoActivity,
-                    SourceCallBack.LONG_CLICK_AUTHOR,
-                    viewModel.bookSource,
-                    book,
-                    null,
-                    result = book.author,
-                ) {
-                    SearchActivity.start(this@BookInfoActivity, book.author)
+                val author = book.getRealAuthor()
+                if (author.isNotBlank()) {
+                    val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as? android.content.ClipboardManager
+                    clipboard?.setPrimaryClip(
+                        android.content.ClipData.newPlainText(null, author)
+                    )
+                    toastOnUi(getString(R.string.author_copied))
                 }
             }
             true

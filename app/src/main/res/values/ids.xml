@@ -25,4 +25,8 @@
     <item name="ui_title_typeface_role" type="id" />
     <item name="bubble_preview_key" type="id" />
 
+    <!-- 播放页「更多」弹窗复用的动作 id（顶栏已不再有这两个菜单项，id 留在这里） -->
+    <item name="menu_change_source" type="id" />
+    <item name="menu_audio_cache" type="id" />
+
 </resources>
