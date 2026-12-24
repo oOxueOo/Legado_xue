@@ -522,7 +522,6 @@ class AudioPlayActivity :
         // 竖屏：章节名 + 下拉箭头在同一居中组里，整组可点；横屏旧布局仍点文本
         binding.llChapterTitle?.setOnClickListener { openToc() }
         binding.tvSubTitle.setOnClickListener { openToc() }
-        binding.ivChapterArrow?.setOnClickListener { openToc() }
         binding.ivChapter?.setOnClickListener { openToc() }
     }
 
@@ -664,7 +663,8 @@ class AudioPlayActivity :
         playerMaskColor = mask
         val luminance = ColorUtils.calculateLuminance(base)
         // 0.42~0.58 之间线性过渡，避免临界色突然跳成另一套文字色
-        val t = ((luminance - 0.42f) / 0.16f).coerceIn(0f, 1f)
+        // calculateLuminance 返回 Double，先按 Double 算完再转 Float
+        val t = (((luminance - 0.42) / 0.16).coerceIn(0.0, 1.0)).toFloat()
         val fg = ColorUtils.blendARGB(0xFFFFFFFF.toInt(), 0xFF141414.toInt(), t)
         val fgSecond = ColorUtils.setAlphaComponent(fg, 0xBF)
         playerFgColor = fg
@@ -689,7 +689,6 @@ class AudioPlayActivity :
             binding.ivSkipNext,
             binding.fabPlayStop,
         ).forEach { view -> (view as? ImageView)?.imageTintList = ColorStateList.valueOf(fg) }
-        binding.progressLoading?.indeterminateTintList = ColorStateList.valueOf(fg)
         binding.titleBar.setColorFilter(fg)
         binding.titleBar.setTitleTextColor(fg)
         binding.playerProgress.apply {
