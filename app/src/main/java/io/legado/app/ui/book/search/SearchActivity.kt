@@ -112,7 +112,6 @@ class SearchActivity :
     private var showSearchProgressMenuItem: MenuItem? = null
     private var searchProgressFontSizeMenuItem: MenuItem? = null
     private var isManualStopSearch = false
-    private var scopePanel: SearchGroupPanel? = null
 
     /** 原始未过滤的搜索结果，用于屏蔽规则变化时重新过滤 */
     private var rawSearchBooks: List<SearchBook> = emptyList()
@@ -172,12 +171,15 @@ class SearchActivity :
             menu.removeGroup(R.id.menu_group_1)
             menu.removeGroup(R.id.menu_group_2)
             menu.removeItem(ID_MENU_MORE)
-            // §181：分组与「全部书源」都挪进自绘面板（SearchGroupPanel），溢出菜单里不再逐条列出。
-            // 这里只保留「自定义书源(N)」那一行（多书源模式下选完才出现，点它回全部）。
+            var hasChecked = false
+            // 多书源模式下先校验一遍：重新导入书源后旧的书源引用会失效，
+            // 这里顺手剔除，避免菜单一直显示一批搜不到的书源
             if (viewModel.searchScope.isSource()) {
-                // 重新导入书源后旧的书源引用会失效，顺手剔除，避免显示一批搜不到的书源
                 viewModel.searchScope.getBookSourceParts()
-                val searchScopeNames = viewModel.searchScope.displayNames
+            }
+            val searchScopeNames = viewModel.searchScope.displayNames
+            if (viewModel.searchScope.isSource()) {
+                // 多书源模式：只显示一条"自定义书源(N)"，不再逐个列出书目（列表过长且多是失效残留）
                 menu.add(
                     R.id.menu_group_1,
                     Menu.NONE,
@@ -186,8 +188,34 @@ class SearchActivity :
                 ).apply {
                     isChecked = true
                 }
+                hasChecked = true
+            } else {
+                // 分组模式：scope 非空即视为有效选中（支持临时选择未启用分组）
+                if (searchScopeNames.isNotEmpty()) {
+                    hasChecked = true
+                }
+            }
+            val allSourceMenu =
+                menu.add(R.id.menu_group_2, R.id.menu_1, Menu.NONE, getString(R.string.all_source))
+                    .apply {
+                        if (searchScopeNames.isEmpty()) {
+                            isChecked = true
+                            hasChecked = true
+                        }
+                    }
+            // 菜单只显示已启用分组；分组一律可多选（§162）——勾上就加入搜索范围，再点取消勾选。
+            // 分组列表按 bookSourceGroupDao 实时读取，用户新建的分组下次打开菜单自动出现。
+            groups?.forEach {
+                menu.add(R.id.menu_group_2, Menu.NONE, Menu.NONE, it.eInkGrayscale()).apply {
+                    isChecked = searchScopeNames.contains(it)
+                }
+            }
+            if (!hasChecked) {
+                viewModel.searchScope.update("")
+                allSourceMenu.isChecked = true
             }
             menu.setGroupCheckable(R.id.menu_group_1, true, true)
+            menu.setGroupCheckable(R.id.menu_group_2, true, false)
         }
         // 动态联动：字号调节选项仅在搜索进度开关开启时可见
         searchProgressFontSizeMenuItem?.isVisible =
@@ -220,9 +248,10 @@ class SearchActivity :
             }
             R.id.menu_search_progress_font_size -> showSearchProgressFontSizeDialog()
             R.id.menu_block_rule -> showBlockRuleConfig()
-            R.id.menu_search_scope -> showScopePanel()
+            R.id.menu_search_scope -> alertSearchScope()
             R.id.menu_source_manage -> startActivity<BookSourceActivity>()
             R.id.menu_log -> showDialogFragment(AppLogDialog())
+            R.id.menu_1 -> viewModel.searchScope.update("")
             else -> {
                 if (item.groupId == R.id.menu_group_1) {
                     // "自定义书源(N)"点击即放弃这批书源，回到全部分组
@@ -232,6 +261,9 @@ class SearchActivity :
                     } else {
                         viewModel.searchScope.remove(title)
                     }
+                } else if (item.groupId == R.id.menu_group_2) {
+                    // §162：分组多选切换，可同时勾选多个分组一起搜
+                    toggleSearchGroup(item.title.toString(), item)
                 }
             }
         }
@@ -239,21 +271,20 @@ class SearchActivity :
     }
 
     /**
-     * §181：打开「搜索范围」自绘面板（分组多选 + 全部书源单选）。
-     *
-     * 面板锚在顶栏上，从右上角往下弹；点面板外空白关闭，改动即点即生效。
+     * 分组多选（§162）：点已选分组 = 从搜索范围里去掉，点未选分组 = 加进范围。
+     * 范围为空即「全部书源」，与菜单里那一项的语义保持一致。
      */
-    private fun showScopePanel() {
-        scopePanel?.dismiss()
-        val panel = SearchGroupPanel(
-            context = this,
-            searchScope = viewModel.searchScope,
-            bgColor = backgroundColor,
-            textColor = primaryTextColor,
-            onPickSources = { alertSearchScope() },
-        )
-        scopePanel = panel
-        panel.show(binding.titleBar, groups.orEmpty())
+    private fun toggleSearchGroup(group: String, item: MenuItem) {
+        if (viewModel.searchScope.isSource()) {
+            // 多书源模式下切分组：先退回分组模式，再按点选重新累积
+            viewModel.searchScope.update(group)
+            item.isChecked = true
+            return
+        }
+        val current = viewModel.searchScope.displayNames
+        val next = if (current.contains(group)) current - group else current + group
+        viewModel.searchScope.update(next)
+        item.isChecked = next.contains(group)
     }
 
     private fun initSearchView() {
