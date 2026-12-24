@@ -333,6 +333,9 @@ object BookCover {
         path: String?,
         loadOnlyWifi: Boolean = false,
         sourceOrigin: String? = null,
+        // §183：详情页背景改成「按宽度铺满 + 顶部对齐」后，不能再让 Glide 先 CenterCrop
+        // 裁好再交给 ImageView（那样左右已经被裁掉了）。这里保留原图比例的位图，缩放交给 ImageView。
+        keepAspect: Boolean = false,
     ): RequestBuilder<Drawable> {
         val loadDefault = ImageLoader.load(context, defaultDrawable)
             .transform(CenterCrop())
@@ -343,9 +346,13 @@ object BookCover {
         if (sourceOrigin != null) {
             options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
         }
-        return ImageLoader.load(context, path)
-            .apply(options)
-            .transform(CenterCrop())
+        val builder = ImageLoader.load(context, path).apply(options)
+        if (keepAspect) {
+            builder.dontTransform()
+        } else {
+            builder.transform(CenterCrop())
+        }
+        return builder
             .transition(DrawableTransitionOptions.withCrossFade(1500))
             .thumbnail(loadDefault)
     }

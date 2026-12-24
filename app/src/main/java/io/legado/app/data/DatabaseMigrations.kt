@@ -21,7 +21,7 @@ object DatabaseMigrations {
             migration_35_36, migration_36_37, migration_37_38, migration_38_39,
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
             migration_95_96, migration_96_97, migration_97_98, migration_98_99,
-            migration_99_100, migration_101_102
+            migration_99_100, migration_101_102, migration_104_105
         )
     }
 
@@ -702,4 +702,21 @@ object DatabaseMigrations {
         }
     }
 
+
+    /**
+     * 104 -> 105: books 的 name+author 索引去掉唯一约束（§180）。
+     *
+     * 换源「新增一本」要插入同名的第二本书；唯一索引会让 @Insert(onConflict = REPLACE)
+     * 先删旧行，BookChapter 的外键 ON DELETE CASCADE 再把旧书章节一起删掉。
+     * 这里把老索引弃掉、按同名同作者非唯一重建（幂等，Room 自动迁移已经做过也不会出错）。
+     */
+    private val migration_104_105 = object : Migration(104, 105) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DROP INDEX IF EXISTS `index_books_name_author`")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_books_name_author` " +
+                    "ON `books` (`name`, `author`)"
+            )
+        }
+    }
 }

@@ -32,6 +32,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
@@ -277,14 +278,15 @@ class BookInfoActivity :
             viewModel.bookSource =
                 appDb.bookSourceDao.getBookSource(freshBook.origin)?.also { source ->
                     viewModel.hasCustomBtn = source.customButton
+                    menuCustomBtn?.isVisible = source.customButton
                 }
             viewModel.refreshBook(freshBook)
         }
     }
     private var chapterChanged = false
     private val waitDialog by lazy { WaitDialog(this) }
-    private var editMenuItem: MenuItem? = null
     private var menuCustomBtn: MenuItem? = null
+    private var infoMenu: PopupMenu? = null
     private var authorOtherWorksRawBooks = emptyList<SearchBook>()
 
     /** 书籍底部弹窗状态 */
@@ -441,13 +443,6 @@ class BookInfoActivity :
         }
         applyActionCardStyle()
         setUpActionCardIcons()
-        if (resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_PORTRAIT
-        ) {
-            ivCoverC.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
-        } else {
-            ivCoverC.setCardBackgroundColor(backgroundColor)
-        }
         // 底部两颗按钮是整页唯一继续跟主题的地方（§168 例外项）
         flAction.setBackgroundColor(bottomBackground)
         tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
@@ -471,19 +466,8 @@ class BookInfoActivity :
         binding.llInfo.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         binding.llAuthorOtherWorks?.setBackgroundColor(contentBackground())
         binding.vSpacerBottom?.setBackgroundColor(contentBackground())
-        val portraitCover = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
-        if (portraitCover) {
-            // 详情页动态封面：外层固定框透明，内部按真实封面比例收缩，不铺黑底黑框
-            binding.flCoverBox?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            binding.ivCoverC.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
-            binding.ivCover.setDynamicCoverMode(true)
-        } else {
-            binding.ivCoverC.setCardBackgroundColor(backgroundColor)
-        }
-        if (!AppConfig.bookCoverShadow) {
-            binding.ivCoverC.cardElevation = 0f
-            binding.ivCoverC.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
-        }
+        // §182：前景封面与其动态比例框已移除，详情页只剩背景图承载封面
+        binding.flCoverBox?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         binding.flAction.setBackgroundColor(bottomBackground)
         binding.flAction.applyNavigationBarPadding(withInitialPadding = true)
         binding.tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
@@ -511,16 +495,52 @@ class BookInfoActivity :
         viewModel.initData(intent)
     }
 
+    /**
+     * §186：顶栏不再有「⋮」和返回键，也不把整份 book_info 菜单塞进 Toolbar——
+     * 菜单改由底部「菜单」键弹 Popup（[showInfoMenu]）。顶栏右侧只剩一个缩小、无底色的
+     * 自定义按钮（书源勾了「定制按钮」才可见），缩放后就不会有圆底、也不会再被拉成椭圆。
+     */
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.book_info, menu)
-        editMenuItem = menu.findItem(R.id.menu_edit)
-        menuCustomBtn = menu.findItem(R.id.menu_custom_btn).also {
-            it.isVisible = viewModel.hasCustomBtn
+        menuCustomBtn = menu.add(0, R.id.menu_custom_btn, 0, R.string.custom_button).apply {
+            icon = customButtonIcon(currentPalette().primaryText)
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            isVisible = viewModel.hasCustomBtn
         }
         return super.onCompatCreateOptionsMenu(menu)
     }
 
+    /** 自定义按钮图标：按当前色板主文字色上色，再缩到 20dp（原 24dp） */
+    private fun customButtonIcon(color: Int): Drawable? {
+        val raw = AppCompatResources.getDrawable(this, R.drawable.ic_custom) ?: return null
+        val tinted = DrawableCompat.wrap(raw.mutate())
+        DrawableCompat.setTint(tinted, color)
+        return SizedDrawable(tinted, 20.dpToPx())
+    }
+
+    /**
+     * 「菜单」键弹出的 Popup：内容就是 R.menu.book_info（新加的三项排在标签/分组/分享最上面）。
+     * 用 Popup 而不是顶栏溢出菜单，是因为三点已经取消、菜单入口挪到了底部按钮行。
+     */
+    private fun showInfoMenu(anchor: View) {
+        infoMenu?.dismiss()
+        val popup = PopupMenu(this, anchor)
+        menuInflater.inflate(R.menu.book_info, popup.menu)
+        // 自定义按钮已经在顶栏右侧，不在菜单里重复
+        popup.menu.removeItem(R.id.menu_custom_btn)
+        prepareInfoMenu(popup.menu)
+        popup.setOnMenuItemClickListener { item -> onCompatOptionsItemSelected(item) }
+        popup.setOnDismissListener { infoMenu = null }
+        infoMenu = popup
+        popup.show()
+    }
+
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
+        prepareInfoMenu(menu)
+        return super.onMenuOpened(featureId, menu)
+    }
+
+    /** 菜单项的勾选/可见性按当前书籍状态刷一遍（顶栏已无菜单，仅 Popup 用得到） */
+    private fun prepareInfoMenu(menu: Menu) {
         menu.findItem(R.id.menu_can_update)?.isChecked =
             viewModel.bookData.value?.canUpdate ?: true
         menu.findItem(R.id.menu_split_long_chapter)?.isChecked =
@@ -545,7 +565,6 @@ class BookInfoActivity :
             AppConfig.bookInfoShowAuthorOtherWorks
         menu.findItem(R.id.menu_show_book_tag)?.isChecked =
             AppConfig.bookInfoShowBookTag
-        return super.onMenuOpened(featureId, menu)
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
@@ -564,11 +583,15 @@ class BookInfoActivity :
                 }
             }
 
-            R.id.menu_edit -> {
+            R.id.menu_book_tag -> {
                 viewModel.getBook()?.let {
-                    infoEditResult.launch {
-                        putExtra("bookUrl", it.bookUrl)
-                    }
+                    showDialogFragment(BookTagSelectDialog(it.customTag))
+                }
+            }
+
+            R.id.menu_book_group -> {
+                viewModel.getBook()?.let {
+                    showDialogFragment(GroupSelectDialog(it.group))
                 }
             }
 
@@ -1166,15 +1189,13 @@ class BookInfoActivity :
         // 墨水屏渲染：整屏封面底图照常加载（此前在墨水屏下直接不加载，详情页看起来是空的），
         // 由 ImageView 的 colorFilter 转灰阶
         binding.bgBook.colorFilter = EInkRender.androidFilterOrNull()
-        binding.ivCover.load(book, false) {
-            // 书架封面已由 ShelfCoverStore 落盘，优先读本地文件（秒出、不联网）；
-            // 详情页此前直接拿 book.coverUrl 原始 URL，所以背景与取色都得走网络
-            val display = BookCover.getDisplayCover(book)
-            val coverPath = ShelfCoverStore.displayCover(book.bookUrl, display) ?: display
-            // §167：清晰封面（不模糊），对齐阅己清晰档；渐隐与色膜在 applyBackdropTint 里铺
-            BookCover.loadBackdrop(this, coverPath, false, book.origin)
-                .into(binding.bgBook)
-        }
+        // §182：前景封面已去掉，背景图就是唯一承载封面的地方。
+        // 书架封面已由 ShelfCoverStore 落盘，优先读本地文件（秒出、不联网）
+        val display = BookCover.getDisplayCover(book)
+        val coverPath = ShelfCoverStore.displayCover(book.bookUrl, display) ?: display
+        // §167：清晰封面（不模糊），对齐阅己清晰档；渐隐与色膜在 applyBackdropTint 里铺
+        BookCover.loadBackdrop(this, coverPath, false, book.origin, keepAspect = true)
+            .into(binding.bgBook)
         loadBackdropSeed(book)
     }
 
@@ -1309,18 +1330,13 @@ class BookInfoActivity :
         binding.titleBar.toolbar.navigationIcon?.let {
             DrawableCompat.setTint(it.mutate(), fg)
         }
-        val menu = binding.titleBar.menu
-        for (i in 0 until menu.size()) {
-            menu.getItem(i).icon?.let { icon ->
-                DrawableCompat.setTint(icon.mutate(), fg)
-            }
-        }
+        // 顶栏唯一的动作是自定义按钮：图标按色板重建一次（SizedDrawable 包过的图标不能直接 setTint）
+        menuCustomBtn?.icon = customButtonIcon(fg)
         // 顶栏容器是浅底（昼）还是深底（夜），决定状态栏图标深浅
         runCatching {
             WindowInsetsControllerCompat(window, binding.root)
                 .isAppearanceLightStatusBars = ColorUtils.isColorLight(palette.container)
         }
-        applyTopBarButtonBubbles()
     }
 
     /** 滚动联动：滚过 24dp 后顶栏切成实色容器，回到顶部再变透明 */
@@ -1347,46 +1363,6 @@ class BookInfoActivity :
             }
         }
         topBarAnimator?.start()
-    }
-
-    /**
-     * 顶栏按钮底：不透明容器色圆底（不再按封面明暗取反，也不再用半透明白/黑），
-     * 图标色由 [applyTopBarContrast] 统一刷成主文字色，圆底与图标天然同色系、不会撞成一片。
-     */
-    private fun applyTopBarButtonBubbles() {
-        val palette = currentPalette()
-        val fill = palette.container
-        val rippleColor = ColorUtils.withAlpha(palette.primaryText, 0.12f)
-        val inset = 5f.dpToPx().toInt()
-        applyTopBarButtonBubblesTo(binding.titleBar.toolbar, fill, rippleColor, inset)
-    }
-
-    private fun applyTopBarButtonBubblesTo(
-        parent: android.view.ViewGroup,
-        fill: Int,
-        rippleColor: Int,
-        inset: Int,
-    ) {
-        for (i in 0 until parent.childCount) {
-            val child = parent.getChildAt(i)
-            if (child is android.view.ViewGroup) {
-                // 顶栏里按钮外面还套着容器（Toolbar 自己的 action 容器），往里找
-                applyTopBarButtonBubblesTo(child, fill, rippleColor, inset)
-            } else if (child.isClickable) {
-                // 叶子节点里可点的就是返回键和右侧动作按钮（ActionMenuItemView / ImageButton，
-                // 前者是 appcompat 内部类，不能直接引用类型，按「可点叶子」统一处理）
-                child.background = bubbleBackground(fill, rippleColor, inset)
-            }
-        }
-    }
-
-    private fun bubbleBackground(fill: Int, rippleColor: Int, inset: Int): Drawable {
-        val oval = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(fill)
-        }
-        val insetShape = android.graphics.drawable.InsetDrawable(oval, inset, inset, inset, inset)
-        return RippleDrawable(ColorStateList.valueOf(rippleColor), insetShape, null)
     }
 
     /**
@@ -1524,7 +1500,8 @@ class BookInfoActivity :
         } else {
             binding.tvShelf.text = getString(R.string.add_to_bookshelf)
         }
-        editMenuItem?.isVisible = viewModel.inBookshelf
+        // 编辑卡跟随书架状态：没入书架的书没有可编辑的书架属性（与原顶栏「编辑」一致）
+        binding.tvEditBook?.isVisible = viewModel.inBookshelf
         // 书架状态变化（如加入书架）时同步刷新标签行的可见性
         viewModel.getBook(false)?.let { upTag(it) }
     }
@@ -1572,35 +1549,29 @@ class BookInfoActivity :
      */
     private fun setUpActionCardIcons() = binding.run {
         val size = 26.dpToPx()
-        val icons = listOf(
-            R.drawable.ic_web_outline,
-            R.drawable.ic_groups,
-            R.drawable.ic_label_outline,
-            R.drawable.ic_folder_open,
-        )
-        actionCardViews().forEachIndexed { index, card ->
-            // 横屏同名控件是 AccentBgTextView（自带底色的旧版式），不参与这套图标替换
-            val tv = card as? TextView ?: return@forEachIndexed
-            val res = icons.getOrNull(index) ?: return@forEachIndexed
-            val drawable = AppCompatResources.getDrawable(this@BookInfoActivity, res) ?: return@forEachIndexed
-            val tinted = DrawableCompat.wrap(drawable.mutate())
-            DrawableCompat.setTint(tinted, tv.currentTextColor)
-            tv.setCompoundDrawablesWithIntrinsicBounds(
-                null,
-                SizedDrawable(tinted, size),
-                null,
-                null,
-            )
-            tv.compoundDrawablePadding = 6.dpToPx()
-        }
+        // 按卡逐个指定图标：换源 / 编辑 / 目录 / 菜单（§186）
+        applyCardIcon(tvChangeSource, R.drawable.ic_web_outline, size)
+        applyCardIcon(tvEditBook, R.drawable.ic_edit, size)
+        applyCardIcon(tvTocView, R.drawable.ic_folder_open, size)
+        applyCardIcon(tvInfoMenu, R.drawable.ic_menu_lines, size)
+    }
+
+    /** 给一张操作卡换上图标（横屏旧版式的 AccentBgTextView 小胶囊不参与） */
+    private fun applyCardIcon(card: View?, res: Int, size: Int) {
+        val tv = card as? TextView ?: return
+        val drawable = AppCompatResources.getDrawable(this, res) ?: return
+        val tinted = DrawableCompat.wrap(drawable.mutate())
+        DrawableCompat.setTint(tinted, tv.currentTextColor)
+        tv.setCompoundDrawablesWithIntrinsicBounds(null, SizedDrawable(tinted, size), null, null)
+        tv.compoundDrawablePadding = 6.dpToPx()
     }
 
     /** 四张操作卡：竖屏是 TextView，横屏（旧版式）是 AccentBgTextView，统一按 View 返回 */
     private fun actionCardViews(): List<android.view.View> = listOfNotNull(
         binding.tvChangeSource,
-        binding.tvChangeGroup,
-        binding.tvSetTag,
+        binding.tvEditBook,
         binding.tvTocView,
+        binding.tvInfoMenu,
     )
 
     /** 把内部 drawable 按固定边长上报尺寸，供 TextView 的 drawableTop 使用 */
@@ -1634,21 +1605,6 @@ class BookInfoActivity :
     }
 
     private fun initViewEvent() = binding.run {
-        ivCover.setOnClickListener {
-            viewModel.getBook()?.let {
-                showDialogFragment(
-                    ChangeCoverDialog(it.name, it.author),
-                )
-            }
-        }
-        ivCover.setOnLongClickListener {
-            viewModel.getBook()?.let { book ->
-                BookCover.getDisplayCover(book)?.let { path ->
-                    showDialogFragment(PhotoDialog(path, isBook = true))
-                }
-            }
-            true
-        }
         tvRead.setOnClickListener {
             viewModel.getBook()?.let { book ->
                 if (book.isWebFile) {
@@ -1713,19 +1669,23 @@ class BookInfoActivity :
         tvReadRecordView.setOnClickListener {
             openBookReadRecord()
         }
-        tvChangeGroup.setOnClickListener {
+        // §186：第二个卡改成「编辑」（原在顶栏菜单里），分组/标签挪进「菜单」
+        tvEditBook?.setOnClickListener {
             viewModel.getBook()?.let {
-                showDialogFragment(
-                    GroupSelectDialog(it.group),
-                )
+                infoEditResult.launch {
+                    putExtra("bookUrl", it.bookUrl)
+                }
             }
         }
+        tvInfoMenu?.setOnClickListener {
+            showInfoMenu(it)
+        }
+        // 横屏旧版式里仍是「设置分组 / 设置标签」两枚小胶囊，功能照旧保留
+        tvChangeGroup?.setOnClickListener {
+            viewModel.getBook()?.let { showDialogFragment(GroupSelectDialog(it.group)) }
+        }
         tvSetTag?.setOnClickListener {
-            viewModel.getBook()?.let {
-                showDialogFragment(
-                    BookTagSelectDialog(it.customTag),
-                )
-            }
+            viewModel.getBook()?.let { showDialogFragment(BookTagSelectDialog(it.customTag)) }
         }
         // 三角是独立控件：点它只展开/收起，不再和整行的点击/长按抢事件（§165）
         binding.ivAuthorArrow?.setOnClickListener {

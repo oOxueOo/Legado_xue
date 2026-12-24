@@ -6,12 +6,13 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <ImageView
+    <!-- §183：背景不再 centerCrop（左右会裁近一半），改「按宽度铺满 + 顶部对齐」，
+         边界（宽满屏 × 58% 屏高）与上方的色膜/渐隐都不动 -->
+    <io.legado.app.ui.widget.image.TopFillImageView
         android:id="@+id/bg_book"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:contentDescription="@string/bg_image"
-        android:scaleType="centerCrop"
         app:layout_constraintHeight_percent="0.58"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -23,10 +24,13 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <!-- §186：顶栏不再放返回键（退出只靠系统返回/手势），也不放「⋮」，
+             右侧只留一个缩小、无底色的自定义按钮（书源勾了「定制按钮」才出现） -->
         <io.legado.app.ui.widget.TitleBar
             android:id="@+id/title_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            app:displayHomeAsUp="false"
             app:layout_constraintTop_toTopOf="parent"
             app:themeMode="auto" />
 
@@ -67,6 +71,8 @@
                             app:arcHeight="36dp"
                             app:bgColor="@color/background" />
 
+                        <!-- §182：前景封面与「动态比例封面」那一圈边界框都去掉（背景已完整展示封面）。
+                             220dp 这一段高度保留成留白，书名及以下文字的位置一点不动 -->
                         <FrameLayout
                             android:id="@+id/fl_cover_box"
                             android:layout_width="match_parent"
@@ -75,30 +81,7 @@
                             android:layout_marginLeft="16dp"
                             android:layout_marginRight="16dp"
                             android:layout_marginTop="8dp"
-                            android:background="@android:color/transparent"
-                            android:clipChildren="false"
-                            android:clipToPadding="false">
-
-                            <androidx.cardview.widget.CardView
-                                android:id="@+id/iv_cover_c"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="center"
-                                app:cardCornerRadius="5dp"
-                                app:cardElevation="0dp">
-
-                                <io.legado.app.ui.widget.image.CoverImageView
-                                    android:id="@+id/iv_cover"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:background="@android:color/transparent"
-                                    android:contentDescription="@string/img_cover"
-                                    android:scaleType="fitCenter"
-                                    android:src="@drawable/image_cover_default" />
-
-                            </androidx.cardview.widget.CardView>
-
-                        </FrameLayout>
+                            android:background="@android:color/transparent" />
 
                     </RelativeLayout>
 
@@ -200,7 +183,8 @@
                             android:textColor="@color/tv_text_summary"
                             android:textSize="14sp" />
 
-                        <!-- 四个操作卡：图标在上、文字在下，等宽横排 -->
+                        <!-- 四个操作卡（§186）：换源 / 编辑 / 目录 / 菜单。
+                             视觉规格与原来四张完全一致（等分、卡片底、圆角、26dp 图标、12sp 文字），只换图标与文字 -->
                         <LinearLayout
                             android:id="@+id/ll_action_cards"
                             android:layout_width="match_parent"
@@ -230,14 +214,14 @@
                                 android:textSize="12sp" />
 
                             <TextView
-                                android:id="@+id/tv_change_group"
+                                android:id="@+id/tv_edit_book"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:background="@android:color/transparent"
                                 android:clickable="true"
-                                android:drawableTop="@drawable/ic_groups"
+                                android:drawableTop="@drawable/ic_edit"
                                 android:drawablePadding="6dp"
                                 android:drawableTint="@color/primaryText"
                                 android:focusable="true"
@@ -245,27 +229,7 @@
                                 android:includeFontPadding="false"
                                 android:paddingTop="12dp"
                                 android:paddingBottom="12dp"
-                                android:text="@string/change_group"
-                                android:textColor="@color/primaryText"
-                                android:textSize="12sp" />
-
-                            <TextView
-                                android:id="@+id/tv_set_tag"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:background="@android:color/transparent"
-                                android:clickable="true"
-                                android:drawableTop="@drawable/ic_label_outline"
-                                android:drawablePadding="6dp"
-                                android:drawableTint="@color/primaryText"
-                                android:focusable="true"
-                                android:gravity="center"
-                                android:includeFontPadding="false"
-                                android:paddingTop="12dp"
-                                android:paddingBottom="12dp"
-                                android:text="@string/set_book_tag"
+                                android:text="@string/edit"
                                 android:textColor="@color/primaryText"
                                 android:textSize="12sp" />
 
@@ -286,6 +250,26 @@
                                 android:paddingTop="12dp"
                                 android:paddingBottom="12dp"
                                 android:text="@string/view_toc"
+                                android:textColor="@color/primaryText"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/tv_info_menu"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@android:color/transparent"
+                                android:clickable="true"
+                                android:drawableTop="@drawable/ic_menu_lines"
+                                android:drawablePadding="6dp"
+                                android:drawableTint="@color/primaryText"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:includeFontPadding="false"
+                                android:paddingTop="12dp"
+                                android:paddingBottom="12dp"
+                                android:text="@string/info_menu"
                                 android:textColor="@color/primaryText"
                                 android:textSize="12sp" />
                         </LinearLayout>

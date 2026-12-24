@@ -35,7 +35,9 @@ import kotlin.math.max
 @TypeConverters(Book.Converters::class)
 @Entity(
     tableName = "books",
-    indices = [Index(value = ["name", "author"], unique = true)],
+    // §180：name+author 不再唯一。换源「新增一本」要让同名的两本不同源共存，
+    // 唯一索引会让 @Insert(REPLACE) 先删旧行、再级联删掉旧书的章节（外键 CASCADE）
+    indices = [Index(value = ["name", "author"], unique = false)],
 )
 data class Book(
     // 详情页Url(本地书源存储完整文件路径)

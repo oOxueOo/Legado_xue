@@ -2,23 +2,25 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <item
-        android:id="@+id/menu_custom_btn"
-        android:icon="@drawable/ic_custom"
-        android:title="@string/custom_button"
-        app:showAsAction="ifRoom" />
+    <!-- §186：这份菜单不再挂在顶栏「⋮」上，而是从底部「菜单」键弹出的 Popup 里用。
+         顶栏只留一个缩小、无底色的自定义按钮（代码里动态加，不在此文件）。
+         新加入的三项排在最上：标签 / 分组 / 分享；「编辑」已挪到底部按钮行，菜单里不再有。 -->
 
     <item
-        android:id="@+id/menu_edit"
-        android:icon="@drawable/ic_edit"
-        android:title="@string/edit"
-        app:showAsAction="ifRoom" />
+        android:id="@+id/menu_book_tag"
+        android:title="@string/book_tag"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_book_group"
+        android:title="@string/group"
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_share_it"
         android:icon="@drawable/ic_share"
         android:title="@string/share"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_upload"

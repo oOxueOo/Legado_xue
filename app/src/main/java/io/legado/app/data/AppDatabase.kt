@@ -88,7 +88,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 104,
+    version = 105,
     exportSchema = true,
     entities = [
         Book::class, BookGroup::class, BookSource::class, BookChapter::class,
@@ -162,6 +162,8 @@ val appDb by lazy {
         AutoMigration(from = 102, to = 103),
         // 104：readRecordSession 新增来源类型/集号/播放位置/总集数，自动迁移
         AutoMigration(from = 103, to = 104),
+        // 105：books 的 name+author 索引去掉唯一约束（§180 换源新增一本共存）
+        // 走手写 Migration（app/schemas 里没有 104.json，AutoMigration 没有对照文件）
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

@@ -399,11 +399,44 @@ class ChangeBookSourceDialog() :
      *
      * 与 [changeSource] 的区别：不调 `callBack.changeTo`（那条路会 migrate 原书、删原书），
      * 而是把新书独立插库；同源同书已在书架时只提示、不覆盖阅读进度。
+     *
+     * §180：书架里已有同名同作者的书时，先弹一次确认——两本并存（阅读进度不带、
+     * 新书排在旧书旁边），点「继续新增」才真的插入；没有冲突就照原流程直接插。
      */
     private fun addAsNewBook(searchBook: SearchBook) {
+        lifecycleScope.launch {
+            val conflict = withContext(IO) {
+                runCatching {
+                    appDb.bookDao.getBooksByNameAndAuthor(searchBook.name, searchBook.author)
+                        .firstOrNull { it.bookUrl != searchBook.bookUrl }
+                }.getOrNull()
+            }
+            if (conflict == null) {
+                doAddAsNewBook(searchBook)
+                return@launch
+            }
+            val sourceName = conflict.originName?.takeIf { it.isNotBlank() }
+                ?: conflict.origin.orEmpty()
+            alert(
+                title = getString(R.string.change_source_add_new),
+                message = getString(R.string.change_source_add_new_conflict, sourceName),
+            ) {
+                setCancelable(true)
+                negativeButton(getString(R.string.cancel)) { }
+                positiveButton(getString(R.string.change_source_add_new_confirm)) {
+                    doAddAsNewBook(searchBook)
+                }
+            }
+        }
+    }
+
+    private fun doAddAsNewBook(searchBook: SearchBook) {
         waitDialog.setText(R.string.load_toc)
         waitDialog.show()
         val book = viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()
+        // §180：旧书的分组/自定义封面简介标签/阅读设置/允许更新照抄给新书，
+        // 阅读进度（章节索引、位置、章节名）不带
+        copyShelfPrefsTo(callBack?.oldBook, book)
         lifecycleScope.launch {
             val exists = withContext(IO) { appDb.bookDao.getBook(book.bookUrl) != null }
             if (exists) {
@@ -437,8 +470,11 @@ class ChangeBookSourceDialog() :
                     book.totalChapterNum = toc.size
                     book.durChapterIndex = 0
                     book.durChapterPos = 0
-                    book.durChapterTime = 0
                     book.durChapterTitle = toc.first().title
+                    // 书架按 durChapterTime 倒序排；借旧书的时间戳让新书贴在旧书旁边，
+                    // 不写 0（会掉到书架最后）。这不是阅读进度，进度仍是第 1 章。
+                    book.durChapterTime = callBack?.oldBook?.durChapterTime
+                        ?: System.currentTimeMillis()
                 }
                 book.type = resolveAddedBookType(book, toc)
                 book.removeType(BookType.updateError, BookType.notShelf)
@@ -455,6 +491,23 @@ class ChangeBookSourceDialog() :
             toastOnUi(getString(R.string.change_source_added, book.name))
             dismissAllowingStateLoss()
         }
+    }
+
+    /**
+     * §180：把旧书的书架属性抄给新书（不含阅读进度）。
+     *
+     * 抄的是分组、排序、自定义封面/简介/标签、允许更新、阅读设置；
+     * 书名作者/书源/目录 Url 一律用新书自己的。
+     */
+    private fun copyShelfPrefsTo(oldBook: Book?, book: Book) {
+        if (oldBook == null) return
+        book.group = oldBook.group
+        book.order = oldBook.order
+        book.customCoverUrl = oldBook.customCoverUrl
+        book.customIntro = oldBook.customIntro
+        book.customTag = oldBook.customTag
+        book.canUpdate = oldBook.canUpdate
+        book.readConfig = oldBook.readConfig
     }
 
     /**

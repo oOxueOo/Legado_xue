@@ -402,6 +402,10 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE name = :name LIMIT 1")
     fun getBookByName(name: String): Book?
 
+    /** §180：同名同作者可能有多本（不同源共存），这里返回全部 */
+    @Query("SELECT * FROM books WHERE name = :name and author = :author")
+    fun getBooksByNameAndAuthor(name: String, author: String): List<Book>
+
     @Query("SELECT * FROM books WHERE name = :name and author = :author")
     fun findByNameAndAuthor(name: String, author: String): Flow<Book?>
 

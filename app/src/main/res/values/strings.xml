@@ -35,6 +35,8 @@
     <string name="dynamic_loading">Loading</string>
     <string name="draw">Warning</string>
     <string name="edit">Edit</string>
+    <string name="info_menu">Menu</string>
+    <string name="book_tag">Tags</string>
     <string name="delete">Delete</string>
     <string name="delete_select_group">Delete Select Group</string>
     <string name="delete_all">Delete all</string>
@@ -1369,6 +1371,8 @@ Current: %1$s
 Selected: %2$s</string>
     <string name="change_source_added">Added “%1$s” to bookshelf</string>
     <string name="change_source_exists">That source’s book is already on the bookshelf</string>
+    <string name="change_source_add_new_conflict">The bookshelf already has a book with the same name and author (%1$s). Adding one more keeps both books: reading progress is not carried over, and the new book is placed next to the old one.</string>
+    <string name="change_source_add_new_confirm">Add anyway</string>
     <string name="book_kind_text">Novel</string>
     <string name="book_kind_audio">Audio</string>
     <string name="book_kind_video">Video</string>
@@ -1476,6 +1480,7 @@ Selected: %2$s</string>
     <string name="paste_rule">Paste Rule</string>
     <string name="highlight_rule_help">Highlight Rule Help</string>
     <string name="groups_or_source">Multi-group / book source</string>
+    <string name="pick_book_source">Choose book sources…</string>
     <string name="replace_state_change">Replace (enable / disable)</string>
     <string name="show_last_update_time">Show last updated time</string>
     <string name="refresh_list">Refresh list</string>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- §186 详情页「菜单」键：三条横线，线细、间距小，尺寸与同排图标一致（24dp 画布，墨迹约 16×9） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:fillColor="#595757"
+        android:pathData="M5,9.4h14v1.6H5z" />
+    <path
+        android:fillColor="#595757"
+        android:pathData="M5,12.7h14v1.6H5z" />
+    <path
+        android:fillColor="#595757"
+        android:pathData="M5,16h14v1.6H5z" />
+</vector>
