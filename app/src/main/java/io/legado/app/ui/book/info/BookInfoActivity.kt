@@ -22,6 +22,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.content.res.AppCompatResources
@@ -361,7 +362,10 @@ class BookInfoActivity :
         tvLasted.setTextColor(summary)
         tvTag?.setTextColor(summary)
         tvReadRecord?.setTextColor(summary)
-        listOf(tvChangeSource, tvChangeGroup, tvSetTag, tvTocView).forEach { tv ->
+        // 竖屏四张卡是 TextView，横屏同名控件是 AccentBgTextView（ViewBinding 合并后类型退化为 View），
+        // 所以这里逐个判断类型，只给竖屏的卡改底色与文字色
+        actionCardViews().forEach { card ->
+            val tv = card as? TextView ?: return@forEach
             tv.setTextColor(primary)
             tv.setBackgroundResource(R.drawable.bg_info_action_card)
         }
@@ -1247,13 +1251,17 @@ class BookInfoActivity :
      */
     private fun setUpActionCardIcons() = binding.run {
         val size = 26.dpToPx()
-        listOf(
-            tvChangeSource to R.drawable.ic_web_outline,
-            tvChangeGroup to R.drawable.ic_groups,
-            tvSetTag to R.drawable.ic_label_outline,
-            tvTocView to R.drawable.ic_folder_open,
-        ).forEach { (tv, res) ->
-            val drawable = AppCompatResources.getDrawable(this@BookInfoActivity, res) ?: return@forEach
+        val icons = listOf(
+            R.drawable.ic_web_outline,
+            R.drawable.ic_groups,
+            R.drawable.ic_label_outline,
+            R.drawable.ic_folder_open,
+        )
+        actionCardViews().forEachIndexed { index, card ->
+            // 横屏同名控件是 AccentBgTextView（自带底色的旧版式），不参与这套图标替换
+            val tv = card as? TextView ?: return@forEachIndexed
+            val res = icons.getOrNull(index) ?: return@forEachIndexed
+            val drawable = AppCompatResources.getDrawable(this@BookInfoActivity, res) ?: return@forEachIndexed
             val tinted = DrawableCompat.wrap(drawable.mutate())
             DrawableCompat.setTint(tinted, tv.currentTextColor)
             tv.setCompoundDrawablesWithIntrinsicBounds(
@@ -1265,6 +1273,14 @@ class BookInfoActivity :
             tv.compoundDrawablePadding = 6.dpToPx()
         }
     }
+
+    /** 四张操作卡：竖屏是 TextView，横屏（旧版式）是 AccentBgTextView，统一按 View 返回 */
+    private fun actionCardViews(): List<android.view.View> = listOfNotNull(
+        binding.tvChangeSource,
+        binding.tvChangeGroup,
+        binding.tvSetTag,
+        binding.tvTocView,
+    )
 
     /** 把内部 drawable 按固定边长上报尺寸，供 TextView 的 drawableTop 使用 */
     private class SizedDrawable(
