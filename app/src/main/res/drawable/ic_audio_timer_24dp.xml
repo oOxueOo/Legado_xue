@@ -5,12 +5,12 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
 
-    <!-- 音频播放页专用：图形本体比通用闹钟放大 1.18 倍，图标槽仍为 24dp -->
+    <!-- 音频播放页专用：图形本体放大到约 18dp 视觉外框（与顶栏同排其余三枚一致），图标槽仍为 24dp -->
     <group
         android:pivotX="12"
         android:pivotY="12"
-        android:scaleX="1.18"
-        android:scaleY="1.18">
+        android:scaleX="1.14"
+        android:scaleY="1.14">
         <path
             android:fillColor="#595757"
             android:pathData="M 12.742 9.076 L 11.258 9.076 L 11.258 13.009 L 14.492 13.009 L 14.492 11.522 L 12.742 11.522 Z" />

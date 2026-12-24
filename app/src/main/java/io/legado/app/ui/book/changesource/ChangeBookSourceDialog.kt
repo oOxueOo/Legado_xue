@@ -398,44 +398,28 @@ class ChangeBookSourceDialog() :
      * 用所选书源另建一本（不覆盖当前这本）。
      *
      * 与 [changeSource] 的区别：不调 `callBack.changeTo`（那条路会 migrate 原书、删原书），
-     * 而是把新书独立插库；同源同书已在书架时只提示、不覆盖阅读进度。
+     * 而是把新书独立插库。
      *
-     * §180：书架里已有同名同作者的书时，先弹一次确认——两本并存（阅读进度不带、
-     * 新书排在旧书旁边），点「继续新增」才真的插入；没有冲突就照原流程直接插。
+     * §192/§193：点了「新增一本」就直接执行，不再弹同名同作者的冲突确认；
+     * 入库的一定是用户点选的那条候选（书源/地址强制取候选，见 [doAddAsNewBook]）。
      */
     private fun addAsNewBook(searchBook: SearchBook) {
-        lifecycleScope.launch {
-            val conflict = withContext(IO) {
-                runCatching {
-                    appDb.bookDao.getBooksByNameAndAuthor(searchBook.name, searchBook.author)
-                        .firstOrNull { it.bookUrl != searchBook.bookUrl }
-                }.getOrNull()
-            }
-            if (conflict == null) {
-                doAddAsNewBook(searchBook)
-                return@launch
-            }
-            val sourceName = conflict.originName?.takeIf { it.isNotBlank() }
-                ?: conflict.origin.orEmpty()
-            alert(
-                title = getString(R.string.change_source_add_new),
-                message = getString(R.string.change_source_add_new_conflict, sourceName),
-            ) {
-                setCancelable(true)
-                negativeButton(getString(R.string.cancel)) { }
-                positiveButton(getString(R.string.change_source_add_new_confirm)) {
-                    doAddAsNewBook(searchBook)
-                }
-            }
-        }
+        doAddAsNewBook(searchBook)
     }
 
     private fun doAddAsNewBook(searchBook: SearchBook) {
         waitDialog.setText(R.string.load_toc)
         waitDialog.show()
-        val book = viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()
-        // §180：旧书的分组/自定义封面简介标签/阅读设置/允许更新照抄给新书，
-        // 阅读进度（章节索引、位置、章节名）不带
+        // §192：入库对象必须是「用户点选的那条候选」。bookMap 里可能有别的书（同名缓存/旧对象），
+        // 所以这里从候选取内容，再把书源三要素按候选强制覆盖一遍，避免新书落成旧书源。
+        val book = (viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()).apply {
+            origin = searchBook.origin
+            originName = searchBook.originName
+            bookUrl = searchBook.bookUrl
+        }
+        AppLog.put("换源新增一本: name=${book.name} origin=${book.origin} url=${book.bookUrl}",
+            null, false)
+        // §192：只继承分组（排序另算），自定义封面/简介/标签一律不继承，阅读进度不带
         copyShelfPrefsTo(callBack?.oldBook, book)
         lifecycleScope.launch {
             val exists = withContext(IO) { appDb.bookDao.getBook(book.bookUrl) != null }
@@ -471,13 +455,14 @@ class ChangeBookSourceDialog() :
                     book.durChapterIndex = 0
                     book.durChapterPos = 0
                     book.durChapterTitle = toc.first().title
-                    // 书架按 durChapterTime 倒序排；借旧书的时间戳让新书贴在旧书旁边，
-                    // 不写 0（会掉到书架最后）。这不是阅读进度，进度仍是第 1 章。
-                    book.durChapterTime = callBack?.oldBook?.durChapterTime
-                        ?: System.currentTimeMillis()
+                    // §192：按新书算——时间戳取当前时间，书架按 durChapterTime 倒序排，
+                    // 因此新书直接落在书架第一本；进度仍是第 1 章。
+                    book.durChapterTime = System.currentTimeMillis()
                 }
                 book.type = resolveAddedBookType(book, toc)
                 book.removeType(BookType.updateError, BookType.notShelf)
+                // §192：排序也按新书——放到书架最前面（min(order)-1），不沿用旧书的 order
+                book.order = runCatching { appDb.bookDao.minOrder - 1 }.getOrDefault(0)
                 // BookChapter 对 Book 有外键（bookUrl），必须先把书写进库、再写章节，
                 // 两步放在同一事务里，任一步失败整体回滚，避免留下半本书或半套章节
                 appDb.runInTransaction {
@@ -494,20 +479,14 @@ class ChangeBookSourceDialog() :
     }
 
     /**
-     * §180：把旧书的书架属性抄给新书（不含阅读进度）。
+     * §192：新书只继承旧书的**分组**（排序另行排到最前），其它一律按新书。
      *
-     * 抄的是分组、排序、自定义封面/简介/标签、允许更新、阅读设置；
+     * 自定义封面/自定义简介/自定义标签不继承；允许更新、阅读排版也不抄，
      * 书名作者/书源/目录 Url 一律用新书自己的。
      */
     private fun copyShelfPrefsTo(oldBook: Book?, book: Book) {
         if (oldBook == null) return
         book.group = oldBook.group
-        book.order = oldBook.order
-        book.customCoverUrl = oldBook.customCoverUrl
-        book.customIntro = oldBook.customIntro
-        book.customTag = oldBook.customTag
-        book.canUpdate = oldBook.canUpdate
-        book.readConfig = oldBook.readConfig
     }
 
     /**

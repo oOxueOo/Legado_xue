@@ -16,6 +16,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
@@ -520,8 +521,11 @@ class BookInfoActivity :
     }
 
     /**
-     * 「菜单」键弹出的 Popup：内容就是 R.menu.book_info（新加的三项排在标签/分组/分享最上面）。
-     * 用 Popup 而不是顶栏溢出菜单，是因为三点已经取消、菜单入口挪到了底部按钮行。
+     * 「菜单」键弹出的 Popup：内容与旧版顶栏溢出菜单完全一致（R.menu.book_info 原样 inflate，
+     * 子菜单「更多设置」也照旧），只是入口从右上角「⋮」换成了底部「菜单」卡。
+     *
+     * 弹出位置/样式对齐旧版溢出菜单：锚点用整条顶栏，`Gravity.END` 让菜单贴右边、
+     * 从顶栏下方展开，和原来点「⋮」看到的位置一致。
      */
     private fun showInfoMenu(anchor: View) {
         infoMenu?.dismiss()
@@ -530,6 +534,7 @@ class BookInfoActivity :
         // 自定义按钮已经在顶栏右侧，不在菜单里重复
         popup.menu.removeItem(R.id.menu_custom_btn)
         prepareInfoMenu(popup.menu)
+        popup.gravity = Gravity.END
         popup.setOnMenuItemClickListener { item -> onCompatOptionsItemSelected(item) }
         popup.setOnDismissListener { infoMenu = null }
         infoMenu = popup
@@ -1681,8 +1686,9 @@ class BookInfoActivity :
                 }
             }
         }
+        // §191：点「菜单」= 点原来的右上角「⋮」——菜单从顶栏右上展开，位置样式与旧版一致
         tvInfoMenu?.setOnClickListener {
-            showInfoMenu(it)
+            showInfoMenu(binding.titleBar)
         }
         // 横屏旧版式里仍是「设置分组 / 设置标签」两枚小胶囊，功能照旧保留
         tvChangeGroup?.setOnClickListener {

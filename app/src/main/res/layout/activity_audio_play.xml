@@ -29,8 +29,7 @@
             app:contentInsetRight="0dp"
             app:contentInsetStart="4dp"
             app:layout_constraintTop_toTopOf="parent"
-            app:navigationContentDescription="@string/cancel"
-            app:navigationIcon="@drawable/ic_baseline_close"
+            app:navigationContentDescription="@string/back"
             app:themeMode="dark" />
 
     <!-- 封面边界：左右各 16dp，上距书名 18dp，下距章节名 18dp；比例不超过 2:3，封面居中完整显示 -->

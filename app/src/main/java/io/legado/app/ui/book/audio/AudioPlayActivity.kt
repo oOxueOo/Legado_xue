@@ -197,6 +197,8 @@ class AudioPlayActivity :
         // 三点更多菜单由 showMoreMenu() 用独立深棕面板弹出
         setSupportActionBar(binding.titleBar.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        // §194：顶栏不再显示应用名（ActionBar 会默认取 Activity label 显示成「阅读X」）
+        supportActionBar?.setDisplayShowTitleEnabled(false)
         binding.titleBar.refreshTopBarContentColor()
         binding.tvAudioTitle?.apply {
             textSize = 18f
