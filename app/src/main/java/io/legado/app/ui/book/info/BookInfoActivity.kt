@@ -21,6 +21,7 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import io.legado.app.ui.widget.text.ScrollTextView
 import android.view.textclassifier.TextClassifier
 import android.webkit.WebResourceRequest
@@ -35,6 +36,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
@@ -1188,14 +1190,16 @@ class BookInfoActivity :
     private fun showCover(book: Book) {
         // 墨水屏渲染：整屏封面底图照常加载（此前在墨水屏下直接不加载，详情页看起来是空的），
         // 由 ImageView 的 colorFilter 转灰阶
-        binding.bgBook.colorFilter = EInkRender.androidFilterOrNull()
+        // bgBook 在布局里是自绘的 TopFillImageView；视图绑定把它退化成 View，用前显式取 ImageView
+        val bgView = binding.bgBook as ImageView
+        bgView.colorFilter = EInkRender.androidFilterOrNull()
         // §182：前景封面已去掉，背景图就是唯一承载封面的地方。
         // 书架封面已由 ShelfCoverStore 落盘，优先读本地文件（秒出、不联网）
         val display = BookCover.getDisplayCover(book)
         val coverPath = ShelfCoverStore.displayCover(book.bookUrl, display) ?: display
         // §167：清晰封面（不模糊），对齐阅己清晰档；渐隐与色膜在 applyBackdropTint 里铺
         BookCover.loadBackdrop(this, coverPath, false, book.origin, keepAspect = true)
-            .into(binding.bgBook)
+            .into(bgView)
         loadBackdropSeed(book)
     }
 
