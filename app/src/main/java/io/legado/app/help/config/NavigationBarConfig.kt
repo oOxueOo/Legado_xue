@@ -24,6 +24,7 @@ import io.legado.app.R
 import io.legado.app.constant.EventBus
 import io.legado.app.lib.theme.EInkRender
 import io.legado.app.lib.theme.ThemeStore
+import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.getSecondaryTextColor
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.GSON
@@ -117,6 +118,15 @@ data class NavigationBarConfig(
 
         /** 效果模式：磨砂 */
         const val EFFECT_FROSTED = "frosted"
+
+        /**
+         * 背景色来源标记：主题背景色（§163）。
+         *
+         * 不是真实 ARGB，只作标记用；渲染时现取 `ThemeStore.backgroundColor`，
+         * 这样换主题/昼夜切换都不用重新选一遍。`backgroundColor == null`
+         * 仍然表示旧的「跟随主题底栏色」。
+         */
+        const val BACKGROUND_THEME = Int.MIN_VALUE
 
         /** 图标状态：常规 */
         const val STATE_NORMAL = "normal"
@@ -406,7 +416,12 @@ data class NavigationBarConfig(
         /** 根据配置的透明度计算最终底栏背景色（内置与自定义配置统一处理） */
         fun resolveBottomColor(baseColor: Int, config: NavigationBarConfig): Int {
             val alpha = config.opacity.coerceIn(0, 100) / 100f
-            return ColorUtils.withAlpha(config.backgroundColor ?: baseColor, alpha)
+            val color = when (val bg = config.backgroundColor) {
+                null -> baseColor
+                BACKGROUND_THEME -> appCtx.backgroundColor
+                else -> bg
+            }
+            return ColorUtils.withAlpha(color, alpha)
         }
 
         /**

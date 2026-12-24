@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.BookType
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
@@ -26,6 +27,7 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.DialogBookChangeSourceBinding
 import io.legado.app.help.book.isWebFile
+import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.eInkGrayscale
@@ -44,8 +46,10 @@ import io.legado.app.utils.applyTint
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.getCompatDrawable
 import io.legado.app.utils.observeEvent
+import io.legado.app.utils.postEvent
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.startActivity
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.transaction
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
@@ -54,6 +58,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 换源界面
@@ -333,23 +338,107 @@ class ChangeBookSourceDialog() :
     }
 
     override fun changeTo(searchBook: SearchBook) {
-        val oldBookType = callBack?.oldBook?.type ?: 0
-        if (searchBook.sameBookTypeLocal(oldBookType)) {
-            changeSource(searchBook) {
-                dismissAllowingStateLoss()
-            }
+        val oldBook = callBack?.oldBook
+        val oldBookType = oldBook?.type ?: 0
+        // §166：点其它书源不再只问「是否确认换源」，一律给两个动作：
+        // 新增一本（用所选源单独建一本入书架，当前这本不动）/ 替换本书（原换源行为）。
+        // 类型或格式不一致时先给一行差异提示；不放「取消」按钮，点空白处或返回键关闭。
+        val mismatchHint = if (oldBook == null || searchBook.sameBookTypeLocal(oldBookType)) {
+            null
         } else {
-            alert(
-                titleResource = R.string.book_type_different,
-                messageResource = R.string.soure_change_source,
-            ) {
-                okButton {
-                    changeSource(searchBook) {
-                        dismissAllowingStateLoss()
-                    }
-                }
-                cancelButton()
+            getString(
+                R.string.change_source_kind_mismatch,
+                bookKindLabel(oldBookType, oldBook?.name),
+                bookKindLabel(searchBook.type, searchBook.name),
+            )
+        }
+        alert(
+            title = getString(R.string.change_source_action),
+            message = mismatchHint,
+        ) {
+            setCancelable(true)
+            negativeButton(getString(R.string.change_source_add_new)) {
+                addAsNewBook(searchBook)
             }
+            positiveButton(getString(R.string.change_source_replace)) {
+                changeSource(searchBook) {
+                    dismissAllowingStateLoss()
+                }
+            }
+        }
+    }
+
+    /** 书类型/本地格式的可读描述，仅用于换源时的差异提示 */
+    private fun bookKindLabel(type: Int, name: String?): String {
+        val kind = when {
+            type and BookType.audio != 0 -> getString(R.string.book_kind_audio)
+            type and BookType.video != 0 -> getString(R.string.book_kind_video)
+            type and BookType.image != 0 -> getString(R.string.book_kind_image)
+            type and BookType.webFile != 0 -> getString(R.string.book_kind_file)
+            else -> getString(R.string.book_kind_text)
+        }
+        if (type and BookType.local == 0) return kind
+        val ext = name?.substringAfterLast('.', "")?.uppercase().orEmpty()
+        return if (ext.length in 1..5) {
+            getString(R.string.book_kind_local, "$kind($ext)")
+        } else {
+            getString(R.string.book_kind_local, kind)
+        }
+    }
+
+    /**
+     * 用所选书源另建一本（不覆盖当前这本）。
+     *
+     * 与 [changeSource] 的区别：不调 `callBack.changeTo`（那条路会 migrate 原书、删原书），
+     * 而是把新书独立插库；同源同书已在书架时只提示、不覆盖阅读进度。
+     */
+    private fun addAsNewBook(searchBook: SearchBook) {
+        waitDialog.setText(R.string.load_toc)
+        waitDialog.show()
+        val book = viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()
+        lifecycleScope.launch {
+            val exists = withContext(IO) { appDb.bookDao.getBook(book.bookUrl) != null }
+            if (exists) {
+                waitDialog.dismiss()
+                toastOnUi(R.string.change_source_exists)
+                return@launch
+            }
+            if (book.isWebFile) {
+                waitDialog.dismiss()
+                insertAddedBook(book, emptyList())
+                return@launch
+            }
+            val coroutine = viewModel.getToc(book, { toc, _ ->
+                waitDialog.dismiss()
+                insertAddedBook(book, toc)
+            }, {
+                waitDialog.dismiss()
+                AppLog.put("换源新增一本出错\n$it", it, true)
+            })
+            waitDialog.setOnCancelListener {
+                coroutine.cancel()
+            }
+        }
+    }
+
+    private fun insertAddedBook(book: Book, toc: List<BookChapter>) {
+        lifecycleScope.launch {
+            withContext(IO) {
+                if (toc.isNotEmpty()) {
+                    book.latestChapterTitle = toc.last().title
+                    book.totalChapterNum = toc.size
+                    book.durChapterIndex = 0
+                    book.durChapterPos = 0
+                    book.durChapterTime = 0
+                    book.durChapterTitle = toc.first().title
+                    appDb.bookChapterDao.insert(*toc.toTypedArray())
+                }
+                book.removeType(BookType.updateError, BookType.notShelf)
+                appDb.bookDao.insert(book)
+            }
+            postEvent(EventBus.BOOKSHELF_REFRESH, "")
+            toastOnUi(getString(R.string.change_source_added, book.name))
+            dismissAllowingStateLoss()
         }
     }
 

@@ -5,6 +5,7 @@ import android.graphics.Color
 import androidx.annotation.Keep
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
+import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
@@ -135,9 +136,10 @@ object TopBarConfig {
     fun defaultConfig(context: Context, isNight: Boolean): Config = Config(
         name = defaultName(isNight),
         isNightMode = isNight,
-        tagBarColor = context.primaryColor,
+        // §164：默认底色与标签栏色都取「主题背景色」
+        tagBarColor = COLOR_THEME_BACKGROUND,
         tagSelectedColor = context.primaryColor,
-        backgroundColor = defaultBackgroundColor(isNight),
+        backgroundColor = COLOR_THEME_BACKGROUND,
         cornerScale = 1f,
         updatedAt = 0L,
     )
@@ -350,7 +352,26 @@ object TopBarConfig {
 
     fun defaultBackgroundColor(isNight: Boolean): Int = if (isNight) Color.BLACK else Color.WHITE
 
-    fun resolveBackgroundColor(config: Config): Int = config.backgroundColor ?: defaultBackgroundColor(config.isNightMode)
+    /**
+     * 颜色来源标记：主题背景色（§164）。
+     *
+     * 不是真实 ARGB，只作标记；渲染时现取主题背景色，换主题/昼夜切换不用重选。
+     * `null` 仍表示旧的「跟随主题」。
+     */
+    const val COLOR_THEME_BACKGROUND = Int.MIN_VALUE
+
+    fun resolveBackgroundColor(config: Config): Int = when (val bg = config.backgroundColor) {
+        null -> defaultBackgroundColor(config.isNightMode)
+        COLOR_THEME_BACKGROUND -> appCtx.backgroundColor
+        else -> bg
+    }
+
+    /** 标签栏底色解析：主题背景色标记 → 主题背景色，null → 主题主色 */
+    fun resolveTagBarColor(config: Config, primary: Int): Int = when (val c = config.tagBarColor) {
+        null -> primary
+        COLOR_THEME_BACKGROUND -> appCtx.backgroundColor
+        else -> c
+    }
 
     /**
      * 顶栏壁纸的平均色（不含 alpha），没壁纸或解不出来时返回 null。

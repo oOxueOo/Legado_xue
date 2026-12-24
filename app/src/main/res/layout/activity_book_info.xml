@@ -133,18 +133,43 @@
                             android:textStyle="bold" />
 
                         <!-- 作者 / 来源 / 字数：竖排三行，不再横挤一行 -->
-                        <TextView
-                            android:id="@+id/tv_author"
+                        <!-- 三角独立成 ImageView（§165）：点三角只展开/收起，不再和「点=搜作者、长按=复制」抢事件 -->
+                        <LinearLayout
+                            android:id="@+id/ll_author_row"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="16dp"
                             android:layout_marginTop="8dp"
                             android:layout_marginEnd="16dp"
-                            android:ellipsize="end"
-                            android:includeFontPadding="false"
-                            android:maxLines="1"
-                            android:textColor="@color/primaryText"
-                            android:textSize="14sp" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tv_author"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:textColor="@color/primaryText"
+                                android:textSize="14sp" />
+
+                            <ImageView
+                                android:id="@+id/iv_author_arrow"
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginStart="2dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/expand"
+                                android:padding="6dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_arrow_down"
+                                android:tint="@color/primaryText"
+                                android:visibility="gone"
+                                tools:visibility="visible" />
+
+                        </LinearLayout>
 
                         <TextView
                             android:id="@+id/tv_origin"

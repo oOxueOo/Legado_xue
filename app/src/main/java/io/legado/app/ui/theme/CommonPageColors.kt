@@ -62,7 +62,7 @@ fun pageTopBarColors(): PageTopBarColors {
     val backgroundColor = if (config.style == TopBarConfig.STYLE_REGULAR) {
         TopBarConfig.resolveBackgroundColor(config)
     } else {
-        config.tagBarColor ?: context.primaryColor
+        TopBarConfig.resolveTagBarColor(config, context.primaryColor)
     }
     val alphaPercent = if (transparentNavBar) {
         0

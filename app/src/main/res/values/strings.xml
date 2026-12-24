@@ -1361,6 +1361,20 @@
     <string name="change_source_batch">Batch source switching</string>
     <string name="book_type_different">Different types of books</string>
     <string name="soure_change_source">Whether to confirm the source change</string>
+    <string name="change_source_action">Change source</string>
+    <string name="change_source_add_new">Add as new book</string>
+    <string name="change_source_replace">Replace this book</string>
+    <string name="change_source_kind_mismatch">Type/format differs
+Current: %1$s
+Selected: %2$s</string>
+    <string name="change_source_added">Added “%1$s” to bookshelf</string>
+    <string name="change_source_exists">That source’s book is already on the bookshelf</string>
+    <string name="book_kind_text">Novel</string>
+    <string name="book_kind_audio">Audio</string>
+    <string name="book_kind_video">Video</string>
+    <string name="book_kind_image">Manga</string>
+    <string name="book_kind_file">File source</string>
+    <string name="book_kind_local">Local %1$s</string>
     <string name="input_verification_code">Enter the CAPTCHA</string>
     <string name="verification_code">Verification code</string>
     <string name="timeout_millisecond">Timed out milliseconds</string>
@@ -2324,6 +2338,7 @@
 
     <!-- GEd520-main: theme/nav/top/bubble manage -->
     <string name="accent_color">Accent color</string>
+    <string name="theme_background_color">Theme background color</string>
     <string name="add_nav_bar_config">Add Navigation Bar Config</string>
     <string name="add_theme">Add Theme</string>
     <string name="add_top_bar_config">Add Top Bar Config</string>

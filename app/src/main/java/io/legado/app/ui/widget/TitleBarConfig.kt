@@ -102,7 +102,7 @@ private fun TitleBar.applyTopBarConfig(config: TopBarConfig.Config) {
     val backgroundColor = if (config.style == TopBarConfig.STYLE_REGULAR) {
         TopBarConfig.resolveBackgroundColor(config)
     } else {
-        config.tagBarColor ?: context.primaryColor
+        TopBarConfig.resolveTagBarColor(config, context.primaryColor)
     }
     val radius = if (config.style == TopBarConfig.STYLE_REGULAR) {
         context.resources.getDimension(R.dimen.ui_panel_radius) *
@@ -355,8 +355,10 @@ private fun TitleBar.applyTransparentTopBarChildConfig() {
 
 private fun View.applyTopBarChildConfig(config: TopBarConfig.Config, contentColor: Int) {
     if (this !is TabLayout && id != R.id.search_view) return
-    val tagBarColor = config.tagBarColor
-        ?: ContextCompat.getColor(context, R.color.background_menu)
+    val tagBarColor = TopBarConfig.resolveTagBarColor(
+        config,
+        ContextCompat.getColor(context, R.color.background_menu),
+    )
     if (this is TabLayout && id == R.id.tab_layout) {
         val tagBarAlpha = if (context.transparentNavBar) 0 else config.tagBarAlpha
         val barColor = TopBarConfig.withOpacity(tagBarColor, tagBarAlpha)

@@ -71,6 +71,8 @@ fun NavigationBarEditDialog(
 ) {
     val context = LocalContext.current
     val accent = context.accentColor
+    // 预览/自定义取色弹窗的初值：主题背景色标记要换成真实颜色（不能在普通 lambda 里调 @Composable）
+    val previewBg = resolvePreviewColor(config.backgroundColor, defaultBottomColor)
     var picker by remember { mutableStateOf(NavigationBarPicker.None) }
 
     ConfigEditDialogFrame(
@@ -106,7 +108,7 @@ fun NavigationBarEditDialog(
         ConfigDialogRow(
             title = stringResource(R.string.bottom_background_color),
             value = backgroundColorText(config, accent),
-            colorPreview = Color(config.backgroundColor ?: defaultBottomColor),
+            colorPreview = Color(previewBg),
             onClick = { picker = NavigationBarPicker.BackgroundSource },
         )
 
@@ -205,23 +207,28 @@ fun NavigationBarEditDialog(
         NavigationBarPicker.BackgroundSource -> AppRadioChoiceDialog(
             title = stringResource(R.string.bottom_background_color),
             options = listOf(
+                stringResource(R.string.theme_background_color),
                 stringResource(R.string.bottom_bar_follow_theme),
                 stringResource(R.string.accent_color),
                 stringResource(R.string.custom),
             ),
             selectedIndex = when (config.backgroundColor) {
-                null -> 0
-                accent -> 1
-                else -> 2
+                NavigationBarConfig.BACKGROUND_THEME -> 0
+                null -> 1
+                accent -> 2
+                else -> 3
             },
             onSelect = { index ->
                 picker = NavigationBarPicker.None
                 when (index) {
-                    0 -> callbacks.onDraftChange { it.copySelf().apply { backgroundColor = null } }
-                    1 -> callbacks.onDraftChange { it.copySelf().apply { backgroundColor = accent } }
+                    0 -> callbacks.onDraftChange {
+                        it.copySelf().apply { backgroundColor = NavigationBarConfig.BACKGROUND_THEME }
+                    }
+                    1 -> callbacks.onDraftChange { it.copySelf().apply { backgroundColor = null } }
+                    2 -> callbacks.onDraftChange { it.copySelf().apply { backgroundColor = accent } }
                     else -> callbacks.onRequestColor(
                         NavigationBarColorTarget.BACKGROUND,
-                        config.backgroundColor ?: defaultBottomColor,
+                        previewBg,
                     )
                 }
             },
@@ -309,10 +316,20 @@ private fun hasAlpha(color: Int): Boolean = (color ushr 24) and 0xFF > 0
 
 @Composable
 private fun backgroundColorText(config: NavigationBarConfig, accent: Int): String = when (val color = config.backgroundColor) {
+    NavigationBarConfig.BACKGROUND_THEME -> stringResource(R.string.theme_background_color)
     null -> stringResource(R.string.bottom_bar_follow_theme)
     accent -> stringResource(R.string.accent_color)
     else -> String.format(Locale.ROOT, "#%06X", color and 0x00FFFFFF)
 }
+
+/** 预览用的实际颜色：主题背景色标记 → 现取主题背景色 */
+@Composable
+private fun resolvePreviewColor(color: Int?, fallback: Int): Int =
+    when (color) {
+        null -> fallback
+        NavigationBarConfig.BACKGROUND_THEME -> MaterialTheme.colorScheme.background.toArgb()
+        else -> color
+    }
 
 @Composable
 private fun borderColorText(config: NavigationBarConfig, accent: Int): String {

@@ -60,6 +60,8 @@ fun TopBarEditDialog(
     val accent = context.accentColor
     val primary = MaterialTheme.colorScheme.primary.toArgb()
     val defaultTagBar = MaterialTheme.colorScheme.surfaceContainerHigh.toArgb()
+    // §164：主题背景色（与 MaterialTheme.background 一致，仅用于展示/预览）
+    val themeBg = MaterialTheme.colorScheme.background.toArgb()
     var picker by remember { mutableStateOf(TopBarPicker.None) }
 
     ConfigEditDialogFrame(
@@ -100,7 +102,11 @@ fun TopBarEditDialog(
                 title = stringResource(R.string.top_bar_background_color),
                 value = colorLabel(config.backgroundColor, accent, primary),
                 colorPreview = Color(
-                    config.backgroundColor ?: TopBarConfig.defaultBackgroundColor(config.isNightMode),
+                    when (config.backgroundColor) {
+                        null -> TopBarConfig.defaultBackgroundColor(config.isNightMode)
+                        TopBarConfig.COLOR_THEME_BACKGROUND -> themeBg
+                        else -> config.backgroundColor
+                    },
                 ),
                 onClick = { picker = TopBarPicker.BackgroundSource },
             )
@@ -136,7 +142,13 @@ fun TopBarEditDialog(
         ConfigDialogRow(
             title = stringResource(R.string.top_bar_tag_bar_color),
             value = colorLabel(config.tagBarColor, accent, primary),
-            colorPreview = Color(config.tagBarColor ?: defaultTagBar),
+            colorPreview = Color(
+                when (config.tagBarColor) {
+                    null -> defaultTagBar
+                    TopBarConfig.COLOR_THEME_BACKGROUND -> themeBg
+                    else -> config.tagBarColor
+                },
+            ),
             onClick = { picker = TopBarPicker.TagBarSource },
         )
         ConfigDialogRow(
@@ -174,8 +186,8 @@ fun TopBarEditDialog(
                         style = if (regular) TopBarConfig.STYLE_REGULAR else TopBarConfig.STYLE_DEFAULT,
                         cornerScale = if (regular) (draft.cornerScale ?: 1f) else draft.cornerScale,
                         backgroundColor = if (regular) {
-                            draft.backgroundColor
-                                ?: TopBarConfig.defaultBackgroundColor(draft.isNightMode)
+                            // 切到常规顶栏时底色默认跟随「主题背景色」
+                            draft.backgroundColor ?: TopBarConfig.COLOR_THEME_BACKGROUND
                         } else {
                             draft.backgroundColor
                         },
@@ -201,6 +213,7 @@ fun TopBarEditDialog(
         TopBarPicker.BackgroundSource -> ColorSourceDialog(
             title = stringResource(R.string.top_bar_background_color),
             current = config.backgroundColor,
+            allowTheme = true,
             accent = accent,
             primary = primary,
             onSelect = { color ->
@@ -211,7 +224,11 @@ fun TopBarEditDialog(
                 picker = TopBarPicker.None
                 callbacks.onRequestColor(
                     TopBarColorTarget.BACKGROUND,
-                    config.backgroundColor ?: TopBarConfig.defaultBackgroundColor(config.isNightMode),
+                    when (config.backgroundColor) {
+                        null -> TopBarConfig.defaultBackgroundColor(config.isNightMode)
+                        TopBarConfig.COLOR_THEME_BACKGROUND -> themeBg
+                        else -> config.backgroundColor
+                    },
                 )
             },
             onDismissRequest = { picker = TopBarPicker.None },
@@ -220,6 +237,7 @@ fun TopBarEditDialog(
         TopBarPicker.TagBarSource -> ColorSourceDialog(
             title = stringResource(R.string.top_bar_tag_bar_color),
             current = config.tagBarColor,
+            allowTheme = true,
             accent = accent,
             primary = primary,
             onSelect = { color ->
@@ -228,7 +246,14 @@ fun TopBarEditDialog(
             },
             onCustom = {
                 picker = TopBarPicker.None
-                callbacks.onRequestColor(TopBarColorTarget.TAG_BAR, config.tagBarColor ?: defaultTagBar)
+                callbacks.onRequestColor(
+                    TopBarColorTarget.TAG_BAR,
+                    when (config.tagBarColor) {
+                        null -> defaultTagBar
+                        TopBarConfig.COLOR_THEME_BACKGROUND -> themeBg
+                        else -> config.tagBarColor
+                    },
+                )
             },
             onDismissRequest = { picker = TopBarPicker.None },
         )
@@ -336,23 +361,31 @@ private fun ColorSourceDialog(
     onSelect: (Int?) -> Unit,
     onCustom: () -> Unit,
     onDismissRequest: () -> Unit,
+    allowTheme: Boolean = false,
 ) {
+    // §164：顶栏背景色/标签栏颜色多一项「主题背景色」，并排在最前面当默认项
+    val options = buildList {
+        if (allowTheme) add(stringResource(R.string.theme_background_color))
+        add(stringResource(R.string.top_bar_follow_theme))
+        add(stringResource(R.string.top_bar_primary_color))
+        add(stringResource(R.string.accent_color))
+        add(stringResource(R.string.custom))
+    }
+    val themeOffset = if (allowTheme) 1 else 0
+    val selectedIndex = when {
+        allowTheme && current == TopBarConfig.COLOR_THEME_BACKGROUND -> 0
+        current == null -> themeOffset
+        current == primary -> themeOffset + 1
+        current == accent -> themeOffset + 2
+        else -> themeOffset + 3
+    }
     AppRadioChoiceDialog(
         title = title,
-        options = listOf(
-            stringResource(R.string.top_bar_follow_theme),
-            stringResource(R.string.top_bar_primary_color),
-            stringResource(R.string.accent_color),
-            stringResource(R.string.custom),
-        ),
-        selectedIndex = when (current) {
-            null -> 0
-            primary -> 1
-            accent -> 2
-            else -> 3
-        },
+        options = options,
+        selectedIndex = selectedIndex,
         onSelect = { index ->
-            when (index) {
+            when (index - themeOffset) {
+                -1 -> onSelect(TopBarConfig.COLOR_THEME_BACKGROUND)
                 0 -> onSelect(null)
                 1 -> onSelect(primary)
                 2 -> onSelect(accent)
@@ -365,6 +398,7 @@ private fun ColorSourceDialog(
 
 @Composable
 private fun colorLabel(color: Int?, accent: Int, primary: Int): String = when {
+    color == TopBarConfig.COLOR_THEME_BACKGROUND -> stringResource(R.string.theme_background_color)
     color == null -> stringResource(R.string.top_bar_follow_theme)
     color == accent -> stringResource(R.string.accent_color)
     color == primary -> stringResource(R.string.top_bar_primary_color)

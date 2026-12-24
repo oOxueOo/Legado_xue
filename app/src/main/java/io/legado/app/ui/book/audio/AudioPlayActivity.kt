@@ -127,13 +127,7 @@ class AudioPlayActivity :
     /** 压在遮罩上的前景色（书名/图标等），按遮罩明暗自动取白或深色 */
     private var playerFgColor = 0xFFFFFFFF.toInt()
     private var playerFgSecondColor = 0xB3FFFFFF.toInt()
-    /** 目录数据（左滑面板用），只有竖屏新布局才有 */
-    private var tocChapters: List<BookChapter> = emptyList()
-    private var tocLoadedBookUrl: String? = null
-    private val tocAdapter by lazy {
-        AudioTocAdapter { index -> onTocItemClick(index) }
-    }
-    /** 竖横屏共用同一个根容器；横屏没有目录页时滑动逻辑自动失效 */
+    /** 竖横屏共用同一个根容器：只用来接「右滑打开目录」这一种手势 */
     private val swipeRoot: AudioSwipeLayout?
         get() = binding.root as? AudioSwipeLayout
 
@@ -192,6 +186,7 @@ class AudioPlayActivity :
         }
         setupSwipePanel()
         initView()
+        applyFixedControls()
         applyPlayerPalette(null, animate = false)
         binding.root.post {
             if (coverRatio > 0f) applyCoverFrame(coverRatio)
@@ -526,89 +521,18 @@ class AudioPlayActivity :
     }
 
     /**
-     * 竖屏新布局：目录就在播放页左边一页，点一下滑出来；横屏旧布局仍走单独的目录页面。
+     * 打开目录：只有一份目录页（`TocActivity`），播放页不再自带面板（§153）。
+     * 右滑手势与点章节名那一行走的都是这里。
      */
     private fun openToc() {
         val book = AudioPlay.book ?: return
-        val swipe = swipeRoot
-        if (swipe != null && binding.pageToc != null) {
-            loadToc(book)
-            swipe.openPanel()
-        } else {
-            tocActivityResult.launch(book.bookUrl)
-        }
+        tocActivityResult.launch(book.bookUrl)
     }
 
-    /** 左滑面板：初始化拖拽容器、目录列表与进度条免翻页 */
+    /** 右滑手势：只当作「打开目录」的入口，不做页面位移 */
     private fun setupSwipePanel() {
-        val swipe = swipeRoot ?: return
-        swipe.onPanelStateChanged = { open ->
-            if (open) {
-                swipeRoot?.requestFocus()
-            } else {
-                dismissMoreMenu()
-            }
-        }
-        binding.rvAudioToc?.apply {
-            layoutManager = LinearLayoutManager(this@AudioPlayActivity)
-            adapter = tocAdapter
-            itemAnimator = null
-        }
-        // 拖进度条时禁止翻页（滑动条自己在拖）
-        binding.llPlayerProgress?.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
-                    view.parent?.requestDisallowInterceptTouchEvent(true)
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    view.parent?.requestDisallowInterceptTouchEvent(false)
-            }
-            false
-        }
-    }
-
-    private fun loadToc(book: Book) {
-        if (tocLoadedBookUrl == book.bookUrl && tocChapters.isNotEmpty()) {
-            tocAdapter.submit(tocChapters, AudioPlay.durChapterIndex)
-            scrollTocToCurrent()
-            return
-        }
-        lifecycleScope.launch {
-            val list = withContext(IO) {
-                runCatching { appDb.bookChapterDao.getChapterList(book.bookUrl) }.getOrDefault(emptyList())
-            }
-            tocChapters = list
-            tocLoadedBookUrl = book.bookUrl
-            tocAdapter.submit(list, AudioPlay.durChapterIndex)
-            scrollTocToCurrent()
-        }
-    }
-
-    private fun scrollTocToCurrent() {
-        val index = AudioPlay.durChapterIndex
-        if (index < 0 || index >= tocChapters.size) return
-        binding.rvAudioToc?.post {
-            (binding.rvAudioToc?.layoutManager as? LinearLayoutManager)
-                ?.scrollToPositionWithOffset(index, binding.rvAudioToc?.height?.div(3) ?: 0)
-        }
-    }
-
-    private fun onTocItemClick(index: Int) {
-        if (index != AudioPlay.durChapterIndex) {
-            AudioPlay.skipTo(index)
-        }
-        tocAdapter.updateCurrent(index)
-        swipeRoot?.closePanel()
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        val swipe = swipeRoot
-        if (swipe != null && swipe.isPanelOpen) {
-            swipe.closePanel()
-            return
-        }
-        super.onBackPressed()
+        if (!isPortrait()) return
+        swipeRoot?.onSwipeRight = { openToc() }
     }
 
 
@@ -682,22 +606,9 @@ class AudioPlayActivity :
         binding.tvSubTitle.setTextColor(fgSecond)
         binding.tvDurTime.setTextColor(fgSecond)
         binding.tvAllTime.setTextColor(fgSecond)
-        listOf<View?>(
-            binding.ivSkipPrevious,
-            binding.ivSkipBack,
-            binding.ivSkipFwd,
-            binding.ivSkipNext,
-            binding.fabPlayStop,
-        ).forEach { view -> (view as? ImageView)?.imageTintList = ColorStateList.valueOf(fg) }
         binding.titleBar.setColorFilter(fg)
         binding.titleBar.setTitleTextColor(fg)
-        binding.playerProgress.apply {
-            progressTintList = ColorStateList.valueOf(fg)
-            thumbTintList = ColorStateList.valueOf(fg)
-            progressBackgroundTintList = ColorStateList.valueOf(
-                ColorUtils.setAlphaComponent(fg, 0x3D)
-            )
-        }
+        // 控制键不跟着背景反色（§161）：固定白色半透明，见 applyFixedControls()
         optionsMenu?.let { menu ->
             listOf(
                 R.id.menu_custom_btn,
@@ -706,6 +617,34 @@ class AudioPlayActivity :
                 R.id.menu_speed,
                 R.id.menu_more
             ).forEach { id -> menu.findItem(id)?.icon?.setTintMutate(fg) }
+        }
+    }
+
+    /**
+     * 底部控制键固定配色（§161）：播放页背景永远由封面生成、不走主题，深色封面基本不会出现白底，
+     * 所以按钮不必随背景亮度反色。统一用白色半透明，图标比圆底亮一档，压花纹也不糊。
+     *
+     * 图标 白 88%、圆底 白 12%（XML 里）、进度条轨道 白 30%、已播段与滑块 白 85%、
+     * 中央播放键 白 88% 圆底 + 固定深色三角。
+     */
+    private fun applyFixedControls() {
+        if (!isPortrait()) return
+        val iconColor = 0xE0FFFFFF.toInt()
+        listOf<View?>(
+            binding.ivSkipPrevious,
+            binding.ivSkipBack,
+            binding.ivSkipFwd,
+            binding.ivSkipNext,
+        ).forEach { view -> (view as? ImageView)?.imageTintList = ColorStateList.valueOf(iconColor) }
+        binding.fabPlayStop.apply {
+            backgroundTintList = ColorStateList.valueOf(0xE0FFFFFF.toInt())
+            imageTintList = ColorStateList.valueOf(0xFF141414.toInt())
+        }
+        binding.playerProgress.apply {
+            progressTintList = ColorStateList.valueOf(0xD9FFFFFF.toInt())
+            thumbTintList = ColorStateList.valueOf(0xD9FFFFFF.toInt())
+            progressBackgroundTintList = ColorStateList.valueOf(0x4DFFFFFF)
+            secondaryProgressTintList = ColorStateList.valueOf(0x33FFFFFF)
         }
     }
 

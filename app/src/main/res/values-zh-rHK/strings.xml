@@ -1144,6 +1144,20 @@
     <string name="change_source_batch">批量换源</string>
     <string name="book_type_different">书籍类型不一样</string>
     <string name="soure_change_source">是否确认换源</string>
+    <string name="change_source_action">換源</string>
+    <string name="change_source_add_new">新增一本</string>
+    <string name="change_source_replace">替換本書</string>
+    <string name="change_source_kind_mismatch">類型/格式不一致
+當前：%1$s
+所選：%2$s</string>
+    <string name="change_source_added">已新增《%1$s》到書架</string>
+    <string name="change_source_exists">该源的书已經在書架裡了</string>
+    <string name="book_kind_text">小說</string>
+    <string name="book_kind_audio">音頻</string>
+    <string name="book_kind_video">視頻</string>
+    <string name="book_kind_image">漫畫</string>
+    <string name="book_kind_file">文件源</string>
+    <string name="book_kind_local">本地 %1$s</string>
     <string name="input_verification_code">输入验证码</string>
     <string name="verification_code">验证码</string>
     <string name="timeout_millisecond">超时毫秒数</string>
@@ -1768,6 +1782,7 @@
 
     <!-- GEd520-main -->
 ﻿<string name="accent_color">强调色</string>
+    <string name="theme_background_color">主題背景色</string>
     <string name="add_nav_bar_config">添加底栏包</string>
     <string name="add_theme">添加主题</string>
     <string name="add_top_bar_config">添加顶栏包</string>

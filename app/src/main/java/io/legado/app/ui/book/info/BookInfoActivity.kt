@@ -7,8 +7,11 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.Spannable
+import android.text.style.ForegroundColorSpan
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -363,6 +366,8 @@ class BookInfoActivity :
             .getColor(this@BookInfoActivity, R.color.tv_text_summary)
         titleBar.setBackgroundResource(R.color.transparent)
         titleBar.refreshTopBarContentColor()
+        // §155：顶栏不要标题（删掉 app:title 后会回落成 Activity label，这里显式清空）
+        titleBar.title = ""
         refreshLayout?.setColorSchemeColors(accentColor)
         arcView?.setBgColor(android.graphics.Color.TRANSPARENT)
         applyBackdropTint(backdropSeedColor.takeIf { it != 0 } ?: accentColor)
@@ -395,6 +400,7 @@ class BookInfoActivity :
         tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
         llAuthorOtherWorks?.setBackgroundColor(contentBackground())
         vSpacerBottom?.setBackgroundColor(contentBackground())
+        normalizeIntroForegroundSpans(introTextView)
         applyTopBarContrast()
     }
 
@@ -402,6 +408,7 @@ class BookInfoActivity :
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         register(this)
         binding.titleBar.setBackgroundResource(R.color.transparent)
+        binding.titleBar.title = ""
         // 顶栏被改成透明（露出封面底图）后必须重算前景色：applyTopBarConfig 是按"不透明底"
         // 算的内容色，不重算会让标题停在旧配色上，与随后重算的图标不同色、也可能与底图撞色
         binding.titleBar.refreshTopBarContentColor()
@@ -747,9 +754,6 @@ class BookInfoActivity :
     /** 三角是否正在显示：只有文字真被截断时才显示，避免「能点却没东西可展开」的假提示 */
     private var authorArrowShown = false
 
-    /** 按下点，用来区分「点三角」与「点整行」 */
-    private var authorDownX = 0f
-
     private fun applyAuthorExpandState(book: Book) {
         val tv = binding.tvAuthor
         val expandable = book.isVideo || book.isAudio
@@ -766,30 +770,34 @@ class BookInfoActivity :
      */
     private fun updateAuthorArrow(expandable: Boolean, expanded: Boolean) {
         val tv = binding.tvAuthor
+        val arrow = binding.ivAuthorArrow
         val text = tv.text?.toString().orEmpty()
-        if (!expandable || text.isEmpty()) {
+        if (arrow == null || !expandable || text.isEmpty()) {
             clearAuthorArrow()
             return
         }
-        val arrowSize = 12.dpToPx()
         if (!expanded) {
-            val avail = tv.width - tv.paddingStart - tv.paddingEnd - arrowSize - 6.dpToPx()
+            // 折叠态只有「单行放不下」才画三角。
+            // 三角显示时文字列已被挤窄，量宽度要把三角宽度补回来；判定口径统一按「有三角时的可用宽度」。
+            val arrowWidth = 26f.dpToPx().toInt()
+            val extra = if (arrow.visibility == View.VISIBLE) arrowWidth else 0
+            val avail = tv.width + extra - arrowWidth - tv.paddingStart - tv.paddingEnd
             if (avail > 0 && tv.paint.measureText(text) <= avail) {
                 clearAuthorArrow()
                 return
             }
         }
-        val res = if (expanded) R.drawable.ic_arrow_drop_up else R.drawable.ic_arrow_down
-        val drawable = AppCompatResources.getDrawable(this, res) ?: return
-        val tinted = DrawableCompat.wrap(drawable.mutate())
-        DrawableCompat.setTint(tinted, tv.currentTextColor)
-        tv.setCompoundDrawablesWithIntrinsicBounds(null, null, SizedDrawable(tinted, arrowSize), null)
-        tv.compoundDrawablePadding = 6.dpToPx()
+        arrow.visibility = View.VISIBLE
+        arrow.setImageResource(
+            if (expanded) R.drawable.ic_arrow_drop_up else R.drawable.ic_arrow_down
+        )
+        arrow.imageTintList = ColorStateList.valueOf(tv.currentTextColor)
+        arrow.contentDescription = getString(if (expanded) R.string.homepage_collapse else R.string.expand)
         authorArrowShown = true
     }
 
     private fun clearAuthorArrow() {
-        binding.tvAuthor.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
+        binding.ivAuthorArrow?.visibility = View.GONE
         authorArrowShown = false
     }
 
@@ -923,6 +931,41 @@ class BookInfoActivity :
         }
     }
 
+    /**
+     * 简介富文本里的固定字色（源里的 `<font color>`）会被 setHtml/setMarkdown 解析成
+     * `ForegroundColorSpan`，直接盖掉主题的次要文字色 —— 夜间深底上就成了深灰字，几乎看不清（§156）。
+     *
+     * 这里只处理详情页简介：与当前底色亮度差不足 0.35 的前景色 span 换成主题次要文字色，
+     * 链接色和其它明显有对比的强调色保持原样。
+     */
+    private fun normalizeIntroForegroundSpans(tv: TextView) {
+        val text = tv.text as? Spannable ?: return
+        if (text.isEmpty) return
+        val spans = text.getSpans(0, text.length, ForegroundColorSpan::class.java)
+        if (spans.isEmpty()) return
+        val bgLum = androidx.core.graphics.ColorUtils.calculateLuminance(contentBackground())
+        val secondary = androidx.core.content.ContextCompat
+            .getColor(this, R.color.secondaryText)
+        var changed = false
+        spans.forEach { span ->
+            val lum = androidx.core.graphics.ColorUtils.calculateLuminance(span.foregroundColor)
+            if (Math.abs(lum - bgLum) < 0.35) {
+                val start = text.getSpanStart(span)
+                val end = text.getSpanEnd(span)
+                val flags = text.getSpanFlags(span)
+                text.removeSpan(span)
+                if (start >= 0 && end > start) {
+                    text.setSpan(ForegroundColorSpan(secondary), start, end, flags)
+                }
+                changed = true
+            }
+        }
+        if (changed) {
+            tv.requestLayout()
+            tv.invalidate()
+        }
+    }
+
     private fun showBookIntro(book: Book) {
         val intro = book.getDisplayIntro()
         if (intro?.startsWith("<useweb>") == true) {
@@ -968,6 +1011,7 @@ class BookInfoActivity :
                     viewModel.onButtonClick(this@BookInfoActivity, "info image", it)
                 },
             )
+            normalizeIntroForegroundSpans(tvIntro)
         } else if (intro.startsWith("<md>")) {
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 4) {
@@ -1010,6 +1054,7 @@ class BookInfoActivity :
                         showDialogFragment(PhotoDialog(source, viewModel.bookSource?.bookSourceUrl))
                     },
                 )
+                normalizeIntroForegroundSpans(tvIntro)
             }
         } else {
             tvIntro.text = intro
@@ -1069,8 +1114,8 @@ class BookInfoActivity :
             // 详情页此前直接拿 book.coverUrl 原始 URL，所以背景与取色都得走网络
             val display = BookCover.getDisplayCover(book)
             val coverPath = ShelfCoverStore.displayCover(book.bookUrl, display) ?: display
-            // 清晰不模糊的封面背景（抄阅己「清晰档」）
-            BookCover.loadBackdrop(this, coverPath, false, book.origin)
+            // 真高斯模糊的封面背景（§154：对齐阅己 BookInfoBackdrop 的 blur(24dp)）
+            BookCover.loadBlur(this, coverPath, false, book.origin)
                 .into(binding.bgBook)
         }
         loadBackdropSeed(book)
@@ -1151,29 +1196,32 @@ class BookInfoActivity :
         val bg = backgroundColor
         val clampedSeed = clampSeedForBackdrop(seed)
         backdropSeedColor = clampedSeed
-        // 色膜 = lerp(mix(seed, 主题背景, 0.72), seed, 0.42)，整层 alpha 0.34
-        val base = ColorUtils.blendColors(clampedSeed, bg, 0.72f)
-        val film = ColorUtils.blendColors(base, clampedSeed, 0.42f)
-        val filmColor = ColorUtils.withAlpha(film, 0.34f)
+        // 色膜 = lerp(主题背景, seed, 0.42)，整层 alpha 0.30（§154：不用中性灰膜，色膜本身要带封面色）
+        val film = ColorUtils.blendColors(bg, clampedSeed, 0.42f)
+        val filmColor = ColorUtils.withAlpha(film, 0.30f)
         // 正文底色：主题背景混入色膜色（轻量版）。阅己整页底色由封面 seed 派生，
         // 阅读X 原来正文纯主题背景、只有顶部带色膜，上下半段会断成两截；混一点封面色即可接上。
         // 取色「中档」：整页底色 = lerp(主题背景, 封面主色, 0.14)，比原来的 0.08 明显一档，
         // 目的是让下半页也带封面同色系（原来只有顶部色膜带色，上下会断成两截）
-        val contentBg = ColorUtils.blendColors(bg, clampedSeed, 0.14f)
+        // §154：取色比例从 0.14 提到 0.38，模糊之后整页仍能明显看出是封面同色系
+        val contentBg = ColorUtils.blendColors(bg, clampedSeed, 0.38f)
         contentBgColor = contentBg
+        // 渐隐节点对齐阅己：0 → 30% 处 25% → 48% 处 85% → 58% 全实底，终点用掺过封面色后的底色
         val fade = VerticalFadeDrawable(
             intArrayOf(
                 ColorUtils.withAlpha(contentBg, 0f),
-                ColorUtils.withAlpha(contentBg, 0.10f),
-                ColorUtils.withAlpha(contentBg, 0.35f),
-                ColorUtils.withAlpha(contentBg, 0.72f),
+                ColorUtils.withAlpha(contentBg, 0.25f),
+                ColorUtils.withAlpha(contentBg, 0.85f),
+                contentBg,
                 contentBg,
             ),
-            floatArrayOf(0f, 0.20f, 0.40f, 0.50f, 0.56f),
+            floatArrayOf(0f, 0.30f, 0.48f, 0.58f, 1f),
         )
         binding.vwBg.background = android.graphics.drawable.LayerDrawable(
             arrayOf(android.graphics.drawable.ColorDrawable(filmColor), fade)
         )
+        // 底图/亮度一变，顶栏前景与按钮圆底要立刻跟上（loadBackdropSeed 比 onCreate 晚回来）
+        applyTopBarContrast()
         // 内容块：顶部透明 → 往下 32% 屏高处转为实底。
         // 用固定像素而不是容器百分比：简介很长时容器会很高，按百分比算会让整屏文字都压在图上
         // 实底距离按阅己 header 的口径：透明段只盖书名+字数行，卡片以下全实底，
@@ -1248,6 +1296,49 @@ class BookInfoActivity :
             WindowInsetsControllerCompat(window, binding.root)
                 .isAppearanceLightStatusBars = lightBackdrop
         }
+        applyTopBarButtonBubbles(lightBackdrop)
+    }
+
+    /**
+     * 顶栏按钮底（§159）：顶栏整体仍然透明，只给返回箭头和右侧动作按钮各加一个圆形半透明底，
+     * 免得图标直接压在封面花纹上看不清。底色按封面明暗取反：深底用白 14%，浅底用黑 10%；
+     * 图标本身的颜色由 [applyTopBarContrast] 统一刷成与底色相反的方向，两者不会撞成同一色。
+     */
+    private fun applyTopBarButtonBubbles(lightBackdrop: Boolean) {
+        val fill = if (lightBackdrop) 0x1A000000 else 0x24FFFFFF
+        val rippleColor = if (lightBackdrop) 0x1F000000 else 0x1FFFFFFF
+        val inset = 5f.dpToPx().toInt()
+        applyTopBarButtonBubblesTo(binding.titleBar.toolbar, fill, rippleColor, inset)
+    }
+
+    private fun applyTopBarButtonBubblesTo(
+        parent: android.view.ViewGroup,
+        fill: Int,
+        rippleColor: Int,
+        inset: Int,
+    ) {
+        for (i in 0 until parent.childCount) {
+            val child = parent.getChildAt(i)
+            when {
+                child is androidx.appcompat.widget.ActionMenuItemView ->
+                    child.background = bubbleBackground(fill, rippleColor, inset)
+
+                child is android.widget.ImageButton ->
+                    child.background = bubbleBackground(fill, rippleColor, inset)
+
+                child is android.view.ViewGroup ->
+                    applyTopBarButtonBubblesTo(child, fill, rippleColor, inset)
+            }
+        }
+    }
+
+    private fun bubbleBackground(fill: Int, rippleColor: Int, inset: Int): Drawable {
+        val oval = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fill)
+        }
+        val insetShape = android.graphics.drawable.InsetDrawable(oval, inset, inset, inset, inset)
+        return RippleDrawable(ColorStateList.valueOf(rippleColor), insetShape, null)
     }
 
     /**
@@ -1263,11 +1354,13 @@ class BookInfoActivity :
         ) {
             return
         }
-        val strokeColor = if (ColorUtils.isColorLight(contentBackground())) {
-            0x33000000
-        } else {
-            0x33FFFFFF
-        }
+        // §157：描边跟按钮文字同一色系（不再固定黑/白 20%），只把 alpha 压低一档；
+        // 文字色本身随昼夜主题变，描边跟着一起变
+        val textColor = androidx.core.content.ContextCompat
+            .getColor(this, R.color.primaryText)
+        val strokeColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+            textColor, (0.30f * 255).toInt()
+        )
         val strokeWidth = maxOf(1, 1.5f.dpToPx().toInt())
         val corner = 12f.dpToPx()
         val ripple = ColorStateList.valueOf(ColorUtils.withAlpha(accentColor, 0.08f))
@@ -1592,24 +1685,14 @@ class BookInfoActivity :
                 )
             }
         }
-        // 三角 = 展开/收起（热区在行尾），行内其余位置点击 = 搜作者
-        tvAuthor.setOnTouchListener { v, event ->
-            if (!authorArrowShown) return@setOnTouchListener false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> authorDownX = event.x
-                MotionEvent.ACTION_UP -> {
-                    val arrowHit = v.width - 20.dpToPx()
-                    if (authorDownX >= arrowHit && event.x >= arrowHit) {
-                        viewModel.getBook(false)?.let { book ->
-                            authorExpanded = !authorExpanded
-                            applyAuthorExpandState(book)
-                        }
-                        return@setOnTouchListener true
-                    }
-                }
+        // 三角是独立控件：点它只展开/收起，不再和整行的点击/长按抢事件（§165）
+        binding.ivAuthorArrow?.setOnClickListener {
+            viewModel.getBook(false)?.let { book ->
+                authorExpanded = !authorExpanded
+                applyAuthorExpandState(book)
             }
-            false
         }
+        // 行内其余位置点击 = 搜作者
         tvAuthor.setOnClickListener {
             viewModel.getBook(false)?.let { book ->
                 SourceCallBack.callBackBtn(

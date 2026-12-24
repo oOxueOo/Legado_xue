@@ -82,6 +82,8 @@ class NavigationBarManageViewModel(application: Application) : BaseViewModel(app
             layoutMode = NavigationBarConfig.LAYOUT_FLOATING,
             effectMode = NavigationBarConfig.EFFECT_GLASS,
             opacity = 100,
+            // §163：新建底栏默认背景色 =「主题背景色」
+            backgroundColor = NavigationBarConfig.BACKGROUND_THEME,
             borderColor = Color.TRANSPARENT,
         )
     }

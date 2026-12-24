@@ -203,22 +203,19 @@ class SearchActivity :
                             hasChecked = true
                         }
                     }
-            // 菜单只显示已启用分组
+            // 菜单只显示已启用分组；分组一律可多选（§162）——勾上就加入搜索范围，再点取消勾选。
+            // 分组列表按 bookSourceGroupDao 实时读取，用户新建的分组下次打开菜单自动出现。
             groups?.forEach {
-                if (searchScopeNames.contains(it)) {
-                    menu.add(R.id.menu_group_1, Menu.NONE, Menu.NONE, it.eInkGrayscale()).apply {
-                        isChecked = true
-                    }
-                } else {
-                    menu.add(R.id.menu_group_2, Menu.NONE, Menu.NONE, it.eInkGrayscale())
+                menu.add(R.id.menu_group_2, Menu.NONE, Menu.NONE, it.eInkGrayscale()).apply {
+                    isChecked = searchScopeNames.contains(it)
                 }
             }
             if (!hasChecked) {
                 viewModel.searchScope.update("")
                 allSourceMenu.isChecked = true
             }
-            menu.setGroupCheckable(R.id.menu_group_1, true, false)
-            menu.setGroupCheckable(R.id.menu_group_2, true, true)
+            menu.setGroupCheckable(R.id.menu_group_1, true, true)
+            menu.setGroupCheckable(R.id.menu_group_2, true, false)
         }
         // 动态联动：字号调节选项仅在搜索进度开关开启时可见
         searchProgressFontSizeMenuItem?.isVisible =
@@ -265,11 +262,29 @@ class SearchActivity :
                         viewModel.searchScope.remove(title)
                     }
                 } else if (item.groupId == R.id.menu_group_2) {
-                    viewModel.searchScope.update(item.title.toString())
+                    // §162：分组多选切换，可同时勾选多个分组一起搜
+                    toggleSearchGroup(item.title.toString(), item)
                 }
             }
         }
         return super.onCompatOptionsItemSelected(item)
+    }
+
+    /**
+     * 分组多选（§162）：点已选分组 = 从搜索范围里去掉，点未选分组 = 加进范围。
+     * 范围为空即「全部书源」，与菜单里那一项的语义保持一致。
+     */
+    private fun toggleSearchGroup(group: String, item: MenuItem) {
+        if (viewModel.searchScope.isSource()) {
+            // 多书源模式下切分组：先退回分组模式，再按点选重新累积
+            viewModel.searchScope.update(group)
+            item.isChecked = true
+            return
+        }
+        val current = viewModel.searchScope.displayNames
+        val next = if (current.contains(group)) current - group else current + group
+        viewModel.searchScope.update(next)
+        item.isChecked = next.contains(group)
     }
 
     private fun initSearchView() {
