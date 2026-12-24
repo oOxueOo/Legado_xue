@@ -660,6 +660,15 @@ class BookInfoActivity :
         upAuthorOtherWorksVisibility(book)
     }
 
+    /** 滚动联动：背景整体上移 + 淡出，滚到底时上方只剩主题底色 */
+    private fun updateBackdropScroll(scrollY: Int) {
+        val distance = resources.displayMetrics.heightPixels * 0.50f
+        val t = if (distance <= 0f) 1f else (scrollY / distance).coerceIn(0f, 1f)
+        binding.bgBook.translationY = -scrollY * 0.45f
+        binding.bgBook.alpha = 1f - t
+        binding.vwBg.background?.alpha = ((1f - t) * 255).toInt()
+    }
+
     /** 字数：为空时连同前面的分隔点一起隐藏 */
     private fun upWordCount(wordCount: String?) {
         val count = wordCount?.trim().orEmpty()
@@ -973,6 +982,8 @@ class BookInfoActivity :
             resources.displayMetrics.heightPixels * 0.32f,
         )
         binding.llContentBg?.background = contentFade
+        // 背景重建后按当前滚动位置重新套一次透明度，避免切主题后顶部又冒出一片背景
+        updateBackdropScroll(binding.scrollView.scrollY)
     }
 
     /** 内容块顶部渐隐：从顶到底按固定高度完成「透明 → 实底」，再往下恒定实底 */
@@ -1113,6 +1124,10 @@ class BookInfoActivity :
     }
 
     private fun initViewEvent() = binding.run {
+        // 往下滚时背景图与色膜一起上移淡出，别在顶栏下面留一大片空背景
+        scrollView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            updateBackdropScroll(scrollY)
+        }
         ivCover.setOnClickListener {
             viewModel.getBook()?.let {
                 showDialogFragment(
