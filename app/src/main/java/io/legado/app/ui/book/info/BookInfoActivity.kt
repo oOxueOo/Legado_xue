@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import io.legado.app.ui.widget.text.ScrollTextView
 import android.view.textclassifier.TextClassifier
@@ -659,13 +660,16 @@ class BookInfoActivity :
         upAuthorOtherWorksVisibility(book)
     }
 
-    /** 字数额度：为空时连同前面的分隔点一起隐藏 */
+    /** 字数：为空时连同前面的分隔点一起隐藏 */
     private fun upWordCount(wordCount: String?) {
         val count = wordCount?.trim().orEmpty()
-        binding.tvWordCount.text = count
-        val hasCount = count.isNotEmpty()
-        binding.tvWordCount.isVisible = hasCount
-        binding.tvDot1.isVisible = hasCount
+        val visible = if (count.isNotEmpty()) View.VISIBLE else View.GONE
+        // 横屏（layout-land）仍用旧版式，这些 id 在那里不存在，取到的是可空引用
+        binding.tvWordCount?.apply {
+            text = count
+            visibility = visible
+        }
+        binding.tvDot1?.visibility = visible
     }
 
     private fun upAuthorOtherWorksVisibility(book: Book) {
@@ -1085,9 +1089,9 @@ class BookInfoActivity :
     private fun upGroup(groupId: Long) {
         viewModel.loadGroup(groupId) {
             if (it.isNullOrEmpty()) {
-                binding.tvGroup.text = getString(R.string.group_s, getString(R.string.no_group))
+                binding.tvGroup?.text = getString(R.string.group_s, getString(R.string.no_group))
             } else {
-                binding.tvGroup.text = getString(R.string.group_s, it)
+                binding.tvGroup?.text = getString(R.string.group_s, it)
             }
         }
     }
