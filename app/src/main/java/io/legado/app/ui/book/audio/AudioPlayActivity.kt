@@ -48,6 +48,7 @@ import io.legado.app.databinding.ActivityAudioPlayBinding
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.cover.CoverSeedExtractor
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.ThemeStore.Companion.accentColor
 import io.legado.app.model.AudioPlay
@@ -127,10 +128,6 @@ class AudioPlayActivity :
     /** 压在遮罩上的前景色（书名/图标等），按遮罩明暗自动取白或深色 */
     private var playerFgColor = 0xFFFFFFFF.toInt()
     private var playerFgSecondColor = 0xB3FFFFFF.toInt()
-    /** 竖横屏共用同一个根容器：只用来接「右滑打开目录」这一种手势 */
-    private val swipeRoot: AudioSwipeLayout?
-        get() = binding.root as? AudioSwipeLayout
-
     private val tocActivityResult = registerForActivityResult(TocActivityResult()) {
         it?.let {
             if (it[0] != AudioPlay.book?.durChapterIndex
@@ -184,7 +181,6 @@ class AudioPlayActivity :
         viewModel.initData(intent) {
             initListener()
         }
-        setupSwipePanel()
         initView()
         applyFixedControls()
         applyPlayerPalette(null, animate = false)
@@ -514,25 +510,16 @@ class AudioPlayActivity :
         // 横屏旧布局的文字快退快进
         binding.tvSkipBack?.setOnClickListener { seekBy(-15_000) }
         binding.tvSkipFwd?.setOnClickListener { seekBy(15_000) }
-        // 竖屏：章节名 + 下拉箭头在同一居中组里，整组可点；横屏旧布局仍点文本
+        // 竖屏：书名下那一行章节名整组可点；横屏旧布局仍点文本与章节按钮
         binding.llChapterTitle?.setOnClickListener { openToc() }
         binding.tvSubTitle.setOnClickListener { openToc() }
         binding.ivChapter?.setOnClickListener { openToc() }
     }
 
-    /**
-     * 打开目录：只有一份目录页（`TocActivity`），播放页不再自带面板（§153）。
-     * 右滑手势与点章节名那一行走的都是这里。
-     */
+    /** 打开目录：只有一份目录页（`TocActivity`），样式保持原始，不做自定义转场 */
     private fun openToc() {
         val book = AudioPlay.book ?: return
         tocActivityResult.launch(book.bookUrl)
-    }
-
-    /** 右滑手势：只当作「打开目录」的入口，不做页面位移 */
-    private fun setupSwipePanel() {
-        if (!isPortrait()) return
-        swipeRoot?.onSwipeRight = { openToc() }
     }
 
 
@@ -547,32 +534,23 @@ class AudioPlayActivity :
         return Color.HSVToColor(hsv)
     }
 
-    /** 取图片主色：缩小到 24x24 逐像素平均，透明像素跳过；不改原图的 bounds */
+    /**
+     * 取封面主色：与详情页共用 [CoverSeedExtractor]（§178）。
+     * 以前这里是「全图平均色」，会把互补色互相抵消（蓝封面取成灰），同一本书在两页色系也对不上。
+     * 只负责取色，压暗成遮罩仍由 [clampSeedForPlayer] 决定。
+     */
     private fun seedColorOf(drawable: Drawable?): Int? {
         if (drawable == null) return null
         return runCatching {
-            val size = 24
+            val size = 48
             val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val oldBounds = drawable.copyBounds()
             drawable.setBounds(0, 0, size, size)
             drawable.draw(Canvas(bmp))
             drawable.bounds = oldBounds
-            var r = 0
-            var g = 0
-            var b = 0
-            var count = 0
-            for (x in 0 until size) {
-                for (y in 0 until size) {
-                    val c = bmp.getPixel(x, y)
-                    if (Color.alpha(c) < 16) continue
-                    r += Color.red(c)
-                    g += Color.green(c)
-                    b += Color.blue(c)
-                    count++
-                }
-            }
+            val seed = CoverSeedExtractor.seedOf(bmp)
             bmp.recycle()
-            if (count == 0) null else Color.rgb(r / count, g / count, b / count)
+            seed
         }.getOrNull()
     }
 
@@ -621,11 +599,11 @@ class AudioPlayActivity :
     }
 
     /**
-     * 底部控制键固定配色（§161）：播放页背景永远由封面生成、不走主题，深色封面基本不会出现白底，
-     * 所以按钮不必随背景亮度反色。统一用白色半透明，图标比圆底亮一档，压花纹也不糊。
+     * 底部控制键固定配色（§161 / §174）：播放页背景永远由封面生成、不走主题，深色封面基本不会出现
+     * 白底，所以按钮不必随背景亮度反色，统一用白色半透明压花纹。
      *
-     * 图标 白 88%、圆底 白 12%（XML 里）、进度条轨道 白 30%、已播段与滑块 白 85%、
-     * 中央播放键 白 88% 圆底 + 固定深色三角。
+     * 四个功能键**只留图标、不加圆底**（白 88%）；进度条轨道白 30%、已播段与滑块白 85%；
+     * 中央播放键保留圆底但白度只到 60%（不是纯白，能透出封面色）+ 固定深色三角。
      */
     private fun applyFixedControls() {
         if (!isPortrait()) return
@@ -636,8 +614,9 @@ class AudioPlayActivity :
             binding.ivSkipFwd,
             binding.ivSkipNext,
         ).forEach { view -> (view as? ImageView)?.imageTintList = ColorStateList.valueOf(iconColor) }
+        // 中央播放键保留圆底，但白度降到 60%（透出封面），与 XML 里的 backgroundTint 保持一致
         binding.fabPlayStop.apply {
-            backgroundTintList = ColorStateList.valueOf(0xE0FFFFFF.toInt())
+            backgroundTintList = ColorStateList.valueOf(0x99FFFFFF.toInt())
             imageTintList = ColorStateList.valueOf(0xFF141414.toInt())
         }
         binding.playerProgress.apply {

@@ -47,10 +47,11 @@ import io.legado.app.utils.isJsonArray
 import okhttp3.CacheControl
 import splitties.init.appCtx
 import java.io.File
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
-import java.util.concurrent.TimeUnit
 
 /**
  * 地址里是否出现该流类型标记：`.m3u8` 这类扩展名写法一律算命中（保持原有行为），
@@ -233,15 +234,38 @@ object ExoPlayerHelper {
     private val cacheMap = ConcurrentHashMap<String, Cache>()
     private val cacheLock = Any()
 
+    /**
+     * 已发起、尚未真正完成的释放。
+     *
+     * `Cache.release()` 是异步的（返回 future），实例已经从 [cacheMap] 摘掉不代表它放开了目录。
+     * 此时再对同一目录 new 一个 SimpleCache，media3 会直接抛 IllegalStateException
+     * （同一目录已有实例）——「缓存管理」页崩溃就是这条路径。所以重建前先等上一次释放落地。
+     */
+    private val pendingReleases = ConcurrentHashMap<String, Future<*>>()
+
     private fun simpleCache(dir: File, maxBytes: Long): Cache {
         val path = dir.absolutePath
-        cacheMap[path]?.let { return it }
-        return synchronized(cacheLock) {
-            cacheMap[path] ?: SimpleCache(
-                dir.apply { mkdirs() },
-                LeastRecentlyUsedCacheEvictor(maxBytes),
-                databaseProvider,
-            ).also { cacheMap[path] = it }
+        var waited = 0
+        while (true) {
+            cacheMap[path]?.let { return it }
+            val pending = synchronized(cacheLock) { pendingReleases[path] }
+            if (pending != null && !pending.isDone && waited < 3) {
+                // 最多等 3 轮 × 5 秒，超时就继续建（宁可再撞一次，也不要把界面卡死）
+                runCatching { pending.get(5, TimeUnit.SECONDS) }
+                waited++
+                continue
+            }
+            synchronized(cacheLock) {
+                cacheMap[path]?.let { return it }
+                pendingReleases.remove(path)
+                val cache = SimpleCache(
+                    dir.apply { mkdirs() },
+                    LeastRecentlyUsedCacheEvictor(maxBytes),
+                    databaseProvider,
+                )
+                cacheMap[path] = cache
+                return cache
+            }
         }
     }
 
@@ -268,9 +292,10 @@ object ExoPlayerHelper {
      * 释放指定缓存目录的实例，删除缓存目录前必须调用，否则 media3 会持有目录锁
      */
     private fun releaseCache(cacheDir: File) {
-        synchronized(cacheLock) {
-            cacheMap.remove(cacheDir.absolutePath)?.release()
-        }
+        val path = cacheDir.absolutePath
+        val cache = synchronized(cacheLock) { cacheMap.remove(path) } ?: return
+        val future = runCatching { cache.release() }.getOrNull() ?: return
+        synchronized(cacheLock) { pendingReleases[path] = future }
     }
 
     fun releaseBookCaches(book: Book) {
@@ -288,15 +313,19 @@ object ExoPlayerHelper {
     }
 
     fun releaseAllBookCaches() {
+        val released = mutableListOf<Pair<String, Future<*>>>()
         synchronized(cacheLock) {
             val iterator = cacheMap.entries.iterator()
             while (iterator.hasNext()) {
                 val entry = iterator.next()
                 if (!entry.key.startsWith(legacyCacheDir.absolutePath)) {
-                    entry.value.release()
+                    runCatching { entry.value.release() }.getOrNull()?.let { future ->
+                        released.add(entry.key to future)
+                    }
                     iterator.remove()
                 }
             }
+            released.forEach { (key, future) -> pendingReleases[key] = future }
         }
     }
 

@@ -26,6 +26,8 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.DialogBookChangeSourceBinding
+import io.legado.app.help.book.isAudio
+import io.legado.app.help.book.isVideo
 import io.legado.app.help.book.isWebFile
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
@@ -59,6 +61,12 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** 判定「实际类型」用的音频后缀（只在这些后缀出现、且没有视频后缀时才认成音频书） */
+private val AUDIO_SUFFIXES = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg")
+
+/** 判定「实际类型」用的视频后缀 */
+private val VIDEO_SUFFIXES = setOf("mp4", "m3u8", "mkv", "flv", "avi", "ts")
 
 /**
  * 换源界面
@@ -431,15 +439,51 @@ class ChangeBookSourceDialog() :
                     book.durChapterPos = 0
                     book.durChapterTime = 0
                     book.durChapterTitle = toc.first().title
-                    appDb.bookChapterDao.insert(*toc.toTypedArray())
                 }
+                book.type = resolveAddedBookType(book, toc)
                 book.removeType(BookType.updateError, BookType.notShelf)
-                appDb.bookDao.insert(book)
+                // BookChapter 对 Book 有外键（bookUrl），必须先把书写进库、再写章节，
+                // 两步放在同一事务里，任一步失败整体回滚，避免留下半本书或半套章节
+                appDb.runInTransaction {
+                    appDb.bookDao.insert(book)
+                    if (toc.isNotEmpty()) {
+                        appDb.bookChapterDao.insert(*toc.toTypedArray())
+                    }
+                }
             }
             postEvent(EventBus.BOOKSHELF_REFRESH, "")
             toastOnUi(getString(R.string.change_source_added, book.name))
             dismissAllowingStateLoss()
         }
+    }
+
+    /**
+     * 新增一本时按**实际内容**判定书类型，不跟书源声明的类型走。
+     *
+     * 目录地址后缀 mp3/m4a/aac/flac/wav/ogg → 音频书；mp4/m3u8/mkv/flv/avi/ts → 视频书；
+     * 其余 → 小说书；一个后缀都认不出（地址没有扩展名）时退回书源声明的类型兜底。
+     * 只换「内容类型位」，本地/网页文件/压缩包等标记位原样保留；分组是内置类型分组按 type 自动筛，
+     * 不需要写 book.group。
+     */
+    private fun resolveAddedBookType(book: Book, toc: List<BookChapter>): Int {
+        val kindMask = BookType.text or BookType.audio or BookType.video or BookType.image
+        if (book.isWebFile || book.type and BookType.local != 0) return book.type
+        val otherBits = book.type and kindMask.inv()
+        val suffixes = toc.asSequence()
+            .map { it.url.substringBefore('#').substringBefore('?').substringAfterLast('.', "") }
+            .map { it.lowercase() }
+            .filter { it.length in 1..5 }
+            .toSet()
+        val isAudioUrl = suffixes.any { it in AUDIO_SUFFIXES }
+        val isVideoUrl = suffixes.any { it in VIDEO_SUFFIXES }
+        val kind = when {
+            isVideoUrl -> BookType.video
+            isAudioUrl -> BookType.audio
+            suffixes.isEmpty() || (!book.isAudio && !book.isVideo) -> BookType.text
+            // 能抓到目录、但地址没有可识别后缀：认不出实际类型，退回书源声明的音视频类型
+            else -> book.type and kindMask
+        }
+        return otherBits or kind
     }
 
     override val oldBookUrl: String?

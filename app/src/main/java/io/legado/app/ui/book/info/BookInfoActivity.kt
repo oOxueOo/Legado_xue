@@ -65,6 +65,7 @@ import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isLocalTxt
+import io.legado.app.help.cover.CoverSeedExtractor
 import io.legado.app.help.book.isVideo
 import io.legado.app.help.book.isWebFile
 import io.legado.app.help.book.removeType
@@ -156,7 +157,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.BookBottomSheet
-import io.legado.app.ui.widget.refreshTopBarContentColor
 
 class BookInfoActivity :
     VMBaseActivity<ActivityBookInfoBinding, BookInfoViewModel>(toolBarTheme = Theme.Dark, showOpenMenuIcon = false),
@@ -347,6 +347,57 @@ class BookInfoActivity :
     /** 最近一次取到的封面主色；昼夜切换重算底色时沿用，不要退回强调色 */
     private var backdropSeedColor = 0
 
+    /** 整页色板：由封面色相 + 昼夜派生，本页除底部两颗按钮外全部吃这套，不跟主题（§168） */
+    private var pagePalette: PagePalette? = null
+
+    /** 顶栏是否已切成实色容器（滚过阈值后），避免每帧重复触发动画 */
+    private var topBarSolid = false
+
+    /** 顶栏底色（代码持有，滚动时只改它的颜色，不动 TitleBar 自身透明度，免得图标一起淡掉） */
+    private val topBarBg = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+    private var topBarAnimator: android.animation.ValueAnimator? = null
+
+    /** 顶栏当前底色透明度（0~255），滚动动画从这里接着走，避免回顶时闪一下实色 */
+    private var topBarAlpha = 0
+
+    /** 详情页整页色板（§168）：底色、容器、主/次文字，四个值都只由封面色相与昼夜决定 */
+    private class PagePalette(
+        val bg: Int,
+        val container: Int,
+        val primaryText: Int,
+        val secondaryText: Int,
+    )
+
+    private fun currentPalette(): PagePalette = pagePalette ?: paletteOf(
+        clampSeedForBackdrop(backdropSeedColor.takeIf { it != 0 } ?: accentColor)
+    )
+
+    /**
+     * 由封面色相派生整页色板：昼（底 V96 / 容器 V91 / 主文字 V16 / 次文字 V45），
+     * 夜（底 V11 / 容器 V18 / 主文字 V93 / 次文字 V72）；底色与容器固定留 ≥4% 明度差。
+     */
+    private fun paletteOf(clampedSeed: Int): PagePalette {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(clampedSeed, hsv)
+        val h = hsv[0]
+        fun c(s: Float, v: Float) = android.graphics.Color.HSVToColor(floatArrayOf(h, s, v))
+        return if (AppConfig.isNightTheme) {
+            PagePalette(
+                bg = c(0.08f, 0.11f),
+                container = c(0.10f, 0.18f),
+                primaryText = c(0.06f, 0.93f),
+                secondaryText = c(0.08f, 0.72f),
+            )
+        } else {
+            PagePalette(
+                bg = c(0.06f, 0.96f),
+                container = c(0.07f, 0.91f),
+                primaryText = c(0.14f, 0.16f),
+                secondaryText = c(0.10f, 0.45f),
+            )
+        }
+    }
+
     /** 正文底色：未算出来前退回主题背景色 */
     private fun contentBackground(): Int =
         if (contentBgColor != android.graphics.Color.TRANSPARENT) contentBgColor else backgroundColor
@@ -358,19 +409,20 @@ class BookInfoActivity :
         refreshThemeColors()
     }
 
-    /** 主题（昼夜）变化后就地刷新所有主题相关颜色，不重建页面 */
+    /**
+     * 主题（昼夜）变化后就地刷新整页颜色，不重建页面。
+     *
+     * §168：本页除底部「移出书架 / 阅读」两颗按钮外**全部不跟主题**，底色与文字都由封面 seed
+     * 派生（[paletteOf]，昼浅夜深）；昼夜只跟应用的昼/夜开关，跟主题配色无关。
+     */
     private fun refreshThemeColors() = binding.run {
-        val primary = androidx.core.content.ContextCompat
-            .getColor(this@BookInfoActivity, R.color.primaryText)
-        val summary = androidx.core.content.ContextCompat
-            .getColor(this@BookInfoActivity, R.color.tv_text_summary)
-        titleBar.setBackgroundResource(R.color.transparent)
-        titleBar.refreshTopBarContentColor()
-        // §155：顶栏不要标题（删掉 app:title 后会回落成 Activity label，这里显式清空）
         titleBar.title = ""
-        refreshLayout?.setColorSchemeColors(accentColor)
-        arcView?.setBgColor(android.graphics.Color.TRANSPARENT)
+        titleBar.background = topBarBg
         applyBackdropTint(backdropSeedColor.takeIf { it != 0 } ?: accentColor)
+        val palette = currentPalette()
+        val primary = palette.primaryText
+        val summary = palette.secondaryText
+        arcView?.setBgColor(android.graphics.Color.TRANSPARENT)
         llInfo.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         tvName.setTextColor(primary)
         tvAuthor.setTextColor(primary)
@@ -396,10 +448,11 @@ class BookInfoActivity :
         } else {
             ivCoverC.setCardBackgroundColor(backgroundColor)
         }
+        // 底部两颗按钮是整页唯一继续跟主题的地方（§168 例外项）
         flAction.setBackgroundColor(bottomBackground)
         tvShelf.setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
-        llAuthorOtherWorks?.setBackgroundColor(contentBackground())
-        vSpacerBottom?.setBackgroundColor(contentBackground())
+        llAuthorOtherWorks?.setBackgroundColor(palette.bg)
+        vSpacerBottom?.setBackgroundColor(palette.bg)
         normalizeIntroForegroundSpans(introTextView)
         applyTopBarContrast()
     }
@@ -407,12 +460,11 @@ class BookInfoActivity :
     @SuppressLint("PrivateResource")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         register(this)
-        binding.titleBar.setBackgroundResource(R.color.transparent)
+        // 顶栏底色/图标不再跟主题（§168）：透明 <-> 实色容器由滚动状态控制，
+        // 图标色统一由 applyTopBarContrast 按封面派生色板刷，不再调 refreshTopBarContentColor
+        binding.titleBar.background = topBarBg
         binding.titleBar.title = ""
-        // 顶栏被改成透明（露出封面底图）后必须重算前景色：applyTopBarConfig 是按"不透明底"
-        // 算的内容色，不重算会让标题停在旧配色上，与随后重算的图标不同色、也可能与底图撞色
-        binding.titleBar.refreshTopBarContentColor()
-        binding.refreshLayout?.setColorSchemeColors(accentColor)
+        binding.refreshLayout?.setColorSchemeColors(currentPalette().primaryText)
         // 详情页背景改成「色膜 + 渐隐」两层（抄阅己），弧线层不再铺实色挡住底图
         binding.arcView?.setBgColor(android.graphics.Color.TRANSPARENT)
         applyBackdropTint(accentColor)
@@ -444,6 +496,11 @@ class BookInfoActivity :
         }
         viewModel.waitDialogData.observe(this) { upWaitDialogStatus(it) }
         setUpActionCardIcons()
+        // 顶栏底色由代码持有：顶部透明，滚过 24dp 变实色容器（§168 / 旧账 §134）
+        binding.titleBar.background = topBarBg
+        binding.scrollView?.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            applyTopBarScrollState(scrollY)
+        }
         viewModel.initData(intent)
         initViewEvent()
     }
@@ -944,8 +1001,8 @@ class BookInfoActivity :
         val spans = text.getSpans(0, text.length, ForegroundColorSpan::class.java)
         if (spans.isEmpty()) return
         val bgLum = androidx.core.graphics.ColorUtils.calculateLuminance(contentBackground())
-        val secondary = androidx.core.content.ContextCompat
-            .getColor(this, R.color.secondaryText)
+        // §168：不再取主题的次要文字色，改用封面派生色板的次文字色
+        val secondary = currentPalette().secondaryText
         var changed = false
         spans.forEach { span ->
             val lum = androidx.core.graphics.ColorUtils.calculateLuminance(span.foregroundColor)
@@ -1114,8 +1171,8 @@ class BookInfoActivity :
             // 详情页此前直接拿 book.coverUrl 原始 URL，所以背景与取色都得走网络
             val display = BookCover.getDisplayCover(book)
             val coverPath = ShelfCoverStore.displayCover(book.bookUrl, display) ?: display
-            // 真高斯模糊的封面背景（§154：对齐阅己 BookInfoBackdrop 的 blur(24dp)）
-            BookCover.loadBlur(this, coverPath, false, book.origin)
+            // §167：清晰封面（不模糊），对齐阅己清晰档；渐隐与色膜在 applyBackdropTint 里铺
+            BookCover.loadBackdrop(this, coverPath, false, book.origin)
                 .into(binding.bgBook)
         }
         loadBackdropSeed(book)
@@ -1147,93 +1204,59 @@ class BookInfoActivity :
     }
 
     /**
-     * 从封面缩略图取一个种子色：按色相桶统计"有颜色且不太暗"的像素，取最大一桶的平均色。
-     * 比系统 getDominantColor 更抗暗图（暗图容易取到近黑色，色膜会发脏）。
+     * 取封面主色：与播放页共用 [CoverSeedExtractor]（§178）。
+     * 原来这里是「面积最大的色块」、播放页是「全图平均色」，同一本书两页色系对不上，统一成一套。
+     * 取到色之后怎么用（薄膜比例、浅底、明暗钳制）仍由本页自己决定。
      */
-    private fun dominantColorOf(bmp: Bitmap, fallback: Int): Int {
-        val w = bmp.width
-        val h = bmp.height
-        if (w <= 0 || h <= 0) return fallback
-        val stepX = maxOf(1, w / 32)
-        val stepY = maxOf(1, h / 32)
-        val hsv = FloatArray(3)
-        val buckets = HashMap<Int, LongArray>()
-        var y = 0
-        while (y < h) {
-            var x = 0
-            while (x < w) {
-                val color = bmp.getPixel(x, y)
-                android.graphics.Color.colorToHSV(color, hsv)
-                if (hsv[2] in 0.12f..0.96f && hsv[1] >= 0.12f) {
-                    val r = android.graphics.Color.red(color)
-                    val g = android.graphics.Color.green(color)
-                    val b = android.graphics.Color.blue(color)
-                    val key = (r / 32 shl 16) or (g / 32 shl 8) or (b / 32)
-                    val acc = buckets.getOrPut(key) { LongArray(4) }
-                    acc[0]++
-                    acc[1] += r
-                    acc[2] += g
-                    acc[3] += b
-                }
-                x += stepX
-            }
-            y += stepY
-        }
-        val best = buckets.values.maxByOrNull { it[0] } ?: return fallback
-        val count = best[0].coerceAtLeast(1)
-        return android.graphics.Color.rgb(
-            (best[1] / count).toInt(),
-            (best[2] / count).toInt(),
-            (best[3] / count).toInt(),
-        )
-    }
+    private fun dominantColorOf(bmp: Bitmap, fallback: Int): Int =
+        CoverSeedExtractor.seedOf(bmp) ?: fallback
 
     /**
-     * 详情页背景：一层种子色薄膜 + 一层向下渐隐（抄阅己 BookInfoBackdrop 的三层合成分解到 XML 侧）。
-     * 亮/暗主题都不写死白色，渐变终点取当前主题背景色，自动适配。
+     * 详情页背景（§167）：对齐阅己 `BookInfoBackdrop` 的真实做法——**清晰封面**不模糊，
+     * 三层合成：① 封面图只铺顶部 58% 屏（`bg_book`，清晰档）；② 全屏色膜
+     * `lerp(容器色, 封面 seed, 0.42)` 整层 alpha 0.34，从第一像素就在（就是「淡得不像白」的那层）；
+     * ③ 全屏纵向渐变：0 全透 → 20% 处薄膜 10% → 40% 处薄膜 18% → 60% 处底色 85% →
+     * 80% 处全实 → 到底，所以 80% 屏高才完全盖住封面。
+     *
+     * 底色与文字全部来自 [paletteOf]（封面 seed 派生，昼浅夜深），不再跟主题配色（§168）。
      */
     private fun applyBackdropTint(seed: Int) {
-        val bg = backgroundColor
         val clampedSeed = clampSeedForBackdrop(seed)
         backdropSeedColor = clampedSeed
-        // 色膜 = lerp(主题背景, seed, 0.42)，整层 alpha 0.30（§154：不用中性灰膜，色膜本身要带封面色）
-        val film = ColorUtils.blendColors(bg, clampedSeed, 0.42f)
-        val filmColor = ColorUtils.withAlpha(film, 0.30f)
-        // 正文底色：主题背景混入色膜色（轻量版）。阅己整页底色由封面 seed 派生，
-        // 阅读X 原来正文纯主题背景、只有顶部带色膜，上下半段会断成两截；混一点封面色即可接上。
-        // 取色「中档」：整页底色 = lerp(主题背景, 封面主色, 0.14)，比原来的 0.08 明显一档，
-        // 目的是让下半页也带封面同色系（原来只有顶部色膜带色，上下会断成两截）
-        // §154：取色比例从 0.14 提到 0.38，模糊之后整页仍能明显看出是封面同色系
-        val contentBg = ColorUtils.blendColors(bg, clampedSeed, 0.38f)
-        contentBgColor = contentBg
-        // 渐隐节点对齐阅己：0 → 30% 处 25% → 48% 处 85% → 58% 全实底，终点用掺过封面色后的底色
+        val palette = paletteOf(clampedSeed)
+        pagePalette = palette
+        val bg = palette.bg
+        contentBgColor = bg
+        // ② 全屏色膜：容器色与封面色按 42% 混，整层 34% 不透明度
+        val film = ColorUtils.blendColors(palette.container, clampedSeed, 0.42f)
+        val filmColor = ColorUtils.withAlpha(film, 0.34f)
+        // ③ 全屏纵向渐变，节点照抄阅己默认档（80% 屏高才全实）
         val fade = VerticalFadeDrawable(
             intArrayOf(
-                ColorUtils.withAlpha(contentBg, 0f),
-                ColorUtils.withAlpha(contentBg, 0.25f),
-                ColorUtils.withAlpha(contentBg, 0.85f),
-                contentBg,
-                contentBg,
+                ColorUtils.withAlpha(bg, 0f),
+                ColorUtils.withAlpha(film, 0.10f),
+                ColorUtils.withAlpha(film, 0.18f),
+                ColorUtils.withAlpha(bg, 0.85f),
+                bg,
+                bg,
             ),
-            floatArrayOf(0f, 0.30f, 0.48f, 0.58f, 1f),
+            floatArrayOf(0f, 0.20f, 0.40f, 0.60f, 0.80f, 1f),
         )
         binding.vwBg.background = android.graphics.drawable.LayerDrawable(
             arrayOf(android.graphics.drawable.ColorDrawable(filmColor), fade)
         )
-        // 底图/亮度一变，顶栏前景与按钮圆底要立刻跟上（loadBackdropSeed 比 onCreate 晚回来）
+        // 底图/亮度一变，顶栏前景与按钮底要立刻跟上（loadBackdropSeed 比 onCreate 晚回来）
         applyTopBarContrast()
-        // 内容块：顶部透明 → 往下 32% 屏高处转为实底。
-        // 用固定像素而不是容器百分比：简介很长时容器会很高，按百分比算会让整屏文字都压在图上
-        // 实底距离按阅己 header 的口径：透明段只盖书名+字数行，卡片以下全实底，
-        // 滚动时由实底自己顶上来盖住背景（阅己的 header 渐变 42% 屏高就全实）
+        // 内容块：顶部透明 → 往下 11% 屏高处转为实底，滚动时由实底自己顶上来盖住背景
         val contentFade = ContentFadeDrawable(
-            contentBg,
+            bg,
             resources.displayMetrics.heightPixels * 0.11f,
         )
         binding.llContentBg?.background = contentFade
-        // 取色回填后（loadBackdropSeed 回来得比 onCreate 晚），同底色块一并跟上
-        binding.llAuthorOtherWorks?.setBackgroundColor(contentBg)
-        binding.vSpacerBottom?.setBackgroundColor(contentBg)
+        binding.llAuthorOtherWorks?.setBackgroundColor(bg)
+        binding.vSpacerBottom?.setBackgroundColor(bg)
+        binding.refreshLayout?.setColorSchemeColors(palette.primaryText)
+        applyTopBarScrollState(binding.scrollView?.scrollY ?: 0, force = true)
     }
 
     /**
@@ -1275,13 +1298,13 @@ class BookInfoActivity :
     }
 
     /**
-     * 顶栏 / 状态栏前景按封面背景明暗反色（§140、§145③）：
-     * 浅封面用深色图标文字，深封面用白色。顶栏背景本身是全透明的，取色只能靠封面亮度，
-     * 不能交给 TitleBar 那套「按自身底色算」的规则。
+     * 顶栏（§168）：改回阅己那套 Tonal 做法——**不按封面亮度反色**，图标文字固定用色板的
+     * 主文字色，按钮底是一块**不透明容器色**的圆底；顶栏本身在顶部时透明，滚动过阈值后
+     * 渐变成同色实底（120ms），这样滚上去也不会再有封面透出来跟标题叠在一起（旧账 §134）。
      */
     private fun applyTopBarContrast() {
-        val lightBackdrop = backdropLuminance > 0.55f
-        val fg = if (lightBackdrop) 0xDE000000.toInt() else 0xFFFFFFFF.toInt()
+        val palette = currentPalette()
+        val fg = palette.primaryText
         binding.titleBar.toolbar.setTitleTextColor(fg)
         binding.titleBar.toolbar.navigationIcon?.let {
             DrawableCompat.setTint(it.mutate(), fg)
@@ -1292,21 +1315,48 @@ class BookInfoActivity :
                 DrawableCompat.setTint(icon.mutate(), fg)
             }
         }
+        // 顶栏容器是浅底（昼）还是深底（夜），决定状态栏图标深浅
         runCatching {
             WindowInsetsControllerCompat(window, binding.root)
-                .isAppearanceLightStatusBars = lightBackdrop
+                .isAppearanceLightStatusBars = ColorUtils.isColorLight(palette.container)
         }
-        applyTopBarButtonBubbles(lightBackdrop)
+        applyTopBarButtonBubbles()
+    }
+
+    /** 滚动联动：滚过 24dp 后顶栏切成实色容器，回到顶部再变透明 */
+    private fun applyTopBarScrollState(scrollY: Int, force: Boolean = false) {
+        val solid = scrollY > 24f.dpToPx().toInt()
+        if (!force && solid == topBarSolid) return
+        topBarSolid = solid
+        animateTopBarBackground(solid)
+    }
+
+    private fun animateTopBarBackground(solid: Boolean) {
+        val container = currentPalette().container
+        topBarAnimator?.cancel()
+        val to = if (solid) 255 else 0
+        if (topBarAlpha == to) {
+            topBarBg.color = ColorUtils.withAlpha(container, to / 255f)
+            return
+        }
+        topBarAnimator = android.animation.ValueAnimator.ofInt(topBarAlpha, to).apply {
+            duration = 120
+            addUpdateListener { anim ->
+                topBarAlpha = anim.animatedValue as Int
+                topBarBg.color = ColorUtils.withAlpha(container, topBarAlpha / 255f)
+            }
+        }
+        topBarAnimator?.start()
     }
 
     /**
-     * 顶栏按钮底（§159）：顶栏整体仍然透明，只给返回箭头和右侧动作按钮各加一个圆形半透明底，
-     * 免得图标直接压在封面花纹上看不清。底色按封面明暗取反：深底用白 14%，浅底用黑 10%；
-     * 图标本身的颜色由 [applyTopBarContrast] 统一刷成与底色相反的方向，两者不会撞成同一色。
+     * 顶栏按钮底：不透明容器色圆底（不再按封面明暗取反，也不再用半透明白/黑），
+     * 图标色由 [applyTopBarContrast] 统一刷成主文字色，圆底与图标天然同色系、不会撞成一片。
      */
-    private fun applyTopBarButtonBubbles(lightBackdrop: Boolean) {
-        val fill = if (lightBackdrop) 0x1A000000 else 0x24FFFFFF
-        val rippleColor = if (lightBackdrop) 0x1F000000 else 0x1FFFFFFF
+    private fun applyTopBarButtonBubbles() {
+        val palette = currentPalette()
+        val fill = palette.container
+        val rippleColor = ColorUtils.withAlpha(palette.primaryText, 0.12f)
         val inset = 5f.dpToPx().toInt()
         applyTopBarButtonBubblesTo(binding.titleBar.toolbar, fill, rippleColor, inset)
     }
@@ -1340,10 +1390,12 @@ class BookInfoActivity :
     }
 
     /**
-     * 四张操作卡：100% 透明底 + 1.5dp 描边 + 12dp 圆角，按压填 8% 主色。
-     * 必须用代码构造 RippleDrawable/GradientDrawable：manifest 里 BookInfoActivity 声明了
-     * configChanges=uiMode 不重建，setBackgroundResource 会拿到上一次配置缓存的旧 drawable，
-     * 昼夜切换后卡片会停在旧底色（§139/§141 的病根）。
+     * 四张操作卡（§168）：**实色容器、不描边**。
+     *
+     * 底色既然由封面 seed 派生（可控），就用实色容器把图标文字托住，不再靠描边兜；
+     * 描边只在底色不可控时才需要。必须用代码构造 RippleDrawable/GradientDrawable：
+     * manifest 里 BookInfoActivity 声明了 configChanges=uiMode 不重建，setBackgroundResource
+     * 会拿到上一次配置缓存的旧 drawable，昼夜切换后卡片会停在旧底色（§139/§141 的病根）。
      */
     private fun applyActionCardStyle() {
         // 横屏 layout-land 是旧版式（AccentBgTextView 自带底色），本轮横屏不动
@@ -1352,22 +1404,14 @@ class BookInfoActivity :
         ) {
             return
         }
-        // §157：描边跟按钮文字同一色系（不再固定黑/白 20%），只把 alpha 压低一档；
-        // 文字色本身随昼夜主题变，描边跟着一起变
-        val textColor = androidx.core.content.ContextCompat
-            .getColor(this, R.color.primaryText)
-        val strokeColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
-            textColor, (0.30f * 255).toInt()
-        )
-        val strokeWidth = maxOf(1, 1.5f.dpToPx().toInt())
+        val palette = currentPalette()
         val corner = 12f.dpToPx()
-        val ripple = ColorStateList.valueOf(ColorUtils.withAlpha(accentColor, 0.08f))
+        val ripple = ColorStateList.valueOf(ColorUtils.withAlpha(palette.primaryText, 0.08f))
         actionCardViews().forEach { card ->
             val tv = card as? TextView ?: return@forEach
             val shape = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(android.graphics.Color.TRANSPARENT)
-                setStroke(strokeWidth, strokeColor)
+                setColor(palette.container)
                 cornerRadius = corner
             }
             tv.background = RippleDrawable(ripple, shape, null)
@@ -2106,7 +2150,7 @@ class BookInfoActivity :
         rvAuthorOtherWorks?.adapter = authorOtherWorksAdapter
         rvAuthorOtherWorks?.itemAnimator = null
         rvAuthorOtherWorks?.isNestedScrollingEnabled = false
-        rvAuthorOtherWorks?.setEdgeEffectColor(accentColor)
+        rvAuthorOtherWorks?.setEdgeEffectColor(currentPalette().primaryText)
         authorOtherWorksAdapter.showOriginCount = false
         ivAuthorOtherWorksRefresh?.setOnClickListener {
             viewModel.searchAuthorOtherWorks()
