@@ -940,7 +940,7 @@ class BookInfoActivity :
      */
     private fun normalizeIntroForegroundSpans(tv: TextView) {
         val text = tv.text as? Spannable ?: return
-        if (text.isEmpty) return
+        if (text.isEmpty()) return
         val spans = text.getSpans(0, text.length, ForegroundColorSpan::class.java)
         if (spans.isEmpty()) return
         val bgLum = androidx.core.graphics.ColorUtils.calculateLuminance(contentBackground())
@@ -1319,15 +1319,13 @@ class BookInfoActivity :
     ) {
         for (i in 0 until parent.childCount) {
             val child = parent.getChildAt(i)
-            when {
-                child is androidx.appcompat.widget.ActionMenuItemView ->
-                    child.background = bubbleBackground(fill, rippleColor, inset)
-
-                child is android.widget.ImageButton ->
-                    child.background = bubbleBackground(fill, rippleColor, inset)
-
-                child is android.view.ViewGroup ->
-                    applyTopBarButtonBubblesTo(child, fill, rippleColor, inset)
+            if (child is android.view.ViewGroup) {
+                // 顶栏里按钮外面还套着容器（Toolbar 自己的 action 容器），往里找
+                applyTopBarButtonBubblesTo(child, fill, rippleColor, inset)
+            } else if (child.isClickable) {
+                // 叶子节点里可点的就是返回键和右侧动作按钮（ActionMenuItemView / ImageButton，
+                // 前者是 appcompat 内部类，不能直接引用类型，按「可点叶子」统一处理）
+                child.background = bubbleBackground(fill, rippleColor, inset)
             }
         }
     }

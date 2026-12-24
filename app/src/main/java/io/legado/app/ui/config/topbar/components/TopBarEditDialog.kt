@@ -102,10 +102,10 @@ fun TopBarEditDialog(
                 title = stringResource(R.string.top_bar_background_color),
                 value = colorLabel(config.backgroundColor, accent, primary),
                 colorPreview = Color(
-                    when (config.backgroundColor) {
+                    when (val bg = config.backgroundColor) {
                         null -> TopBarConfig.defaultBackgroundColor(config.isNightMode)
                         TopBarConfig.COLOR_THEME_BACKGROUND -> themeBg
-                        else -> config.backgroundColor
+                        else -> bg
                     },
                 ),
                 onClick = { picker = TopBarPicker.BackgroundSource },
@@ -143,10 +143,10 @@ fun TopBarEditDialog(
             title = stringResource(R.string.top_bar_tag_bar_color),
             value = colorLabel(config.tagBarColor, accent, primary),
             colorPreview = Color(
-                when (config.tagBarColor) {
+                when (val c = config.tagBarColor) {
                     null -> defaultTagBar
                     TopBarConfig.COLOR_THEME_BACKGROUND -> themeBg
-                    else -> config.tagBarColor
+                    else -> c
                 },
             ),
             onClick = { picker = TopBarPicker.TagBarSource },
@@ -224,10 +224,10 @@ fun TopBarEditDialog(
                 picker = TopBarPicker.None
                 callbacks.onRequestColor(
                     TopBarColorTarget.BACKGROUND,
-                    when (config.backgroundColor) {
+                    when (val bg = config.backgroundColor) {
                         null -> TopBarConfig.defaultBackgroundColor(config.isNightMode)
                         TopBarConfig.COLOR_THEME_BACKGROUND -> themeBg
-                        else -> config.backgroundColor
+                        else -> bg
                     },
                 )
             },
@@ -248,10 +248,10 @@ fun TopBarEditDialog(
                 picker = TopBarPicker.None
                 callbacks.onRequestColor(
                     TopBarColorTarget.TAG_BAR,
-                    when (config.tagBarColor) {
+                    when (val c = config.tagBarColor) {
                         null -> defaultTagBar
                         TopBarConfig.COLOR_THEME_BACKGROUND -> themeBg
-                        else -> config.tagBarColor
+                        else -> c
                     },
                 )
             },
