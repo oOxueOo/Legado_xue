@@ -570,14 +570,16 @@ class BookInfoActivity :
                 cls = current.superclass
             }
             val helperObj: Any = helper ?: return@runCatching
+            // 注意：helper 里那个字段声明的是 MenuPopup 接口，实际对象才是 ListPopupWindow，
+            // 所以必须按「取出来的值的运行时类型」判断，不能看 field.type，否则永远匹配不到
             var helperCls: Class<*>? = helperObj.javaClass
             while (helperCls != null) {
                 val current: Class<*> = helperCls
                 for (field in current.declaredFields) {
-                    if (ListPopupWindow::class.java.isAssignableFrom(field.type)) {
-                        field.isAccessible = true
-                        (field.get(helperObj) as? ListPopupWindow)
-                            ?.setAnimationStyle(R.style.Animation_PopupMenuTopRight)
+                    field.isAccessible = true
+                    val value = runCatching { field.get(helperObj) }.getOrNull() ?: continue
+                    if (value is ListPopupWindow) {
+                        value.setAnimationStyle(R.style.Animation_PopupMenuTopRight)
                         return@runCatching
                     }
                 }
