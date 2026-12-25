@@ -39,7 +39,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.view.ContextThemeWrapper
-import androidx.appcompat.view.menu.MenuPopup
 import androidx.appcompat.view.menu.MenuPopupHelper
 import androidx.appcompat.widget.ListPopupWindow
 import androidx.appcompat.widget.PopupMenu
@@ -630,7 +629,8 @@ class BookInfoActivity :
                     field.get(owner)
                 }.getOrNull() ?: continue
                 if (value is ListPopupWindow) return value
-                if (nested == null && value is MenuPopup) nested = value
+                // MenuPopup 在 appcompat 里是 package-private，不能直接引用类型，按类名认
+                if (nested == null && value.javaClass.simpleName.endsWith("MenuPopup")) nested = value
             }
             cls = current.superclass
         }
