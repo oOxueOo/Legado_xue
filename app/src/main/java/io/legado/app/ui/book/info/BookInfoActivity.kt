@@ -35,6 +35,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.appcompat.view.menu.MenuPopupHelper
+import androidx.appcompat.widget.ListPopupWindow
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -538,11 +540,50 @@ class BookInfoActivity :
         // 自定义按钮已经在顶栏右侧，不在菜单里重复
         popup.menu.removeItem(R.id.menu_custom_btn)
         prepareInfoMenu(popup.menu)
+        // 主题里的 android:popupAnimationStyle 在 MIUI 上不一定被用上，这里直接落到内部 ListPopupWindow 上
+        applyMenuPopupAnimation(popup)
         popup.gravity = Gravity.END
         popup.setOnMenuItemClickListener { item -> onCompatOptionsItemSelected(item) }
         popup.setOnDismissListener { infoMenu = null }
         infoMenu = popup
         popup.show()
+    }
+
+    /**
+     * §208：把展开动画直接设到 PopupMenu 内部的 ListPopupWindow 上。
+     * 主题里的 android:popupAnimationStyle 在部分 ROM（含 MIUI）上不生效，
+     * 这里按「字段类型」查找，不依赖字段名，R8 改名也能命中；找不到就静默退回系统默认动画。
+     */
+    private fun applyMenuPopupAnimation(popup: PopupMenu) {
+        runCatching {
+            var helper: Any? = null
+            var cls: Class<*>? = popup.javaClass
+            while (cls != null && helper == null) {
+                val current: Class<*> = cls
+                for (field in current.declaredFields) {
+                    if (MenuPopupHelper::class.java.isAssignableFrom(field.type)) {
+                        field.isAccessible = true
+                        helper = field.get(popup)
+                        break
+                    }
+                }
+                cls = current.superclass
+            }
+            val helperObj: Any = helper ?: return@runCatching
+            var helperCls: Class<*>? = helperObj.javaClass
+            while (helperCls != null) {
+                val current: Class<*> = helperCls
+                for (field in current.declaredFields) {
+                    if (ListPopupWindow::class.java.isAssignableFrom(field.type)) {
+                        field.isAccessible = true
+                        (field.get(helperObj) as? ListPopupWindow)
+                            ?.setAnimationStyle(R.style.Animation_PopupMenuTopRight)
+                        return@runCatching
+                    }
+                }
+                helperCls = current.superclass
+            }
+        }
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
