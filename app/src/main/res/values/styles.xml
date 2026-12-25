@@ -75,7 +75,7 @@
     </style>
 
     <!-- §208 详情页「菜单」弹层动画：以右上角为原点，向左下展开 -->
-    <style name="Animation.PopupMenuTopRight">
+    <style name="Animation.PopupMenuTopRight" parent="">
         <item name="android:windowEnterAnimation">@anim/popup_enter_top_right</item>
         <item name="android:windowExitAnimation">@anim/popup_exit_top_right</item>
     </style>
@@ -85,7 +85,7 @@
     </style>
 
     <!-- 只被详情页 showInfoMenu 用 ContextThemeWrapper 套一层，不影响其它 PopupMenu -->
-    <style name="ThemeOverlay.PopupTopRight">
+    <style name="ThemeOverlay.PopupTopRight" parent="">
         <item name="popupMenuStyle">@style/Style.PopupMenu.TopRight</item>
         <item name="android:popupMenuStyle">@style/Style.PopupMenu.TopRight</item>
     </style>
