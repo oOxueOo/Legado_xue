@@ -25,12 +25,14 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
+import io.legado.app.exception.NoStackTraceException
 import io.legado.app.databinding.DialogBookChangeSourceBinding
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isVideo
 import io.legado.app.help.book.isWebFile
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
+import io.legado.app.model.webBook.WebBook
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.lib.theme.elevation
@@ -410,18 +412,17 @@ class ChangeBookSourceDialog() :
     private fun doAddAsNewBook(searchBook: SearchBook) {
         waitDialog.setText(R.string.load_toc)
         waitDialog.show()
-        // §192：入库对象必须是「用户点选的那条候选」。bookMap 里可能有别的书（同名缓存/旧对象），
-        // 所以这里从候选取内容，再把书源三要素按候选强制覆盖一遍，避免新书落成旧书源。
-        val book = (viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()).apply {
-            origin = searchBook.origin
-            originName = searchBook.originName
-            bookUrl = searchBook.bookUrl
-        }
-        AppLog.put("换源新增一本: name=${book.name} origin=${book.origin} url=${book.bookUrl}",
-            null, false)
-        // §192：只继承分组（排序另算），自定义封面/简介/标签一律不继承，阅读进度不带
+        // §198：入库对象一律由用户点选的候选重新构造，**不读**换源预览的 bookMap 缓存
+        // （缓存里的对象可能带旧书内容，这是「新增一本=复制旧书」的最大嫌疑）
+        val book = searchBook.toBook()
+        // §198：只继承分组，自定义封面/简介/标签、允许更新、阅读排版、阅读进度都不带
         copyShelfPrefsTo(callBack?.oldBook, book)
-        lifecycleScope.launch {
+        AppLog.put("换源新增一本：准备入库 name=${book.name} origin=${book.origin} url=${book.bookUrl}",
+            null, false)
+        // 提前取好文案：下面的 IO 线程里不再碰 Fragment 的 context，避免中途被关掉时报错
+        val noSourceMsg = getString(R.string.error_no_source)
+        val job = lifecycleScope.launch {
+            // 同源同地址已经在书架（bookUrl 是主键，物理上不可能并存两行）：不插、不覆盖，只提示
             val exists = withContext(IO) { appDb.bookDao.getBook(book.bookUrl) != null }
             if (exists) {
                 waitDialog.dismiss()
@@ -433,17 +434,33 @@ class ChangeBookSourceDialog() :
                 insertAddedBook(book, emptyList())
                 return@launch
             }
-            val coroutine = viewModel.getToc(book, { toc, _ ->
-                waitDialog.dismiss()
-                insertAddedBook(book, toc)
-            }, {
-                waitDialog.dismiss()
-                AppLog.put("换源新增一本出错\n$it", it, true)
-            })
-            waitDialog.setOnCancelListener {
-                coroutine.cancel()
+            // §198：目录用候选自己的书源拉，不走换源预览的 tocMap（同样可能命中旧书的目录）
+            val toc = withContext(IO) {
+                runCatching {
+                    val source = appDb.bookSourceDao.getBookSource(book.origin)
+                        ?: throw NoStackTraceException(noSourceMsg)
+                    if (book.tocUrl.isEmpty()) {
+                        WebBook.getBookInfoAwait(source, book)
+                    }
+                    WebBook.getChapterListAwait(source, book).getOrThrow()
+                }
+            }
+            waitDialog.dismiss()
+            toc.onSuccess { chapters ->
+                // §198：章节归属钉到新书，绝不挂到旧书那行上
+                chapters.forEach { it.bookUrl = book.bookUrl }
+                insertAddedBook(book, chapters)
+            }.onFailure {
+                AppLog.put("换源新增一本：拉目录失败 url=${book.bookUrl}\n$it", it, false)
+                toastOnUi(
+                    getString(
+                        R.string.change_source_add_failed,
+                        it.localizedMessage ?: book.name
+                    )
+                )
             }
         }
+        waitDialog.setOnCancelListener { job.cancel() }
     }
 
     private fun insertAddedBook(book: Book, toc: List<BookChapter>) {
@@ -469,6 +486,30 @@ class ChangeBookSourceDialog() :
                     appDb.bookDao.insert(book)
                     if (toc.isNotEmpty()) {
                         appDb.bookChapterDao.insert(*toc.toTypedArray())
+                    }
+                }
+                // §198：入库后回读校验——把「期望的候选」和「库里实际存下的」都记进日志；
+                // 万一被别的逻辑改回旧书源，这里就地按候选修正一次
+                val saved = appDb.bookDao.getBook(book.bookUrl)
+                if (saved == null) {
+                    AppLog.put("换源新增一本：插入后回读为空 url=${book.bookUrl}", null, true)
+                } else {
+                    AppLog.put(
+                        "换源新增一本：入库完成 name=${saved.name} origin=${saved.origin} " +
+                            "url=${saved.bookUrl} 期望origin=${book.origin}",
+                        null, false
+                    )
+                    if (saved.origin != book.origin || saved.originName != book.originName) {
+                        appDb.bookDao.update(
+                            saved.apply {
+                                origin = book.origin
+                                originName = book.originName
+                            }
+                        )
+                        AppLog.put(
+                            "换源新增一本：回读与候选不一致，已按候选修正 origin=${book.origin}",
+                            null, true
+                        )
                     }
                 }
             }

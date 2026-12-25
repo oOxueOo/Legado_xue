@@ -1370,6 +1370,7 @@
 Current: %1$s
 Selected: %2$s</string>
     <string name="change_source_added">Added “%1$s” to bookshelf</string>
+    <string name="change_source_add_failed">Failed to add: %1$s</string>
     <string name="change_source_exists">That source’s book is already on the bookshelf</string>
     <string name="change_source_add_new_conflict">The bookshelf already has a book with the same name and author (%1$s). Adding one more keeps both books: reading progress is not carried over, and the new book is placed next to the old one.</string>
     <string name="change_source_add_new_confirm">Add anyway</string>

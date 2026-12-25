@@ -1366,6 +1366,7 @@
 当前：%1$s
 所选：%2$s</string>
     <string name="change_source_added">已新增《%1$s》到书架</string>
+    <string name="change_source_add_failed">添加失败：%1$s</string>
     <string name="change_source_exists">该源的书已经在书架里了</string>
     <string name="change_source_add_new_conflict">书架里已有同名同作者的书（%1$s）。新增一本会和它并存：不带阅读进度，新书排在旧书旁边。</string>
     <string name="change_source_add_new_confirm">继续新增</string>
