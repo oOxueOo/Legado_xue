@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -22,8 +24,10 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.ImageView
 import io.legado.app.ui.widget.text.ScrollTextView
+import android.view.animation.DecelerateInterpolator
 import android.view.textclassifier.TextClassifier
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -39,6 +43,7 @@ import androidx.appcompat.view.menu.MenuPopupHelper
 import androidx.appcompat.widget.ListPopupWindow
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -175,6 +180,10 @@ class BookInfoActivity :
     SearchAdapter.CallBack {
 
     companion object {
+        /** 详情页「菜单」弹层入场：起始缩放与时长（原点固定在右上角，向左下展开） */
+        private const val MENU_POPUP_START_SCALE = 0.78f
+        private const val MENU_POPUP_ANIM_DURATION = 220L
+
         /** 取不到封面亮度时的兜底值：按深底处理（白色前景），深色/浅色封面都不至于全看不清 */
         private const val BACKDROP_LUMINANCE_UNKNOWN = 0.2f
 
@@ -532,60 +541,90 @@ class BookInfoActivity :
      */
     private fun showInfoMenu(anchor: View) {
         infoMenu?.dismiss()
-        // §208：只给这一个 Popup 套主题覆盖，让弹层以右上角为原点向左下展开；
-        // 其它页面（阅读页、语音页等）的 PopupMenu 仍走全局 Style.PopupMenu，不受影响
         val menuContext = ContextThemeWrapper(this, R.style.ThemeOverlay_PopupTopRight)
         val popup = PopupMenu(menuContext, anchor)
         menuInflater.inflate(R.menu.book_info, popup.menu)
         // 自定义按钮已经在顶栏右侧，不在菜单里重复
         popup.menu.removeItem(R.id.menu_custom_btn)
         prepareInfoMenu(popup.menu)
-        // 主题里的 android:popupAnimationStyle 在 MIUI 上不一定被用上，这里直接落到内部 ListPopupWindow 上
-        applyMenuPopupAnimation(popup)
+        // 关掉窗口级动画（MIUI 会用系统那套「上下展开」覆盖），背景改挂到列表上，
+        // 这样整块（背景+条目）一起按「右上角」为原点缩放，视觉完全由我们自己控制
+        val listPopup = findMenuListPopup(popup)
+        listPopup?.let { lp ->
+            runCatching {
+                lp.setAnimationStyle(0)
+                // 不能置 null：PopupWindow 没有背景就收不到外部点击，菜单点外面就关不掉；
+                // 用全透明 drawable 顶替，底板交给列表自己画
+                lp.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                lp.listView?.background =
+                    ContextCompat.getDrawable(this, R.drawable.bg_popup_menu)
+            }
+        }
         popup.gravity = Gravity.END
         popup.setOnMenuItemClickListener { item -> onCompatOptionsItemSelected(item) }
         popup.setOnDismissListener { infoMenu = null }
         infoMenu = popup
         popup.show()
+        listPopup?.listView?.let { listView ->
+            listView.viewTreeObserver.addOnPreDrawListener(
+                object : ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        listView.viewTreeObserver.removeOnPreDrawListener(this)
+                        listView.pivotX = listView.width.toFloat()
+                        listView.pivotY = 0f
+                        listView.scaleX = MENU_POPUP_START_SCALE
+                        listView.scaleY = MENU_POPUP_START_SCALE
+                        listView.alpha = 0f
+                        listView.animate()
+                            .scaleX(1f).scaleY(1f).alpha(1f)
+                            .setDuration(MENU_POPUP_ANIM_DURATION)
+                            .setInterpolator(DecelerateInterpolator())
+                            .start()
+                        return true
+                    }
+                }
+            )
+        }
     }
 
     /**
-     * §208：把展开动画直接设到 PopupMenu 内部的 ListPopupWindow 上。
-     * 主题里的 android:popupAnimationStyle 在部分 ROM（含 MIUI）上不生效，
-     * 这里按「字段类型」查找，不依赖字段名，R8 改名也能命中；找不到就静默退回系统默认动画。
+     * §208：从 PopupMenu 内部捞出真正承载菜单的 ListPopupWindow。
+     * 主题里的 android:popupAnimationStyle 在 MIUI 上会被系统窗口动画覆盖，
+     * 所以只把它当「拿到列表」的入口，动画自己做。
+     * 按字段类型遍历，不依赖字段名，R8 改名也能命中；找不到就退回系统默认表现。
      */
-    private fun applyMenuPopupAnimation(popup: PopupMenu) {
-        runCatching {
-            var helper: Any? = null
-            var cls: Class<*>? = popup.javaClass
-            while (cls != null && helper == null) {
-                val current: Class<*> = cls
-                for (field in current.declaredFields) {
-                    if (MenuPopupHelper::class.java.isAssignableFrom(field.type)) {
+    private fun findMenuListPopup(popup: PopupMenu): ListPopupWindow? {
+        var helper: Any? = null
+        var cls: Class<*>? = popup.javaClass
+        while (cls != null && helper == null) {
+            val current: Class<*> = cls
+            for (field in current.declaredFields) {
+                if (MenuPopupHelper::class.java.isAssignableFrom(field.type)) {
+                    helper = runCatching {
                         field.isAccessible = true
-                        helper = field.get(popup)
-                        break
-                    }
+                        field.get(popup)
+                    }.getOrNull()
+                    if (helper != null) break
                 }
-                cls = current.superclass
             }
-            val helperObj: Any = helper ?: return@runCatching
-            // 注意：helper 里那个字段声明的是 MenuPopup 接口，实际对象才是 ListPopupWindow，
-            // 所以必须按「取出来的值的运行时类型」判断，不能看 field.type，否则永远匹配不到
-            var helperCls: Class<*>? = helperObj.javaClass
-            while (helperCls != null) {
-                val current: Class<*> = helperCls
-                for (field in current.declaredFields) {
-                    field.isAccessible = true
-                    val value = runCatching { field.get(helperObj) }.getOrNull() ?: continue
-                    if (value is ListPopupWindow) {
-                        value.setAnimationStyle(R.style.Animation_PopupMenuTopRight)
-                        return@runCatching
-                    }
-                }
-                helperCls = current.superclass
-            }
+            cls = current.superclass
         }
+        val helperObj = helper ?: return null
+        // helper 里持有弹窗的字段声明类型是 MenuPopup 接口，实际对象才是 ListPopupWindow，
+        // 必须按「取出来的值的运行时类型」判断
+        var helperCls: Class<*>? = helperObj.javaClass
+        while (helperCls != null) {
+            val current: Class<*> = helperCls
+            for (field in current.declaredFields) {
+                val value = runCatching {
+                    field.isAccessible = true
+                    field.get(helperObj)
+                }.getOrNull()
+                if (value is ListPopupWindow) return value
+            }
+            helperCls = current.superclass
+        }
+        return null
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
