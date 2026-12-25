@@ -651,6 +651,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             bookInfoActivity.launch {
                 putExtra("name", it.name)
                 putExtra("author", it.author)
+                // §203：同名同作者可能有两本，带上 bookUrl 才不会打开成另一本
+                putExtra("bookUrl", it.bookUrl)
             }
         }
     }

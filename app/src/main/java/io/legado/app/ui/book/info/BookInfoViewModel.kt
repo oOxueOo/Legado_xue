@@ -85,6 +85,15 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             val name = intent.getStringExtra("name") ?: ""
             val author = intent.getStringExtra("author") ?: ""
             val bookUrl = intent.getStringExtra("bookUrl") ?: ""
+            // §203：同名同作者可能同时在库（换源「新增一本」的两本）。传了 bookUrl 就先按主键
+            // 精确命中，否则下面 getBook(name, author) 会抢到先入库的那本，详情页显示成旧书。
+            if (bookUrl.isNotBlank()) {
+                appDb.bookDao.getBook(bookUrl)?.let { exactBook ->
+                    inBookshelf = !exactBook.isNotShelf
+                    upBook(exactBook)
+                    return@execute
+                }
+            }
             appDb.bookDao.getBook(name, author)?.let { storedBook ->
                 inBookshelf = !storedBook.isNotShelf
                 // 修复：书不在书架中时，如果从不同书源打开，使用新书源信息

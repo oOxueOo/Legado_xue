@@ -411,6 +411,8 @@ class BookshelfManageActivity :
         startActivity<BookInfoActivity> {
             putExtra("name", book.name)
             putExtra("author", book.author)
+            // §203：同名同作者可能有两本，带上 bookUrl 才不会打开成另一本
+            putExtra("bookUrl", book.bookUrl)
         }
     }
 

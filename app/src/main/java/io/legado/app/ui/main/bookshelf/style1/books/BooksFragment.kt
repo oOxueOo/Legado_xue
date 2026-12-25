@@ -287,6 +287,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
         startActivity<BookInfoActivity> {
             putExtra("name", book.name)
             putExtra("author", book.author)
+            // §203：同名同作者可能有两本（换源「新增一本」），必须带上传的是哪一本
+            putExtra("bookUrl", book.bookUrl)
         }
     }
 
