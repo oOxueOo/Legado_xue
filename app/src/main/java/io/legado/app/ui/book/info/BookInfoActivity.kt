@@ -34,6 +34,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.view.ContextThemeWrapper
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -529,7 +530,10 @@ class BookInfoActivity :
      */
     private fun showInfoMenu(anchor: View) {
         infoMenu?.dismiss()
-        val popup = PopupMenu(this, anchor)
+        // §208：只给这一个 Popup 套主题覆盖，让弹层以右上角为原点向左下展开；
+        // 其它页面（阅读页、语音页等）的 PopupMenu 仍走全局 Style.PopupMenu，不受影响
+        val menuContext = ContextThemeWrapper(this, R.style.ThemeOverlay_PopupTopRight)
+        val popup = PopupMenu(menuContext, anchor)
         menuInflater.inflate(R.menu.book_info, popup.menu)
         // 自定义按钮已经在顶栏右侧，不在菜单里重复
         popup.menu.removeItem(R.id.menu_custom_btn)
