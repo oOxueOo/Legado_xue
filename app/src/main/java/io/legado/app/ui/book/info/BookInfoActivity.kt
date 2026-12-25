@@ -39,6 +39,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.appcompat.view.menu.MenuPopup
 import androidx.appcompat.view.menu.MenuPopupHelper
 import androidx.appcompat.widget.ListPopupWindow
 import androidx.appcompat.widget.PopupMenu
@@ -609,22 +610,31 @@ class BookInfoActivity :
             }
             cls = current.superclass
         }
-        val helperObj = helper ?: return null
-        // helper 里持有弹窗的字段声明类型是 MenuPopup 接口，实际对象才是 ListPopupWindow，
-        // 必须按「取出来的值的运行时类型」判断
-        var helperCls: Class<*>? = helperObj.javaClass
-        while (helperCls != null) {
-            val current: Class<*> = helperCls
+        return helper?.let { findListPopupIn(it, 0) }
+    }
+
+    /**
+     * 递归捞 ListPopupWindow：helper 里的字段声明类型是 MenuPopup 接口（实际是 StandardMenuPopup），
+     * 真正承载列表的 ListPopupWindow 在它里面一层，所以按「取出来的值的运行时类型」逐层下探。
+     */
+    private fun findListPopupIn(owner: Any, depth: Int): ListPopupWindow? {
+        if (depth > 2) return null
+        var nested: Any? = null
+        var cls: Class<*>? = owner.javaClass
+        while (cls != null) {
+            val current: Class<*> = cls
             for (field in current.declaredFields) {
+                if (java.lang.reflect.Modifier.isStatic(field.modifiers)) continue
                 val value = runCatching {
                     field.isAccessible = true
-                    field.get(helperObj)
-                }.getOrNull()
+                    field.get(owner)
+                }.getOrNull() ?: continue
                 if (value is ListPopupWindow) return value
+                if (nested == null && value is MenuPopup) nested = value
             }
-            helperCls = current.superclass
+            cls = current.superclass
         }
-        return null
+        return nested?.let { findListPopupIn(it, depth + 1) }
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
